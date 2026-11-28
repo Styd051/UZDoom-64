@@ -91,3 +91,25 @@ lien avec Doom 64.
 **Règle pour les prochaines mises à jour d'UZDoom** : les intégrer entre deux étapes (jamais au milieu
 d'une étape) : `trunk` ← `upstream/trunk` en avance rapide, puis **fusion (`merge`) de `trunk` dans
 `doom64`** (plus de rebase une fois `doom64` publiée), suivie de la recompilation et de tous les tests.
+
+### Étape 0.3 — Analyse Ghidra de DOOM64_x64.exe (29/11/2026)
+
+**But** : trancher les points propres à Kex que Doom64EX et RE ne règlent pas.
+
+**Ce qui a été fait**
+- JDK 25 installé par l'utilisateur (exigé par Ghidra 12.2) ; import et auto-analyse headless de
+  l'exécutable, puis export des chaînes, des fonctions et de leur décompilation. Le projet Ghidra et
+  les exports restent hors du dépôt (`D:\UZDOOM64\ghidra`) : aucun code de Kex n'entre dans UZDoom-64.
+- Problème rencontré : lancé depuis l'application Claude (empaquetée MSIX), Ghidra voyait ses
+  écritures dans `%APPDATA%` virtualisées, ce qui faisait échouer son module OSGi avec Java 25.
+  Contourné en plaçant ses réglages, son cache et ses fichiers temporaires dans `D:\UZDOOM64\ghidra`.
+
+**Résultats** (détail dans `docs/doom64/kex/kex-notes.md`)
+- Le Doom 64 de Kex est le code de Doom64EX porté sur le moteur Kex3.
+- Flag de ligne `0x800` : bloque tout déplacement (projectiles, monstres, joueurs), comme dans RE.
+- Option d'objet `0x1000` (nightmare) : points de vie × 2 et aspect « nightmare ».
+- Les Lost Levels n'ajoutent ni type d'objet (131 types) ni special (99 specials, liste de RE ;
+  le special 30 est implémenté comme dans EX).
+- Hachage des textures confirmé ; en cas de collision, la première texture gagne.
+- Restent à étudier au moment voulu : specials 6/22/30/66/67, luminosité et brouillard, boucles MIDI,
+  `p_fixlineskips`, détail des parseurs SKYDEFS/MAPINFO/ANIMDEFS.
