@@ -4,8 +4,8 @@ Ce journal suit le projet étape par étape. Chaque étape est un petit changeme
 compilé puis testé dans le moteur (lancement automatique, test de l'utilisateur, non-régression)
 avant de passer à la suivante.
 
-- Base de code : branche `doom64`, créée à partir de `trunk` (UZDoom 5.1.0 en développement,
-  commit `c07c8f346`).
+- Base de code : branche `doom64`, créée à partir de `trunk` (UZDoom 5.1.0 en développement),
+  mise à jour avec UZDoom jusqu'au commit `b93aef4` (étape 0.2b).
 - Données Doom 64 : DOOM64.WAD, Doom64.kpf et DOOMSND.DLS du remaster Kex (Nightdive, 2020), lus
   à l'exécution depuis l'installation de l'utilisateur. Aucune donnée du jeu n'est ajoutée au dépôt.
 
@@ -65,3 +65,29 @@ séparée de `trunk`. Le projet reste volontairement sur `trunk` (future 5.1.0).
 
 - Branche `doom64` créée à partir de `trunk` ; tout le travail Doom 64 s'y fait.
 - Création de ce journal. Aucun code du moteur modifié : pas de recompilation nécessaire.
+
+### Étape 0.2b — Mise à jour depuis UZDoom et publication (28/11/2026)
+
+**Contexte** : GitHub indiquait que le fork avait 1 commit de retard sur `UZDoom/UZDoom:trunk` :
+`b93aef4` (MajorCooke), « Reuse bone caches across portals », une optimisation des modèles 3D à
+squelette vus à travers des portails (4 fichiers : `src/r_data/models.cpp`, `src/playsim/actor.h`,
+`src/common/rendering/v_video.h`, `src/rendering/hwrenderer/hw_entrypoint.cpp`, +35/−11). Sans
+lien avec Doom 64.
+
+**Ce qui a été fait**
+- `git fetch upstream trunk`, puis avance rapide de `trunk` (`git merge --ff-only upstream/trunk`) :
+  aucun conflit possible, le commit amont avait notre base `c07c8f346` pour parent.
+- `doom64` replacée (rebase) sur le nouveau `trunk` : sans risque, la branche n'était pas encore
+  publiée.
+- Recompilation et tests (voir résultats), puis publication de `trunk` et `doom64` sur le fork.
+
+**Résultats**
+- Recompilation : 6,2 min (`actor.h` est inclus presque partout), 0 erreur, 0 nouvel avertissement.
+- Lancement sans `-iwad` : fenêtre de lancement sans assertion.
+- Non-régression : Doom II MAP01, Doom E1M1, Heretic E1M1 et Hexen MAP01 OK, aucune erreur dans les
+  journaux.
+- DOOM64.WAD : comportement inchangé (erreur fatale attendue, pas de PLAYPAL).
+
+**Règle pour les prochaines mises à jour d'UZDoom** : les intégrer entre deux étapes (jamais au milieu
+d'une étape) : `trunk` ← `upstream/trunk` en avance rapide, puis **fusion (`merge`) de `trunk` dans
+`doom64`** (plus de rebase une fois `doom64` publiée), suivie de la recompilation et de tous les tests.
