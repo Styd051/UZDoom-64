@@ -1,0 +1,67 @@
+# Journal du projet UZDoom-64 (support natif de DOOM 64)
+
+Ce journal suit le projet étape par étape. Chaque étape est un petit changement cohérent,
+compilé puis testé dans le moteur (lancement automatique, test de l'utilisateur, non-régression)
+avant de passer à la suivante.
+
+- Base de code : branche `doom64`, créée à partir de `trunk` (UZDoom 5.1.0 en développement,
+  commit `c07c8f346`).
+- Données Doom 64 : DOOM64.WAD, Doom64.kpf et DOOMSND.DLS du remaster Kex (Nightdive, 2020), lus
+  à l'exécution depuis l'installation de l'utilisateur. Aucune donnée du jeu n'est ajoutée au dépôt.
+
+---
+
+## Phase 0 — Préparation
+
+### Étape 0.1 — Compilation de référence, sans modifier le code (28/11/2026)
+
+**But** : vérifier qu'UZDoom compile et fonctionne tel quel avant toute modification.
+
+**Ce qui a été fait**
+- Configuration et compilation avec Visual Studio 2026 (MSVC x64), CMake et Ninja, comme
+  l'intégration continue Windows d'UZDoom :
+  `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_C_COMPILER=cl
+  -DCMAKE_CXX_COMPILER=cl -DPK3_QUIET_ZIPDIR=ON`, puis `cmake --build build`.
+- Son : OpenAL Soft 1.23.1 (archive officielle, empreinte SHA-256 identique à celle de la CI
+  d'UZDoom) → `build\soft_oal.dll`. `soundfont\uzdoom.sf2` et `fm_banks\` copiés dans `build\`
+  comme le fait le paquet officiel.
+
+**Résultats**
+- Compilation : 1754 étapes en 10,1 min, 0 erreur, 10 avertissements, tous dans des bibliothèques
+  tierces (FluidSynth, ZWidget, adlmidi, timidity, libxmp). Ils servent de référence : les étapes
+  suivantes ne doivent pas en ajouter.
+- Tests automatiques (rendu Vulkan, GeForce GTX 1650) : Doom II MAP01, Doom E1M1, Heretic E1M1 et
+  Hexen MAP01 se chargent et se ferment proprement ; le son s'ouvre (OpenAL Soft, EFX actif) et la
+  musique passe par FluidSynth sans erreur.
+- État de départ avec DOOM64.WAD : le fichier est pris pour un IWAD de type Doom, puis le moteur
+  s'arrête sur une erreur fatale juste après le chargement des fichiers : aucune palette PLAYPAL
+  n'est présente (l'IWAD Kex n'en contient pas). À corriger à l'étape 1.2.
+
+### Étape 0.1b — Correctif de version (assertion `version.cpp:96`) (28/11/2026)
+
+**Problème signalé** : au lancement par double-clic, assertion `v.major == VER_MAJOR`
+(`src/version.cpp`, ligne 96).
+
+**Cause** : le dépôt local n'avait aucun tag git. `cmake/UpdateRevision.cmake`
+(`git describe --tags --abbrev=0 --always`) écrivait alors le hash du commit dans
+`GIT_DESCRIPTION`, lu comme la version 0.0.0 au lieu de 5.1.0 (`src/version.h`). Seule la fenêtre
+de lancement (sans `-iwad`) lit cette version, d'où l'absence du problème dans les tests avec
+`-iwad`. Les assertions sont volontairement actives en `RelWithDebInfo` (pas de `/DNDEBUG`).
+
+**Correctif (sans modification du code)** : ajout du dépôt officiel en remote `upstream`
+(`https://github.com/UZDoom/UZDoom.git`) et récupération de ses tags. `git describe` renvoie
+`5.1.0-pre` ; la version compilée devient `5.1.0-pre.354+c07c8f3`.
+
+**Résultats**
+- Recompilation incrémentale : 2,9 min, aucun nouvel avertissement.
+- Lancement sans `-iwad` : la fenêtre de lancement s'ouvre sans assertion.
+- Non-régression : Doom II, Doom, Heretic et Hexen OK.
+- Test de l'utilisateur : validé (« tout semble fonctionner correctement »).
+
+**Note** : la dernière version publiée d'UZDoom est la 5.0.3, issue d'une branche de maintenance
+séparée de `trunk`. Le projet reste volontairement sur `trunk` (future 5.1.0).
+
+### Étape 0.2 — Branche de travail (28/11/2026)
+
+- Branche `doom64` créée à partir de `trunk` ; tout le travail Doom 64 s'y fait.
+- Création de ce journal. Aucun code du moteur modifié : pas de recompilation nécessaire.
