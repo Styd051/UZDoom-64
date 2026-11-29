@@ -15,7 +15,8 @@ GZDoom puis d'UZDoom à la GPLv3.
 | Doom64EX | GPL v2 « ou ultérieure » (en-têtes des fichiers, `COPYING`) | **compatible** : algorithmes portables, avec attribution |
 | DOOM64-RE | GPL v3 (`LICENSE`) | compatible, mais code décompilé : **référence de comportement**, on réimplémente |
 | DZDoom (GEC) | mélange hérité de GZDoom 1.9.1 (voir ci-dessous) | selon le fichier où se trouve le code GEC |
-| DOOM 64 Kex (Nightdive) | propriétaire | **aucun code**, seulement des notes de comportement ; données lues à l'exécution, jamais redistribuées |
+| DOOM 64 Kex (Nightdive) : exécutable et données | propriétaire | **aucun code**, seulement des notes de comportement ; données lues à l'exécution, jamais redistribuées |
+| DOOM 64 Kex : sources des shaders (`Doom64.kpf`, `progs/`) | GPL v2 « ou ultérieure » (en-têtes des 36 sources ; `sao.shader` aussi BSD de NVIDIA) | **compatible** : algorithmes portables dans les shaders d'UZDoom, avec attribution « Samuel Villarreal » (et « Night Dive Studios » pour les fichiers qui le mentionnent) ; les fichiers eux-mêmes ne sont pas copiés ; `.bin` compilés non utilisés |
 
 ## DZDoom en détail
 
@@ -35,7 +36,10 @@ Statut du code ajouté par GEC selon le fichier qui le contient :
   **réutilisable**, avec l'attribution « Team GEC / Erick194 » ;
 - fichiers **DOOM Source License** et fichiers **sans licence** (thinkers de lumière, portes split,
   écrasement, ciels `gl_skynew.cpp`…) : **réimplémentés depuis DOOM64-RE et Doom64EX**, qui
-  contiennent les mêmes algorithmes d'origine, sauf confirmation écrite d'Erick194.
+  contiennent les mêmes algorithmes d'origine, sauf confirmation écrite d'Erick194 ;
+- shaders GLSL de GZDoom 1.9.1 modifiés par GEC (`main.fp`, `main.vp`, `func_brightmap.fp`, sans
+  en-tête de licence) : **idées seulement** ; les formules viennent des shaders Kex (GPL v2+) et de
+  DOOM64-RE.
 
 L'utilisateur rapporte un accord oral passé d'Erick194 pour la réutilisation de son code ; le
 message n'existe plus, d'où la règle prudente ci-dessus. Une confirmation écrite (même un message

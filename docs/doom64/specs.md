@@ -241,10 +241,12 @@ du secteur change.
 Specials de secteur présents dans les cartes Kex : 1, 2, 3, 8, 9, 11, 13, 17, 18, 202, 204-208, 666.
 Écrasement : 10 PV tous les 4 tics. SYNCSPECIALS copie la luminosité du premier effet du même type.
 
-## 12. Rendu [RE] [EX]
+## 12. Rendu [RE] [EX] [données]
 
 - **Couleur** : `rgb = clamp(texel + luminosité/255) × couleur_du_sommet + flash` ;
-  `alpha = alpha_texel × alpha_objet`.
+  `alpha = alpha_texel × alpha_objet`. Le shader de Kex fait les mêmes opérations dans le même ordre,
+  mais **sans saturer** `texel + luminosité` avant la multiplication [données] : écart à trancher
+  par comparaison de captures (étape 2.4).
 - **Flashs d'écran additifs** : invulnérabilité (128, 128, 128) ; BFG vert décroissant ; dégâts
   rouge ≤ 144 ; berserk ≤ 32 ; combinaison anti-radiation (0, 32, 4).
 - **Murs** : sans BLENDING, couleur « objets » ; avec BLENDING, couleur haute au plafond avant et
@@ -255,6 +257,16 @@ Specials de secteur présents dans les cartes Kex : 1, 2, 3, 8, 9, 11, 13, 17, 1
 - **Brouillard** : noir, « FogNear » 985 (ciel E : 975, couleur (48, 16, 8) ; ciel G : 995 ; ciel H :
   975, couleur (0, 64, 64)). Courbe N64 :
   `f = clamp(((1.004211 − 16.0337 / z) × 500 + 500 − FogNear) / (1000 − FogNear), 0, 1)`, plein à 3808.
+  **Kex** [données] : `f = smoothstep(near, far, −z_vue / zFar)` sur la profondeur plane, puis
+  `mix(couleur, brouillard, f)`, alpha conservé ; couleur = clé `fogcolor` des SKYDEFS, `near`/`far`
+  tirés de `fogfactor` (calcul à établir en phase 5). Choix du projet : Kex par défaut, courbe N64 en
+  option.
+- **Filtrage des textures** [données] [Ghidra] : Kex émule le **filtre 3 points de la N64**
+  (interpolation sur un triangle de trois texels, départ décalé de −0,75 texel) ; actif par défaut
+  (`r_filtering` = 1), sinon texel le plus proche (décalé de −0,25 texel). HUD sans filtrage par
+  défaut (`st_hudlinearfilter` = 0). Détail : [kex/kex-shaders.md](kex/kex-shaders.md).
+- **Miroirs** (HMIRROR / VMIRROR) [données] : répétition en miroir de la coordonnée de texture,
+  `uv += ((1 − |fract(uv / 2) × 2 − 1|) − uv) × flip`.
 - **Projection** : 90°, 4:3, sans Z-buffer (tri de l'arrière vers l'avant).
 - **Alignement** : texture haute non ancrée alignée en haut, sinon ancrée en bas (hauteur arrondie à
   128) ; milieu d'une ligne double face dessiné seulement avec DRAWMASKED.

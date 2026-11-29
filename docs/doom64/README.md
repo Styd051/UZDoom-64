@@ -12,6 +12,7 @@ options modernes d'UZDoom en plus. Le travail se fait sur la branche `doom64`.
 | [specs.md](specs.md) | Spécifications techniques de Doom 64 : formats de carte, specials, macros, rendu, objets, audio |
 | [analyses.md](analyses.md) | Analyses des moteurs (UZDoom, Doom64EX, DOOM64-RE, DZDoom) et des données Kex |
 | [kex/kex-notes.md](kex/kex-notes.md) | Notes de comportement tirées de l'analyse Ghidra de `DOOM64_x64.exe` |
+| [kex/kex-shaders.md](kex/kex-shaders.md) | Shaders de Kex (`Doom64.kpf`, GPL v2+) : couleur, brouillard, filtre 3 points, miroirs ; compatibilité avec UZDoom ; comparaison avec DZDoom |
 | [legal/provenance.md](legal/provenance.md) | Provenance et licences de tout code ou algorithme repris |
 
 ## Règles du projet
@@ -19,6 +20,8 @@ options modernes d'UZDoom en plus. Le travail se fait sur la branche `doom64`.
 - **Aucune donnée du jeu dans le dépôt** : `DOOM64.WAD`, `Doom64.kpf` et `DOOMSND.DLS` sont lus à
   l'exécution depuis l'installation de l'utilisateur.
 - **Aucun code de Kex** : l'exécutable est analysé pour en décrire le comportement, jamais copié.
+  Exception : les sources des shaders de `Doom64.kpf` sont sous GPL v2+ ; leurs algorithmes peuvent
+  être portés, avec attribution.
 - **Licences** : seul du code compatible GPLv3 entre dans UZDoom-64 (voir `legal/provenance.md`).
 - **Méthode** : une petite étape à la fois. Le moteur est compilé puis testé après chaque
   modification (lancement automatique, test de l'utilisateur, non-régression sur Doom, Doom II,

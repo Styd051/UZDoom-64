@@ -109,10 +109,21 @@ lumps entre `T_START` et `T_END`. La recherche est **linéaire depuis le début*
 collision, **la première texture gagne** ; un hachage inconnu donne la texture d'index 0 (« ? »).
 Utilisée pour les textures des côtés et pour les sols/plafonds des secteurs.
 
+### 7. Filtrage des textures et shaders
+
+La variable `r_filtering` (enregistrée en `140032e20`, option de menu « Filtrage : ») vaut **1 par
+défaut** ; sa description indique qu'à 0 le filtrage « au plus proche » est utilisé. Les shaders
+`progs/doomSceneFilter` (filtre 3 points de la N64) et `progs/doomSceneNoFilter` sont chargés en
+`140032580` et `140032660`. `st_hudlinearfilter` (`140033610`) vaut 0 : HUD sans filtrage linéaire.
+**Par défaut, Kex dessine donc le monde avec le filtre 3 points.** Les sources de ces shaders, sous
+GPL v2+, sont décrites dans [kex-shaders.md](kex-shaders.md).
+
 ## Restant à étudier (au moment d'implémenter, avec le projet Ghidra conservé)
 
 - Paramètres exacts des specials 6, 22, 30, 66 et 67 (RE et EX divergent) — phase 4.
-- Formules de luminosité (`g_brightness`, `r_brightness`) et de brouillard — phases 2 et 5.
+- Formules de luminosité (`g_brightness`, `r_brightness`) — phase 2 ; calcul de `uFogNear` et
+  `uFogFar` (bloc `PostProcess_DoomFog`, structure enregistrée en `14018b0a0` / `14018b260`) à partir
+  du `fogfactor` des SKYDEFS — phase 5.
 - Musique : traitement des événements de boucle MIDI (`FF 7F`) et usage de DOOMSND.DLS — phase 7.
 - Effet exact de `p_fixlineskips` / `compat_collision` — phase 4.
 - Parseurs SKYDEFS / MAPINFO / ANIMDEFS : clés et valeurs par défaut — phases 1 et 5.

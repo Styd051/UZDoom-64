@@ -150,3 +150,30 @@ chaque information.
 - Conversion : 797 états, 131 classes, 107 DoomEdNums, ZScript structurellement correct ;
   19 fonctions d'action propres à Doom 64 à créer en phase 3 (Mother Demon, déclencheurs à la mort,
   fondus, caméra, etc.).
+
+### Étape 0.6 — Shaders du moteur Kex (29/11/2026)
+
+**But** : analyser les shaders de `Doom64.kpf` (dossier `progs`), d'abord jugés inutiles à tort, à la
+suite d'une question de l'utilisateur. L'utilisateur a aussi extrait `DOOM64.WAD` et `Doom64.kpf`
+dans deux dossiers (hors dépôt) pour faciliter leur consultation ; les outils et le moteur continuent
+de lire les fichiers d'origine.
+
+**Ce qui a été fait** (documentation seulement, aucun code du moteur modifié)
+- Lecture des 38 fichiers (36 sources, 2 binaires compilés) et de leurs licences ; vérification dans
+  Ghidra de l'option de filtrage de Kex.
+- Nouveau document `kex/kex-shaders.md` ; mises à jour de `specs.md` (§ 12), `analyses.md`,
+  `kex/kex-notes.md`, `legal/provenance.md` et du sommaire.
+
+**Résultats**
+- Les sources des shaders sont sous **GPL v2 ou ultérieure** (Samuel Villarreal, parfois avec Night
+  Dive Studios) : leurs algorithmes peuvent être portés dans UZDoom-64, avec attribution.
+- Ils ne se chargent pas tels quels dans UZDoom (dialecte à macros, données propres à Kex, binaires
+  compilés pour Kex) : on porte les formules dans les shaders d'UZDoom (OpenGL/Vulkan et GLES).
+- Formules relevées : couleur (`texel + luminosité/255`, × couleur du sommet, + flash additif),
+  brouillard `smoothstep` sur la profondeur plane, répétition en miroir, **filtre 3 points de la
+  N64**. Kex active ce filtre par défaut (`r_filtering` = 1).
+- DZDoom n'a pas de shaders séparés : il modifie le shader principal de GZDoom 1.9.1 et n'a pas de
+  filtre 3 points.
+- Changements du plan : brouillard de Kex par défaut (courbe N64 de RE en option), filtre 3 points
+  ajouté ; restent à trancher la saturation de la couleur (étape 2.4), le calcul des distances du
+  brouillard (phase 5) et le filtrage par défaut en mode Doom 64 (phase 5).

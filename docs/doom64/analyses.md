@@ -42,7 +42,8 @@ commit `b93aef4` (base de la branche `doom64`) et peuvent bouger avec les mises 
   `src/doomdata.h`, `src/p_setup.h`).
 - Chargeur binaire Doom 64 (nouveau `src/maploader/doom64.cpp`), traduction des specials en C++
   (le système xlat ne gère que 16 bits de flags : `src/gamedata/p_xlat.cpp`), macros, thinkers de
-  lumière, ciels, brouillard N64, polices, HUD, intermission, menus, sons, musique DLS.
+  lumière, ciels, brouillard Doom 64 (Kex et N64), filtre 3 points, miroirs, flashs additifs sur le
+  monde, polices, HUD, intermission, menus, sons, musique DLS.
 - Cadence : la constante `TICRATE` (35) est utilisée 194 fois dans 66 fichiers C++ et ZScript.
 
 ### Points d'attention
@@ -50,6 +51,9 @@ commit `b93aef4` (base de la branche `doom64`) et peuvent bouger avec les mises 
 - Les assertions sont actives en `RelWithDebInfo` : la version doit être correcte (tags git, voir le
   journal, étape 0.1b).
 - Le moteur logiciel ne gère qu'en partie les couleurs de secteur (pas de couleurs additives).
+- Shaders : OpenGL et Vulkan partagent `wadsrc/static/shaders/glsl/` ; le rendu GLES a sa propre copie
+  (`wadsrc/static/shaders_gles/glsl/`), qui peut tourner en GLSL ES 1.00 (GLES 2, sans `texelFetch`).
+  Chaque effet Doom 64 est à ajouter aux deux.
 
 ---
 
@@ -83,6 +87,11 @@ commit `b93aef4` (base de la branche `doom64`) et peuvent bouger avec les mises 
   miroirs, plaques d'interrupteur, portes split, écrasement Doom 64, brouillard linéaire, ciels
   (nuages, tonnerre, feu, fond, logo titre), transitions Melt64/fondu, flashs additifs, actions
   d'objets (`A_FireLaser`…), textes de clusters, menus avec fondu, automap.
+- **Rendu** : pas de shaders séparés pour PSX ou Doom 64 ; le shader principal de GZDoom 1.9.1
+  (`main.fp`, `main.vp`) reçoit des réglages `[GEC]` (luminosité additive, flashs additifs,
+  brouillard linéaire approché, éclairage et couleurs 15 bits PSX), avec un chemin OpenGL à pipeline
+  fixe pour les vieilles cartes (`gl_combiners.cpp`). Pas de filtre 3 points. Détail :
+  [kex/kex-shaders.md](kex/kex-shaders.md#comparaison-avec-dzdoom).
 - Un éditeur dérivé de GZDoom Builder (« Doom Builder PSX ») sert à éditer ses cartes UDMF.
 - **Licence** : mélange hérité de GZDoom 1.9.1 ; voir [legal/provenance.md](legal/provenance.md)
   pour ce qui est réutilisable.
@@ -101,8 +110,10 @@ commit `b93aef4` (base de la branche `doom64`) et peuvent bouger avec les mises 
   (animations `cyclepalettes`), sprites 8 bits avec décalages `grAb` et index 0 transparent.
 
 **Doom64.kpf** (zip) : `localization/loc_*.txt` (noms de cartes, textes de clusters, messages, en
-anglais, français, allemand, italien, espagnol), `sinetable.lmp`, images de l'interface Kex, shaders
-Kex (inutiles pour UZDoom).
+anglais, français, allemand, italien, espagnol), `sinetable.lmp`, images de l'interface Kex, et le
+**code source des shaders Kex** (`progs/`, GPL v2+) : ils ne se chargent pas dans UZDoom, mais leurs
+algorithmes (couleur, brouillard, filtre 3 points de la N64, miroirs) se portent dans les shaders
+d'UZDoom ; voir [kex/kex-shaders.md](kex/kex-shaders.md).
 
 **DOOMSND.DLS** : banque d'instruments pour les MIDI (installation Steam).
 
