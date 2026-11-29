@@ -2,10 +2,15 @@
 #
 # gen_palette.py - generates a neutral PLAYPAL and COLORMAP for UZDoom-64.
 #
-# The DOOM 64 (Kex) IWAD has no PLAYPAL/COLORMAP, but UZDoom requires both. Doom 64 graphics are
-# indexed PNGs with their own palettes, so the hardware renderer barely uses PLAYPAL; it still
-# matters for translations, the automap, fonts and the software renderer. This palette is
-# generated here (not taken from any game): a 6x6x6 colour cube plus a 40-step grey ramp.
+# The DOOM 64 (Kex) IWAD has no PLAYPAL/COLORMAP. UZDoom requires a PLAYPAL (not a COLORMAP, which
+# it computes from the palette when missing). Doom 64 graphics are indexed PNGs with their own
+# palettes, so the hardware renderer barely uses PLAYPAL; it still matters for translations, fonts,
+# color matching and the software renderer. This palette is generated here (not taken from any
+# game): a 6x6x6 colour cube plus a 40-step grey ramp.
+#
+# Since step 1.2 the engine builds the same palette itself in Doom 64 mode (BuildDoom64Palette in
+# src/r_data/v_palette.cpp). This script stays as the reference and to inspect the palette; its
+# COLORMAP output is only meant for external tools.
 #
 # Usage: python -I gen_palette.py <output dir>   -> playpal.lmp (14 x 768), colormap.lmp (34 x 256)
 

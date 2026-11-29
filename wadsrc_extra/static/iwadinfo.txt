@@ -280,6 +280,7 @@ IWad
 	Game = "Doom"
 	Config = "Doom64"
 	IWADName = "doom64.wad"
+	Mapinfo = "mapinfo/doom64.txt"
 	Compatibility = "Doom64"
 	MustContain = "MAP01", "MAP33", "SKYDEFS", "PALPLAY0", "MUSAMB01"
 	BannerColors = "e0 e0 e0", "80 00 00"

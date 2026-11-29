@@ -206,3 +206,44 @@ de lire les fichiers d'origine.
   Steam), sans fenêtre d'assertion.
 - Non-régression : Doom II MAP01, Doom E1M1, Heretic E1M1 et Hexen MAP01 se chargent, sans erreur.
 - Test de l'utilisateur : validé (« Test OK »).
+
+### Étape 1.2 — Jusqu'au menu principal (29/11/2026)
+
+**But** : démarrer `DOOM64.WAD` jusqu'au menu principal, sans erreur.
+
+**Révision avant de commencer** (à la suite des questions de l'utilisateur) :
+- Doom 64 n'a jamais eu de COLORMAP, et **UZDoom n'en exige pas** : il la calcule à partir de la
+  palette quand elle manque. L'analyse initiale la donnait à tort obligatoire ; corrigé.
+- Le moteur exige en revanche une palette `PLAYPAL` pour son fonctionnement interne (couleurs des
+  joueurs et des textes, correspondance des couleurs, rendu logiciel), alors que chaque image de
+  Doom 64 a sa propre palette. Plutôt qu'un fichier, le moteur la construit lui-même.
+- `MAPINFO` et `ANIMDEFS` de `DOOM64.WAD` ne sont **ni retirés ni masqués** : ils sont lus nativement.
+  Le MAPINFO Kex est de la même famille de syntaxe que celui d'UZDoom ; l'ANIMDEFS Kex est différent
+  et aura son propre lecteur (étape 1.3b). DZDoom, lui, utilisait des données converties à l'avance.
+
+**Ce qui a changé**
+- `src/r_data/v_palette.cpp` : en mode Doom 64, si aucun `PLAYPAL` n'est présent, `InitPalette`
+  construit une palette neutre (noir, cube 6×6×6, 40 gris ; mêmes valeurs que
+  `tools/doom64/gen_palette.py`, vérifié). Un `PLAYPAL` fourni par un mod reste prioritaire ; les
+  autres jeux ne changent pas.
+- `wadsrc/static/mapinfo/doom64.txt` (nouveau) : réglages du moteur pour Doom 64. Base provisoire :
+  ceux de Doom (`doomcommon.txt`), avec l'image `TITLE`, l'écran `IDCRED1`, pas de musique de titre
+  et un épisode unique « DOOM 64 ». Référencé par `Mapinfo` dans l'entrée iwadinfo.
+- `src/gamedata/textures/animations.cpp` : un ANIMDEFS dont le premier mot est `animpic` est reconnu
+  comme format Kex et mis de côté avec un message, au lieu de provoquer une erreur fatale.
+
+**Résultats**
+- Compilation : 28 étapes en 3 min, 0 erreur, 0 avertissement.
+- `DOOM64.WAD` : le démarrage complet passe (vérifié avec `-errorlog`, qui s'arrête volontairement à
+  la fin du démarrage) et le **menu principal s'affiche**, avec le logo DOOM 64 (image `TITLE`) en
+  fond et des entrées en texte (les images de menu de Doom, `M_NGAME`…, n'existent pas dans Doom 64 :
+  menus Doom 64 en phase 6).
+- Messages attendus dans la console : clés du MAPINFO Kex encore inconnues d'UZDoom (`classtype`,
+  `exitdelay`, `pic_x`, `pic_y`, `scrolltextend`… ; étape 1.5), ANIMDEFS Kex mis de côté (1.3b),
+  images de menu de Doom absentes. Lancer une partie affiche « Can't find map MAP01 » dans la console,
+  sans plantage : les cartes (WAD imbriqués) sont l'objet de l'étape 1.4.
+- Lancement sans `-iwad` : sélecteur sans fenêtre d'assertion.
+- Non-régression : Doom II MAP01, Doom E1M1, Heretic E1M1 et Hexen MAP01 se chargent, sans erreur.
+- Documentation corrigée (COLORMAP facultative, formats Kex) : `analyses.md`, `tools/doom64/`,
+  `legal/provenance.md`.
+- Test de l'utilisateur : validé (« Test OK »).

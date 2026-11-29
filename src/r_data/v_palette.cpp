@@ -32,6 +32,7 @@
 #include "g_levellocals.h"
 #include "m_png.h"
 #include "v_colortables.h"
+#include "gi.h"
 
 using namespace FileSys;
 
@@ -39,12 +40,56 @@ using namespace FileSys;
 int		BlendR, BlendG, BlendB, BlendA;
 
 
+//==========================================================================
+//
+// [UZDoom-64] DOOM 64 has no global palette: every graphic carries its own
+// palette and is drawn in true color. The engine still needs a 256-color
+// palette for its own work (translations, fonts, color matching, software
+// renderer), so build a neutral one: black, a 6x6x6 color cube and a
+// 40-step gray ramp. Same values as tools/doom64/gen_palette.py.
+//
+//==========================================================================
+
+static void BuildDoom64Palette(uint8_t *pal)
+{
+	static const uint8_t levels[6] = { 0, 51, 102, 153, 204, 255 };
+	int i = 0;
+
+	for (int r = 0; r < 6; r++)
+	{
+		for (int g = 0; g < 6; g++)
+		{
+			for (int b = 0; b < 6; b++, i++)
+			{
+				pal[i * 3 + 0] = levels[r];
+				pal[i * 3 + 1] = levels[g];
+				pal[i * 3 + 2] = levels[b];
+			}
+		}
+	}
+	for (int step = 1; step <= 40; step++, i++)
+	{
+		// round(step * 255 / 41); never exactly halfway since 41 is odd.
+		uint8_t gray = uint8_t((step * 255 * 2 + 41) / 82);
+		pal[i * 3 + 0] = pal[i * 3 + 1] = pal[i * 3 + 2] = gray;
+	}
+	assert(i == 256);
+}
+
 
 void InitPalette ()
 {
 	uint8_t pal[768];
 
-	ReadPalette(fileSystem.GetNumForName("PLAYPAL"), pal);
+	if ((gameinfo.flags & GI_DOOM64) && fileSystem.CheckNumForName("PLAYPAL") < 0)
+	{
+		// A PLAYPAL supplied by a mod still takes precedence.
+		BuildDoom64Palette(pal);
+	}
+	else
+	{
+		ReadPalette(fileSystem.GetNumForName("PLAYPAL"), pal);
+	}
 
 	GPalette.Init(NUM_TRANSLATION_TABLES, nullptr);
 	GPalette.SetPalette (pal, -1);

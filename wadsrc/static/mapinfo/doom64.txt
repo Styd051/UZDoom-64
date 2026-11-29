@@ -1,0 +1,21 @@
+// MAPINFO for DOOM 64 (UZDoom-64)
+//
+// Engine settings only. The maps and clusters are defined by the Kex MAPINFO lump of DOOM64.WAD,
+// which is read as is.
+//
+// Temporary base: the Doom settings, replaced by Doom 64 settings step by step (see docs/doom64).
+include "mapinfo/doomcommon.txt"
+
+gameinfo
+{
+	titlepage = "TITLE"
+	creditpage = "IDCRED1"
+	titlemusic = ""
+}
+
+clearepisodes
+episode MAP01
+{
+	name = "DOOM 64"
+	key = "d"
+}

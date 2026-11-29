@@ -36,7 +36,10 @@ commit `b93aef4` (base de la branche `doom64`) et peuvent bouger avec les mises 
 ### Ce qui manque (à ajouter)
 - Reconnaissance de l'IWAD Kex (`wadsrc_extra/static/iwadinfo.txt`, `src/d_iwad.cpp`) ; le MAPINFO de
   base doit être dans `uzdoom.pk3` (`src/gamedata/g_mapinfo.cpp`).
-- **PLAYPAL et COLORMAP** obligatoires (`src/r_data/v_palette.cpp`) : absents de l'IWAD Kex.
+- **PLAYPAL** obligatoire (seul lecteur : `InitPalette`, `src/r_data/v_palette.cpp`), absent de l'IWAD
+  Kex : en mode Doom 64, le moteur construit une palette neutre (étape 1.2). La **COLORMAP n'est pas
+  obligatoire** : UZDoom la calcule à partir de la palette quand elle manque (`v_palette.cpp`,
+  `r_swcolormaps.cpp`) ; corrigé à l'étape 1.2 (l'analyse initiale la donnait à tort obligatoire).
 - Marqueurs `T_START/T_END` (`src/common/filesystem/source/file_wad.cpp`).
 - Cartes en WAD imbriqué dans un lump `MAPxx` et lumps LEAFS/LIGHTS/MACROS (`src/p_openmap.cpp`,
   `src/doomdata.h`, `src/p_setup.h`).
@@ -104,7 +107,10 @@ commit `b93aef4` (base de la branche `doom64`) et peuvent bouger avec les mises 
 - 19 palettes `PALxxxxN` pour les variantes de monstres (ex. `PALTROO1` = Nightmare Imp) ;
 - images PNG : titre, écrans de fin, crédits, polices `SFONT` et `SYMBOLS`, ciels (CLOUD, FIRE, SPACE,
   MOUNTA/B/C) ;
-- `MAPINFO`, `ANIMDEFS`, `SKYDEFS` au **format Kex** (incompatible avec celui d'UZDoom) ;
+- `MAPINFO`, `ANIMDEFS`, `SKYDEFS` au **format Kex** : le MAPINFO est de la même famille de syntaxe
+  que celui d'UZDoom (`map MAP01 "$map_name_01" { levelnum = 1 … }`), lu tel quel, avec des clés
+  propres à Kex à ajouter ; l'ANIMDEFS (`animpic "SMONAA" { frames speed restartdelay … }`) est
+  incompatible et demande son propre lecteur ; UZDoom ne lit pas de SKYDEFS ;
 - **ni PLAYPAL, ni COLORMAP, ni TEXTURE1/PNAMES** ;
 - graphismes en **PNG indexés** : textures 4 bits avec parfois plusieurs palettes de 16 couleurs
   (animations `cyclepalettes`), sprites 8 bits avec décalages `grAb` et index 0 transparent.

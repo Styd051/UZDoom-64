@@ -301,6 +301,16 @@ void FTextureAnimator::InitAnimDefs ()
 	{
 		FScanner sc(lump);
 
+		// [UZDoom-64] An ANIMDEFS lump in the DOOM 64 Kex format (as in DOOM64.WAD) starts with
+		// "animpic", which is not a keyword of this format. Its parser needs the Doom 64 textures
+		// and comes in a later step; until then the lump is skipped instead of aborting.
+		if (sc.CheckString("animpic"))
+		{
+			Printf("ANIMDEFS: %s uses the DOOM 64 Kex format, not supported yet: skipped.\n",
+				sc.ScriptName.GetChars());
+			continue;
+		}
+
 		while (sc.GetString ())
 		{
 			if (sc.Compare ("flat"))

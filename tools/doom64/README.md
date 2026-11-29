@@ -8,7 +8,7 @@ rapports générés à partir de `DOOM64.WAD`**. Lancer Python avec `-I` (mode i
 |---|---|---|
 | `d64wad.py` | module commun : lecture des WAD, des cartes Doom 64 (WAD imbriqués, MACROS…) et hachage des textures | — |
 | `inventory.py` | inventaire de ce qu'utilisent les 40 cartes : types d'objets, specials de ligne et de secteur, macros, flags, textures | rapport Markdown (+ JSON) |
-| `gen_palette.py` | génère une palette `PLAYPAL` (14 × 768) et une `COLORMAP` (34 × 256) neutres, propres au projet | `playpal.lmp`, `colormap.lmp` |
+| `gen_palette.py` | génère une palette `PLAYPAL` (14 × 768) et une `COLORMAP` (34 × 256) neutres, propres au projet ; référence de la palette que le moteur construit lui-même en mode Doom 64 depuis l'étape 1.2 (la COLORMAP n'est utile qu'aux outils externes) | `playpal.lmp`, `colormap.lmp` |
 | `ex_info_to_zscript.py` | convertit les tables d'objets et d'états de Doom64EX (`info.cc`) en brouillon ZScript, et liste les fonctions d'action absentes d'UZDoom | `doom64_actors_draft.zs`, `doomednums_draft.txt`, `report.txt` |
 
 ## Exemples
