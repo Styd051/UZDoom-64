@@ -52,7 +52,8 @@ static inline constexpr struct SteamAppInfo
 	{"Master Levels of Doom/doom2", 9160},
 	{"Heretic + Hexen/dos/base/heretic", 3286930},
 	{"Heretic + Hexen/dos/base/hexen", 3286930},
-	{"Heretic + Hexen/dos/base/hexendk", 3286930}
+	{"Heretic + Hexen/dos/base/hexendk", 3286930},
+	{"Doom 64", 1148590}
 };
 
 static void PSR_FindEndBlock(FScanner &sc)

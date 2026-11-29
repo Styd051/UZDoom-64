@@ -272,6 +272,19 @@ IWad
 	DeleteLumps = "FONTB01", "FONTB02", "FONTB03", "FONTB04", "FONTB06", "FONTB08", "FONTB09", "FONTB10", "FONTB11", "FONTB27", "FONTB28", "FONTB29", "FONTB30"
 }
 
+// DOOM 64 (Kex remaster, 2020). Must be checked before the Doom 2 entries, which only need MAP01.
+IWad
+{
+	Name = "DOOM 64"
+	Autoname = "doom64.kex"
+	Game = "Doom"
+	Config = "Doom64"
+	IWADName = "doom64.wad"
+	Compatibility = "Doom64"
+	MustContain = "MAP01", "MAP33", "SKYDEFS", "PALPLAY0", "MUSAMB01"
+	BannerColors = "e0 e0 e0", "80 00 00"
+}
+
 IWad
 {
 	Name = "FreeDM"
@@ -671,6 +684,7 @@ Names
 	"tnt.wad"
 	"tntunity.wad"
 	"tntkex.wad"
+	"doom64.wad"
 	"freedoom1.wad"
 	"freedoom2.wad"
 	"freedoomu.wad"
@@ -730,6 +744,8 @@ Order
 	"Final Doom: Plutonia Experiment"
 	"Final Doom: Plutonia Experiment: Unity Edition"
 	"Final Doom: Plutonia Experiment: KEX Edition"
+	// Doom 64
+	"DOOM 64"
 	// Freedoom
 	"Freedoom: Phase 1" // Treated like "Doom" by the engine.
 	"Freedoom: Phase 2" // Treated like "Doom" by the engine.

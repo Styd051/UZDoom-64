@@ -177,3 +177,32 @@ de lire les fichiers d'origine.
 - Changements du plan : brouillard de Kex par défaut (courbe N64 de RE en option), filtre 3 points
   ajouté ; restent à trancher la saturation de la couleur (étape 2.4), le calcul des distances du
   brouillard (phase 5) et le filtrage par défaut en mode Doom 64 (phase 5).
+
+---
+
+## Phase 1 — Démarrage sur l'IWAD Kex
+
+### Étape 1.1 — Reconnaissance de l'IWAD (29/11/2026)
+
+**But** : que le moteur reconnaisse `DOOM64.WAD` comme « DOOM 64 » au lieu de le prendre pour Doom II.
+
+**Ce qui a changé**
+- `wadsrc_extra/static/iwadinfo.txt` : entrée « DOOM 64 » (`Game = "Doom"`, `Autoname = "doom64.kex"`,
+  `Config = "Doom64"`, `Compatibility = "Doom64"`), reconnue grâce à `MAP01`, `MAP33`, `SKYDEFS`,
+  `PALPLAY0` et `MUSAMB01`. Elle est placée avant les entrées de Doom II, qui ne demandent que
+  `MAP01`. `doom64.wad` ajouté aux noms recherchés, « DOOM 64 » à l'ordre du sélecteur.
+- `src/gamedata/gi.h`, `src/d_iwad.cpp` : nouveau type `GI_DOOM64` (`0x800`), activé par
+  `Compatibility = "Doom64"`.
+- `src/d_steam.cpp` : dossier Steam « Doom 64 » (application 1148590), avancé depuis l'étape 1.5 pour
+  que le jeu apparaisse dans le sélecteur sans réglage.
+
+**Résultats**
+- Compilation : 253 étapes en 8 min, 0 erreur, 0 avertissement.
+- `DOOM64.WAD` : n'est plus pris pour Doom II (`id24res.wad`, propre à Doom II, n'est plus chargé) ;
+  le démarrage s'arrête sur l'erreur attendue `GetNumForName: PLAYPAL not found!` (corrigée à
+  l'étape 1.2). Message lu avec l'option `-errorlog`, qui écrit les erreurs fatales dans un fichier
+  au lieu de la fenêtre.
+- Lancement sans `-iwad` : « DOOM 64 (DOOM64) » apparaît dans le sélecteur (trouvé dans le dossier
+  Steam), sans fenêtre d'assertion.
+- Non-régression : Doom II MAP01, Doom E1M1, Heretic E1M1 et Hexen MAP01 se chargent, sans erreur.
+- Test de l'utilisateur : validé (« Test OK »).

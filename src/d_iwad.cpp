@@ -178,6 +178,7 @@ void FIWadManager::ParseIWadInfo(const char *fn, const char *data, int datasize,
 						else if(sc.Compare("Shorttex")) iwad->flags |= GI_COMPATSHORTTEX;
 						else if(sc.Compare("Stairs")) iwad->flags |= GI_COMPATSTAIRS;
 						else if (sc.Compare("nosectionmerge")) iwad->flags |=  GI_NOSECTIONMERGE;
+						else if (sc.Compare("Doom64")) iwad->flags |= GI_DOOM64;
 						else sc.ScriptError(NULL);
 					}
 					while (sc.CheckString(","));

@@ -40,6 +40,7 @@ enum
 	GI_COMPATPOLY2			= 0x00000080,	// so does HEXDD's MAP47
 	GI_IGNORETITLEPATCHES	= 0x00000200,	// Ignore the map name graphics when not runnning in English language
 	GI_NOSECTIONMERGE		= 0x00000400,	// For the original id IWADs: avoid merging sections due to how idbsp created its sectors.
+	GI_DOOM64				= 0x00000800,	// DOOM 64 (Kex remaster IWAD): enables the native Doom 64 support.
 };
 
 #include "gametype.h"
