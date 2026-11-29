@@ -515,3 +515,17 @@ constante 35. **Découpage** : 1.6a horloge du moteur ; 1.6b code C++ ; 1.6c scr
 - Lancement sans `-iwad` : sélecteur sans fenêtre d'assertion. Non-régression : Doom, Doom II,
   Heretic, Hexen, Strife et Strife Veteran Edition, sans erreur.
 - Test de l'utilisateur : validé (« Test OK »).
+
+---
+
+## Mise à jour depuis UZDoom après la phase 1 (29/11/2026)
+
+- `trunk` avancé en rapide sur `UZDoom/UZDoom:trunk` (`0733de901`), puis **fusionné** (sans rebase)
+  dans `doom64`. Un seul commit amont : `0733de901` (Ricardo Luís Vaz Silva), « fix array size
+  overflow in DECORATE user variables » (6 lignes, `src/scripting/decorate/thingdef_parse.cpp`),
+  sans conflit.
+- Compilation : 0 erreur, 0 avertissement de compilation.
+- Tests : Doom 64 (40 cartes ouvertes, 503 textures avec le premier interrupteur en 332, 15
+  animations, 30 tics, aucun « Unknown property »), sélecteur sans fenêtre d'assertion, Doom,
+  Doom II, Heretic, Hexen, Strife et Strife Veteran Edition sans erreur.
+- Test de l'utilisateur : validé (« Test OK »).
