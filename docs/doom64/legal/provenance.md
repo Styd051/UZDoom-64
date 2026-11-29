@@ -47,6 +47,6 @@ Tenir ce tableau à jour à chaque reprise (fichier UZDoom-64, source, licence, 
 
 | Fichier UZDoom-64 | Source | Licence | Attribution |
 |---|---|---|---|
-| — | — | — | — |
-
-*(aucune reprise pour l'instant : la phase 0 n'a modifié que de la documentation)*
+| `tools/doom64/d64wad.py` (hachage des textures) | formule du wadgen de Doom64EX, confirmée dans Kex ; réécrite | GPL v2+ (Doom64EX) | Samuel Villarreal et al. (Doom64EX) |
+| `tools/doom64/ex_info_to_zscript.py` | lit à l'exécution `info.cc` de Doom64EX (aucun code copié) ; le brouillon généré dérive de ces tables | GPL v2+ (Doom64EX) | mention dans l'en-tête du brouillon généré |
+| `tools/doom64/gen_palette.py` | palette et colormap générées par le projet (aucune donnée de jeu) | GPL v3+ | — |

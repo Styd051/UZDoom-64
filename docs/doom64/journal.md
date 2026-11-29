@@ -129,3 +129,24 @@ chaque information.
   DZDoom et contenu des données Kex.
 - `legal/provenance.md` : licences vérifiées de chaque source, règles de réutilisation et tableau
   des reprises (vide pour l'instant).
+
+### Étape 0.5 — Outils (29/11/2026)
+
+**But** : préparer les outils dont les phases suivantes ont besoin (aucun code du moteur modifié).
+
+**Ce qui a été fait** (`tools/doom64/`, Python, bibliothèque standard uniquement)
+- `d64wad.py` : lecture des WAD et des cartes Doom 64 (WAD imbriqués, THINGS, LINEDEFS, SIDEDEFS,
+  SECTORS, LIGHTS, MACROS) et hachage des textures.
+- `inventory.py` : inventaire de ce qu'utilisent les 40 cartes (liste de contrôle des phases 2 à 4).
+- `gen_palette.py` : PLAYPAL et COLORMAP neutres générés par le projet (nécessaires à l'étape 1.2).
+- `ex_info_to_zscript.py` : brouillon ZScript des 131 types d'objets à partir des tables de Doom64EX
+  (base de la phase 3).
+
+**Résultats**
+- Inventaire : chiffres identiques à l'analyse manuelle (105 types d'objets, 37 specials directs,
+  56 macros, mêmes flags) ; 473 textures utilisées, aucun hachage inconnu. Les specials des macros
+  (sans les terminateurs) font tous partie des 99 specials de Kex.
+- Palette : 14 × 768 et 34 × 256 octets, 256 couleurs uniques, colormap correcte, sortie stable.
+- Conversion : 797 états, 131 classes, 107 DoomEdNums, ZScript structurellement correct ;
+  19 fonctions d'action propres à Doom 64 à créer en phase 3 (Mother Demon, déclencheurs à la mort,
+  fondus, caméra, etc.).
