@@ -84,7 +84,7 @@ FWadFile::FWadFile(const char *filename, FileReader &file, StringPool* sp)
 //
 //==========================================================================
 
-bool FWadFile::Open(LumpFilterInfo*, FileSystemMessageFunc Printf)
+bool FWadFile::Open(LumpFilterInfo* filter, FileSystemMessageFunc Printf)
 {
 	wadinfo_t header;
 	uint32_t InfoTableOfs;
@@ -162,6 +162,15 @@ bool FWadFile::Open(LumpFilterInfo*, FileSystemMessageFunc Printf)
 	SetNamespace("c_start", "c_end", ns_colormaps, Printf);
 	SetNamespace("a_start", "a_end", ns_acslibrary, Printf);
 	SetNamespace("tx_start", "tx_end", ns_newtextures, Printf);
+	if (filter)
+	{
+		// Game-specific texture markers, e.g. T_START/T_END for DOOM 64 (IsMarker also accepts the
+		// doubled form TT_START/TT_END used by its mods).
+		for (auto& marker : filter->textureMarkers)
+		{
+			SetNamespace((marker + "_start").c_str(), (marker + "_end").c_str(), ns_newtextures, Printf);
+		}
+	}
 	SetNamespace("v_start", "v_end", ns_strifevoices, Printf);
 	SetNamespace("hi_start", "hi_end", ns_hires, Printf);
 	SetNamespace("vx_start", "vx_end", ns_voxels, Printf);

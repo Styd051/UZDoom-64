@@ -1,0 +1,150 @@
+/*
+** d64_textures.cpp
+**
+** [UZDoom-64] DOOM 64 texture table.
+**
+**---------------------------------------------------------------------------
+**
+** Copyright 2026 UZDoom-64 Contributors
+**
+** SPDX-License-Identifier: GPL-3.0-or-later
+**
+**---------------------------------------------------------------------------
+**
+** Behaviour reproduced from the DOOM 64 Kex engine (observed, see
+** docs/doom64/kex/kex-notes.md): one list for walls and flats, the IWAD
+** textures in WAD order, then mod textures (T_START or TT_START); a mod
+** texture removes every earlier texture of the same name (8 characters,
+** case-insensitive) and is added at the end. The first texture whose name
+** starts with "SWX" is the base of the switch pairs.
+**
+*/
+
+#include "d64_textures.h"
+#include "c_dispatch.h"
+#include "filesystem.h"
+#include "gi.h"
+#include "printf.h"
+#include "texturemanager.h"
+
+FDoom64Textures Doom64Textures;
+
+//==========================================================================
+//
+// FDoom64Textures :: Clear
+//
+//==========================================================================
+
+void FDoom64Textures::Clear()
+{
+	Lumps.Clear();
+	Textures.Clear();
+	firstSwitch = -1;
+}
+
+//==========================================================================
+//
+// FDoom64Textures :: Init
+//
+// Must run after the texture manager has created the textures.
+//
+//==========================================================================
+
+void FDoom64Textures::Init()
+{
+	Clear();
+	if (!(gameinfo.flags & GI_DOOM64)) return;
+
+	// Files before the IWAD are engine resources; start with the IWAD itself.
+	const int iwad = fileSystem.GetMaxIwadNum();
+	TArray<int> fileLumps;
+
+	for (int wad = iwad; wad < fileSystem.GetNumWads(); wad++)
+	{
+		fileLumps.Clear();
+		const int last = fileSystem.GetLastEntry(wad);
+		for (int lump = fileSystem.GetFirstEntry(wad); lump <= last; lump++)
+		{
+			if (fileSystem.GetFileNamespace(lump) == FileSys::ns_newtextures) fileLumps.Push(lump);
+		}
+		if (fileLumps.Size() == 0) continue;
+
+		if (wad != iwad)
+		{
+			// A later file's textures replace the earlier ones of the same name.
+			for (int i = int(Lumps.Size()) - 1; i >= 0; i--)
+			{
+				const char *name = fileSystem.GetFileShortName(Lumps[i]);
+				for (int newlump : fileLumps)
+				{
+					if (!strnicmp(name, fileSystem.GetFileShortName(newlump), 8))
+					{
+						Lumps.Delete(i);
+						break;
+					}
+				}
+			}
+		}
+		Lumps.Append(fileLumps);
+	}
+
+	const BITFIELD flags = FTextureManager::TEXMAN_Overridable | FTextureManager::TEXMAN_TryAny;
+	Textures.Resize(Lumps.Size());
+	for (unsigned i = 0; i < Lumps.Size(); i++)
+	{
+		const char *name = fileSystem.GetFileShortName(Lumps[i]);
+		Textures[i] = TexMan.CheckForTexture(name, ETextureType::Wall, flags);
+		if (firstSwitch < 0 && !strnicmp(name, "SWX", 3)) firstSwitch = int(i);
+	}
+	Printf("DOOM 64 textures: %u, first switch at %d.\n", Lumps.Size(), firstSwitch);
+}
+
+//==========================================================================
+//
+// d64_textures [list]
+//
+// Shows the DOOM 64 texture table: summary, or every entry with "list".
+//
+//==========================================================================
+
+CCMD(d64_textures)
+{
+	if (!(gameinfo.flags & GI_DOOM64))
+	{
+		Printf("d64_textures: only available when playing DOOM 64.\n");
+		return;
+	}
+
+	const auto &table = Doom64Textures;
+	const bool list = argv.argc() > 1 && !stricmp(argv[1], "list");
+	int missing = 0;
+
+	for (unsigned i = 0; i < table.Size(); i++)
+	{
+		const int lump = table.Lump(i);
+		const FTextureID id = table.Texture(i);
+		FString name = fileSystem.GetFileShortName(lump);
+		name.ToUpper();
+
+		if (!id.isValid()) missing++;
+		if (list || !id.isValid())
+		{
+			auto tex = id.isValid() ? TexMan.GetGameTexture(id) : nullptr;
+			Printf("%4u %-8s %4dx%-4d %s%s\n", i, name.GetChars(),
+				tex ? tex->GetTexelWidth() : 0, tex ? tex->GetTexelHeight() : 0,
+				fileSystem.GetResourceFileName(fileSystem.GetFileContainer(lump)),
+				id.isValid() ? "" : "  (no texture)");
+		}
+	}
+
+	auto entryName = [&](unsigned i) -> FString
+	{
+		if (i >= table.Size()) return "-";
+		FString name = fileSystem.GetFileShortName(table.Lump(i));
+		name.ToUpper();
+		return name;
+	};
+	Printf("DOOM 64 textures: %u entries, %d without texture.\n", table.Size(), missing);
+	Printf("Index 0: %s, index 1: %s, first switch: %d (%s).\n", entryName(0).GetChars(), entryName(1).GetChars(),
+		table.FirstSwitch(), table.FirstSwitch() >= 0 ? entryName(table.FirstSwitch()).GetChars() : "-");
+}

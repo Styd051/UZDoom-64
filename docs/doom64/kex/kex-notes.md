@@ -118,6 +118,33 @@ défaut** ; sa description indique qu'à 0 le filtrage « au plus proche » est 
 **Par défaut, Kex dessine donc le monde avec le filtre 3 points.** Les sources de ces shaders, sous
 GPL v2+, sont décrites dans [kex-shaders.md](kex-shaders.md).
 
+### 8. Textures : liste, mods, décodage, animations
+
+- **Liste** : `R_InitTextures` (`140182fa0`) prend les lumps entre `T_START` et `T_END` dans l'ordre
+  du répertoire, lit seulement la taille (en-tête PNG), met les traductions de texture et de palette à
+  l'identité et retient `firstSWX` (premier nom en « SWX », n° 332 dans l'IWAD). Le hachage
+  (`140176cf0`) est reconstruit à chaque niveau ; côtés (`140177b00`) et secteurs (`1401772d0`)
+  cherchent dans l'ordre (premier trouvé, inconnu → 0).
+- **Mods** : `W_Init` (`140199240`) exige les sections de l'IWAD ; pour un PWAD, `T_START`/`TT_START`,
+  `S_START`/`SS_START`, `DM_`, `DS_` sont acceptés. La fusion (`14019bc60`) retire de la section T
+  toute texture de même nom qu'une texture du PWAD, puis insère les textures du PWAD à la fin de la
+  section, dans leur ordre.
+- **Décodage** (`1401825d0`, libpng 1.6.12) à la demande : PNG 4 bits → palette N = entrées
+  N×16..N×16+15 du PLTE (palette 0 si trop court) ; PNG 8 bits, N = 1 à 15 → lump `PAL` + 4 lettres
+  + N (ex. `PALSARG1`) ; N = 16 = mode synthétique des objets « nightmare ». Transparence = `tRNS`
+  seulement. Mode opaque (`1400973d0`) pour les murs sauf `ML_DRAWMASKED` ou `BLANK` (n° 1).
+- **Mémoire vidéo** (`140183d30`) : 4 pages de 1024×1024 RGBA8 (tableau « DoomVirtualTexture »),
+  adresse = décalage linéaire, remplacement des blocs les moins utilisés.
+- **Animations** : lecteur ANIMDEFS `140157c80` (`animpic`, `restartdelay`, `frames`, `speed`,
+  `rewind`, `cyclepalettes` ; mots inconnus ignorés) ; préparation au chargement du niveau
+  (`14017a470`, image courante −1) ; chaque tic (`14017d950`, appelé par `P_Ticker`) : la pause
+  `restartdelay` décompte d'abord, puis un pas toutes les speed + 1 tics ; image = base + n° (lumps
+  consécutifs) ou, avec `cyclepalettes`, palette = n° ; en fin : pause, puis aller-retour (`rewind`)
+  ou retour à l'image 0.
+- **Interrupteurs** (`14017a910`) : flags 0x2000 / 0x4000 / 0x6000 = haut / bas / milieu ; nouvelle
+  texture `((tex − firstSWX) ^ 1) + firstSWX` ; retour après 15 tics (`14017e720`).
+- **Sol liquide** (flag de secteur 4) : seconde couche = texture + 1, défilement +0,5 par tic.
+
 ## Restant à étudier (au moment d'implémenter, avec le projet Ghidra conservé)
 
 - Paramètres exacts des specials 6, 22, 30, 66 et 67 (RE et EX divergent) — phase 4.

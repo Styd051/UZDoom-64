@@ -247,3 +247,42 @@ de lire les fichiers d'origine.
 - Documentation corrigée (COLORMAP facultative, formats Kex) : `analyses.md`, `tools/doom64/`,
   `legal/provenance.md`.
 - Test de l'utilisateur : validé (« Test OK »).
+
+### Étape 1.3 — Textures dans l'ordre de Kex (29/11/2026)
+
+**But** : charger les 503 textures de Doom 64 et les ranger exactement comme Kex.
+
+**Analyse préalable** (à la demande de l'utilisateur) : chargement des textures dans Kex (Ghidra),
+Doom64EX et DZDoom ; détail dans `specs.md` § 5, `kex/kex-notes.md` § 8 et `analyses.md`.
+- Kex : une seule liste murs + sols, dans l'ordre du WAD ; le **rang** sert au hachage des cartes,
+  aux interrupteurs (premier « SWX » = n° 332), au sol liquide (+1) et aux animations ; les mods
+  ajoutent leurs textures (`T_START` ou `TT_START`) en fin de liste en retirant celles de même nom.
+- Doom64EX trie la liste par ordre alphabétique ; DZDoom ne lit pas les textures Doom 64 lui-même
+  (données converties à l'avance).
+
+**Ce qui a changé**
+- `src/common/filesystem/include/resourcefile.h`, `src/common/filesystem/source/file_wad.cpp` :
+  nouvelle liste générique `LumpFilterInfo::textureMarkers` de marqueurs de textures en plus de
+  `TX_START` ; `src/d_main.cpp` y met `T` en mode Doom 64. `T_START`/`T_END` (et `TT_START`/`TT_END`,
+  déjà reconnus par la règle des marqueurs doublés) délimitent alors des textures utilisables en mur
+  et en sol.
+- `src/gamedata/textures/d64_textures.cpp/.h` (nouveaux) : table des textures Doom 64 dans l'ordre de
+  Kex (IWAD dans l'ordre du WAD ; une texture de mod retire celles de même nom et s'ajoute à la fin),
+  construite au démarrage après les textures ; commande console `d64_textures` (`list` pour tout
+  afficher).
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement de compilation (reconfiguration CMake pour le nouveau
+  fichier).
+- `DOOM64.WAD` : « DOOM 64 textures: 503, first switch at 332 » ; 0 texture manquante ; n° 0 `?`,
+  n° 1 `BLANK`, premier interrupteur `SWXCA` au **n° 332, valeur de Kex**. Les 503 entrées (ordre,
+  noms, tailles) sont identiques au WAD (comparaison automatique). Écran titre et menu inchangés.
+- Mod de test (PWAD généré pour le test, hors dépôt, avec `TT_START`, un `C1` de remplacement et une
+  texture nouvelle) : 504 textures, `C1` retiré du n° 2 et placé en fin avec la nouvelle texture,
+  premier interrupteur décalé au n° 331 : même comportement que Kex.
+- Lancement sans `-iwad` : sélecteur sans fenêtre d'assertion. Non-régression : Doom II MAP01,
+  Doom E1M1, Heretic E1M1 et Hexen MAP01 se chargent, sans erreur.
+- Constat pour plus tard : la règle des marqueurs doublés d'UZDoom prend aussi `DS_START`/`DS_END`
+  (sons de Doom 64) pour des marqueurs de sprites (`S_START`) ; à corriger avec les sons (les WAV
+  doivent être trouvés par SNDINFO).
+- Test de l'utilisateur : validé (« Test OK »).

@@ -108,6 +108,7 @@
 #include "swrenderer/r_swcolormaps.h"
 #include "teaminfo.h"
 #include "texturemanager.h"
+#include "d64_textures.h"
 #include "types.h"
 #include "v_draw.h"
 #include "v_palette.h"
@@ -3658,6 +3659,9 @@ static int D_InitGame(const FIWADInfo* iwad_info, std::vector<FileSys::ResourceN
 		lfi.gameTypeFilter.push_back(NewFilterName.GetChars());
 	}
 
+	// [UZDoom-64] DOOM 64 keeps its wall and flat textures between T_START and T_END (TT_START/TT_END in mods).
+	if (gameinfo.flags & GI_DOOM64) lfi.textureMarkers.push_back("t");
+
 	GetReserved(lfi);
 
 	lfi.postprocessFunc = [&]()
@@ -3789,6 +3793,7 @@ static int D_InitGame(const FIWADInfo* iwad_info, std::vector<FileSys::ResourceN
 		if (StartScreen) StartScreen->Progress(1);
 	}, CheckForHacks, InitBuildTiles);
 	PatchTextures();
+	Doom64Textures.Init();	// [UZDoom-64] before the animations, which use it
 	TexAnim.Init();
 	G_AddBoomHelpScreens();
 	C_InitConback(TexMan.CheckForTexture(gameinfo.BorderFlat.GetChars(), ETextureType::Flat), true, 0.25);

@@ -83,7 +83,21 @@ Les cartes Kex utilisent les flags jusqu'à `0xC7FFFFFF` [données].
   résultat = h & 0xFFFF` (calcul en 32 bits non signés).
 - Table construite dans l'ordre des lumps entre `T_START` et `T_END`. Recherche linéaire : en cas de
   collision, **la première texture gagne** ; hachage inconnu → texture 0 (« ? ») [Ghidra].
-- Le WAD Kex contient deux lumps « ? » et 1 collision sur 502 noms [données].
+- Le WAD Kex contient deux lumps « ? » (identiques, n° 0 et 354) et 1 collision sur 502 noms
+  [données].
+- **Une seule liste pour murs et sols**, et le **rang** dans cette liste compte [Ghidra] : n° 0 `?`
+  = repli ; n° 1 `BLANK` = section de mur non dessinée ; premier nom en `SWX` (n° 332) = base des
+  interrupteurs (texture ↔ `((n − base) ^ 1) + base`) ; sol liquide = texture + 1 ; animation =
+  textures consécutives. Doom64EX, lui, trie la liste par ordre alphabétique [EX].
+- **Mods** [Ghidra] : textures entre `T_START`/`T_END` ou `TT_START`/`TT_END` (sprites `SS_START`).
+  Une texture de mod retire toute texture précédente du même nom (8 caractères, sans casse) et
+  s'ajoute **à la fin** de la liste, ce qui décale les rangs suivants.
+- **Images** [données] [Ghidra] : 503 PNG indexés 4 bits, tailles puissances de 2 (64×64 le plus
+  souvent) ; 494 ont 16 couleurs, 9 ont 5, 8 ou 9 palettes de 16 couleurs à la suite (palette N =
+  entrées N×16 à N×16+15, utilisée par `cyclepalettes`) ; 18 ont un `tRNS` (couleur 0 transparente).
+  Sprites 8 bits : palette N = lump `PAL` + 4 premières lettres + N.
+- **Transparence** [Ghidra] : elle ne vient que du `tRNS`. Les murs sont dessinés opaques sauf avec
+  `DRAWMASKED` (0x200) ou la texture `BLANK` ; les sols gardent l'alpha.
 
 ## 6. SECTORS — 24 octets, flags et LIGHTS [données] [RE]
 

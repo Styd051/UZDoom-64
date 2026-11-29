@@ -69,6 +69,9 @@ commit `b93aef4` (base de la branche `doom64`) et peuvent bouger avec les mises 
 - Écarts connus avec le N64 : générateur aléatoire style Boom, quelques specials (6, 22, 30, 66/67),
   portée « utiliser » 64, flag `0x800` = alignement du milieu (**Kex ne suit pas EX sur ce point**),
   macros réécrites librement.
+- Textures : une seule liste murs + sols (`T_START`/`T_END`), mais **triée par ordre alphabétique**
+  (`wad::merge`), contrairement à Kex qui garde l'ordre du WAD ; PNG 8 bits générés par wadgen
+  (sous-palettes à la suite dans le PLTE) ; miroirs par `GL_MIRRORED_REPEAT` ; pas de `TT_START`.
 - Licence : GPL v2 « ou ultérieure » → compatible.
 
 ## 3. DOOM64-RE (code N64 rétro-ingénieré)
@@ -90,6 +93,11 @@ commit `b93aef4` (base de la branche `doom64`) et peuvent bouger avec les mises 
   miroirs, plaques d'interrupteur, portes split, écrasement Doom 64, brouillard linéaire, ciels
   (nuages, tonnerre, feu, fond, logo titre), transitions Melt64/fondu, flashs additifs, actions
   d'objets (`A_FireLaser`…), textes de clusters, menus avec fondu, automap.
+- **Textures** : DZDoom ne lit pas les textures de Doom 64 lui-même (ni `T_START`, ni hachage, ni
+  palettes multiples) : il utilise des données converties à l'avance (cartes UDMF qui nomment les
+  textures, images PNG). Ajouts côté rendu : miroirs (`GL_MIRRORED_REPEAT`), interrupteurs dessinés
+  comme une plaque séparée devant le mur, sol liquide avec la texture suivante. Pas de
+  `cyclepalettes`. Son `gl_skynew.cpp` (sans en-tête de licence) reprend le feu de Doom64EX (GPL v2+).
 - **Rendu** : pas de shaders séparés pour PSX ou Doom 64 ; le shader principal de GZDoom 1.9.1
   (`main.fp`, `main.vp`) reçoit des réglages `[GEC]` (luminosité additive, flashs additifs,
   brouillard linéaire approché, éclairage et couleurs 15 bits PSX), avec un chemin OpenGL à pipeline

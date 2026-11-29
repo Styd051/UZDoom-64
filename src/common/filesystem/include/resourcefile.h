@@ -48,6 +48,7 @@ struct LumpFilterInfo
 	std::vector<std::string> requiredPrefixes;
 	std::vector<std::string> embeddings;
 	std::vector<std::string> blockednames;			// File names that will never be accepted (e.g. dehacked.exe for Doom)
+	std::vector<std::string> textureMarkers;		// Extra WAD marker pairs (x_START/x_END, given as "x") delimiting textures, e.g. "t" for DOOM 64
 	std::function<bool(const char*, const char*)> filenamecheck;	// for scanning directories, this allows to eliminate unwanted content.
 	std::function<void()> postprocessFunc;
 };
