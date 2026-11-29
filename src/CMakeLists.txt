@@ -840,6 +840,7 @@ set (PCH_SOURCES
 	wi_stuff.cpp
 	gamedata/a_keys.cpp
 	gamedata/a_weapons.cpp
+	gamedata/d64_strings.cpp
 	gamedata/decallib.cpp
 	gamedata/g_mapinfo.cpp
 	gamedata/g_skill.cpp

@@ -331,6 +331,12 @@ Specials de secteur présents dans les cartes Kex : 1, 2, 3, 8, 9, 11, 13, 17, 1
 - MAPINFO Kex : clés `levelnum, music, classtype, cluster, exitdelay, forcegodmode, clearcheats,
   nointermission, continuemusiconexit, compat_collision` ; clusters `pic, pic_x, pic_y,
   scrolltextend, entertext, exittext` [données].
+- **Textes** (`Doom64.kpf`, `localization/loc_{english,french,german,italian,spanish}.txt`)
+  [données] : UTF-8 sans BOM, une entrée `clé = "valeur"` par ligne, commentaires `//`, échappements
+  `\n`, blocs `#ifdef KEX_PLATFORM_NX/ORBIS … #else … #endif` pour les consoles (branche `#else` sur
+  PC) ; environ 614 clés (`map_name_XX`, `cluster_text_X`, `m_…`, `in_…`, `f_…`…), dont deux en
+  double à cause des blocs de plateforme. Les noms de cartes restent en anglais dans les cinq
+  langues (sauf un en allemand). Codes `/u`, `/d`… = pictogrammes des menus Kex.
 
 ## 15. Audio [données] [RE] [EX]
 

@@ -370,6 +370,8 @@ void FStringTable::LoadStrings (FileSys::FileSystem& fileSystem, const char *lan
 		readMacros(lumpdata.string(), lumpdata.size());
 	}
 
+	if (ExtraStrings) ExtraStrings(*this, fileSystem);
+
 	lastlump = 0;
 	while ((lump = fileSystem.FindLump ("LANGUAGE", &lastlump)) != -1)
 	{

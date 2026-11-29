@@ -109,6 +109,7 @@
 #include "teaminfo.h"
 #include "texturemanager.h"
 #include "d64_textures.h"
+#include "d64_strings.h"
 #include "types.h"
 #include "v_draw.h"
 #include "v_palette.h"
@@ -3722,6 +3723,9 @@ static int D_InitGame(const FIWADInfo* iwad_info, std::vector<FileSys::ResourceN
 	}
 
 	// [RH] Initialize localizable strings.
+	// [UZDoom-64] DOOM 64 keeps its texts in Doom64.kpf.
+	if (gameinfo.flags & GI_DOOM64) GStrings.ExtraStrings = D64_LoadStrings;
+	else GStrings.ExtraStrings = nullptr;
 	GStrings.LoadStrings(fileSystem, language);
 
 	V_InitFontColors ();

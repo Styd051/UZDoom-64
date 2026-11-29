@@ -75,6 +75,12 @@ public:
 
 	void LoadStrings(FileSys::FileSystem& fileSystem, const char *language);
 	void UpdateLanguage(const char* language);
+
+	// Optional game-specific string source. LoadStrings calls it before the LANGUAGE lumps, which
+	// therefore take precedence (mods can override these strings).
+	std::function<void(FStringTable&, FileSys::FileSystem&)> ExtraStrings;
+	// Adds strings given in LANGUAGE format; filenum is the resource file they come from.
+	void LoadLanguageText(int filenum, const FString& text) { LoadLanguage(filenum, text.GetChars(), text.Len()); }
 	StringMap GetDefaultStrings() { return allStrings[default_table]; }	// Dehacked needs these for comparison
 	void SetOverrideStrings(StringMap & map)
 	{

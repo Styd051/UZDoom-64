@@ -355,3 +355,33 @@ la version 1.3b du fork (sélecteur et MAP02 sans erreur).
   de la table renvoie l'index 12 (`ML_CONVERSATION`) au lieu de `ML_LIGHTMAP` (13) pour les cartes au
   format binaire. Non corrigé ici ; à signaler éventuellement à l'équipe d'UZDoom.
 - Test de l'utilisateur : validé (« Test OK »).
+
+### Étape 1.5a — Doom64.kpf et ses textes (29/11/2026)
+
+**Découpage de la 1.5** : 1.5a `Doom64.kpf` et textes ; 1.5b mots MAPINFO propres à Kex ; 1.5c
+épisodes et difficultés.
+
+**Ce qui a changé**
+- `wadsrc_extra/static/iwadinfo.txt` : `Load = "Doom64.kpf"` (fichier à côté de `DOOM64.WAD`). Ses
+  dossiers (`fonts/`, `gfx/`, `progs/`…) ne sont accessibles que par leur chemin complet : aucun
+  conflit avec UZDoom.
+- `src/gamedata/d64_strings.cpp/.h` (nouveaux) : lit `localization/loc_<langue>.txt` et ajoute les
+  entrées à la table de textes d'UZDoom (anglais par défaut, français, allemand, italien, espagnol) ;
+  commande console `d64_text <clé>`.
+- `src/common/engine/stringtable.cpp/.h` : point d'accroche `ExtraStrings`, appelé avant les lumps
+  `LANGUAGE` (les mods restent prioritaires) ; `src/d_main.cpp` l'utilise en mode Doom 64.
+- Les clés de Kex n'ont aucun nom en commun avec les 2765 clés d'UZDoom.
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement de compilation.
+- `Doom64.kpf` chargé (145 lumps) ; la carte s'affiche « MAP01 - Staging Area » au lieu de
+  « map_name_01 » (Kex ne traduit pas les noms de cartes).
+- Langues : avec la langue du système (français), `in_kills` = « Victimes » et `cluster_text_1` en
+  français (accents et retours à la ligne corrects) ; « Bajas » en espagnol, « Uccisioni » en
+  italien, « Kills » en anglais et en allemand, comme dans les fichiers. Les textes d'UZDoom restent
+  traduits.
+- Sans `Doom64.kpf`, UZDoom affiche « Can't find … » et continue avec les clés à la place des textes.
+- Lancement sans `-iwad` : sélecteur sans fenêtre d'assertion. Non-régression : Doom, Doom II,
+  Heretic, Hexen, Strife et Strife Veteran Edition se chargent, sans erreur.
+- Script de compilation de test corrigé (il annonçait la réussite même en cas d'erreur).
+- Test de l'utilisateur : validé (« Test OK »).
