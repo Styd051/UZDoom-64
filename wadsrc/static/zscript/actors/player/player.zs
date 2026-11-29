@@ -291,7 +291,7 @@ class PlayerPawn : Actor
 		if (sv_respawnprotect && (deathmatch || alwaysapplydmflags))
 		{
 			let invul = Powerup(Spawn("PowerInvulnerable"));
-			invul.EffectTics = 3 * TICRATE;
+			invul.EffectTics = 3 * GameTicRate;
 			invul.BlendColor = 0;			// don't mess with the view
 			invul.bUndroppable = true;		// Don't drop self
 			if (!invul.CallTryPickup(self))
@@ -1636,7 +1636,7 @@ class PlayerPawn : Actor
 		{
 			let player = self.player;
 			int maxhealth = GetMaxHealth(true);
-			if ((Level.maptime % TICRATE) == 0 && player.health > maxhealth)
+			if ((Level.maptime % GameTicRate) == 0 && player.health > maxhealth)
 			{
 				if (player.health - 5 < maxhealth)
 					player.health = maxhealth;
@@ -1666,7 +1666,7 @@ class PlayerPawn : Actor
 			}
 			else if (player.air_finished <= Level.maptime && !(Level.maptime & 31))
 			{
-				DamageMobj(NULL, NULL, 2 + ((Level.maptime - player.air_finished) / TICRATE), 'Drowning');
+				DamageMobj(NULL, NULL, 2 + ((Level.maptime - player.air_finished) / GameTicRate), 'Drowning');
 			}
 		}
 	}
@@ -1747,7 +1747,7 @@ class PlayerPawn : Actor
 				player.hazardcount--;
 				if (player.hazardinterval <= 0)
 					player.hazardinterval = 32; // repair invalid hazardinterval
-				if (!(Level.maptime % player.hazardinterval) && player.hazardcount > 16*TICRATE)
+				if (!(Level.maptime % player.hazardinterval) && player.hazardcount > 16*GameTicRate)
 					player.mo.DamageMobj (NULL, NULL, 5, player.hazardtype);
 			}
 			player.mo.CheckPoison();

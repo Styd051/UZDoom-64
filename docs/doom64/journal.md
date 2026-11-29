@@ -494,3 +494,24 @@ constante 35. **Découpage** : 1.6a horloge du moteur ; 1.6b code C++ ; 1.6c scr
 - Les durées de jeu de Doom 64 (portes, monstres…) se vérifieront quand les cartes se chargeront
   (phase 2 et suivantes).
 - Test de l'utilisateur : validé (« Test OK »).
+
+### Étape 1.6c — Durées des scripts du moteur (29/11/2026)
+
+**But** : que les durées des scripts ZScript du moteur suivent aussi la cadence du jeu.
+
+**Ce qui a changé** (`GameTicRate` au lieu de la constante `TICRATE`, qui reste à 35 pour les mods)
+- Conversion tics → secondes (`Thinker.Tics2Seconds` : intermission, HUD), protection à la
+  réapparition, santé au-dessus du maximum, noyade, zones dangereuses, affichage de l'inventaire,
+  clignotement des bonus, caméras mobiles et ponts (`doombase.zs`, `player.zs`,
+  `player_inventory.zs`, `powerups.zs`, `camera.zs`, `movingcamera.zs`, `bridge.zs`).
+- Non convertis : les mouvements et le balancement de l'arme, comptés par tic (facteur
+  `35 / TICRATE` sans effet), l'écart de 35 pixels de la barre de Strife, les classes propres à
+  Heretic, Hexen et Strife (toujours à 35), les métamorphoses et la constante `TICRATE`.
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement de compilation ; scripts compilés sans erreur au démarrage.
+- Doom II : l'intermission affiche 0:20 après 700 tics, conversion correcte à 35.
+- Doom 64 : 30 tics par seconde, aucune erreur de script.
+- Lancement sans `-iwad` : sélecteur sans fenêtre d'assertion. Non-régression : Doom, Doom II,
+  Heretic, Hexen, Strife et Strife Veteran Edition, sans erreur.
+- Test de l'utilisateur : validé (« Test OK »).
