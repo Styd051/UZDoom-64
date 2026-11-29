@@ -57,4 +57,5 @@ Tenir ce tableau à jour à chaque reprise (fichier UZDoom-64, source, licence, 
 | `src/r_data/v_palette.cpp` (`BuildDoom64Palette`) | même palette neutre, construite par le moteur en mode Doom 64 (code du projet) | GPL v3+ | — |
 | `src/gamedata/textures/d64_textures.cpp` | ordre des textures et fusion des mods observés dans Kex (notes Ghidra, aucun code repris) | GPL v3+ | — |
 | `src/gamedata/d64_strings.cpp` | format des textes observé dans `Doom64.kpf` ; code du projet, textes lus à l'exécution | GPL v3+ | — |
+| `src/gamedata/g_mapinfo.cpp/.h` (réglages Doom 64) | clés et sens d'après Doom64EX et Kex ; code du projet | GPL v3+ | — |
 | `src/gamedata/textures/animations.cpp` (`ParseKexAnimDefs`) | minutage des animations d'après `P_CyclePicAnims` de Doom64EX (`p_spec.cc`), confirmé dans Kex ; code réécrit | GPL v2+ (Doom64EX) | Samuel Villarreal (Doom64EX) |

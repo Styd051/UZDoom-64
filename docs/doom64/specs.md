@@ -330,7 +330,14 @@ Specials de secteur présents dans les cartes Kex : 1, 2, 3, 8, 9, 11, 13, 17, 1
   messages en (20, 20) pendant 150 tics.
 - MAPINFO Kex : clés `levelnum, music, classtype, cluster, exitdelay, forcegodmode, clearcheats,
   nointermission, continuemusiconexit, compat_collision` ; clusters `pic, pic_x, pic_y,
-  scrolltextend, entertext, exittext` [données].
+  scrolltextend, nointermission, entertext, exittext` [données]. Sens [EX] [Ghidra] :
+  `classtype` 0 = carte normale, 1 = carte « fun » (MAP25-27, 40), 2 = carte seule (titre de l'automap
+  sans « Level N »), 3 = Lost Levels (Kex) ; `exitdelay` = tics d'attente entre la sortie et la fin de
+  carte (15, ou 120 avant la finale) ; `forcegodmode` = joueurs invulnérables (titre) ;
+  `clearcheats` = retire l'invulnérabilité au début ; `continuemusiconexit` = la musique continue ;
+  `compat_collision` = collisions d'origine (1 par défaut dans Kex) ; `nointermission` (carte ou
+  cluster) = pas de statistiques, passage à la finale ; `pic_x`, `pic_y` = position de l'image ;
+  `scrolltextend` = le texte défile à la fin.
 - **Textes** (`Doom64.kpf`, `localization/loc_{english,french,german,italian,spanish}.txt`)
   [données] : UTF-8 sans BOM, une entrée `clé = "valeur"` par ligne, commentaires `//`, échappements
   `\n`, blocs `#ifdef KEX_PLATFORM_NX/ORBIS … #else … #endif` pour les consoles (branche `#else` sur

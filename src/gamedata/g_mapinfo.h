@@ -309,10 +309,31 @@ struct FExitText
 };
 
 
+// [UZDoom-64] Map settings of the DOOM 64 Kex MAPINFO (also usable in UZDoom MAPINFO). Read here,
+// applied by the Doom 64 game code.
+struct FDoom64LevelSettings
+{
+	int ClassType = 0;				// 0 normal level, 1 "fun" level, 2 single level, 3 Lost Levels
+	int ExitDelay = 0;				// tics (30 Hz) between the exit and the end of the level
+	bool ForceGodMode = false;		// players cannot be hurt (title map)
+	bool ClearCheats = false;		// turn god mode off when the level starts
+	bool ContinueMusicOnExit = false;
+	bool CompatCollision = true;	// original collision checks (Kex default)
+};
+
+// [UZDoom-64] Cluster settings of the DOOM 64 Kex MAPINFO.
+struct FDoom64ClusterSettings
+{
+	int PicX = 0, PicY = 0;			// position of the cluster picture
+	bool ScrollTextEnd = false;		// the text scrolls away at the end (finale)
+	bool NoIntermission = false;	// go to the finale without the level statistics
+};
+
 struct level_info_t
 {
 	int			levelnum;
 	int			id24_levelnum;
+	FDoom64LevelSettings d64;	// [UZDoom-64]
 
 	FString		MapName;
 	FString		NextMap;
@@ -459,6 +480,7 @@ struct cluster_info_t
 	int			cdtrack;
 	FString		ClusterName;
 	unsigned int cdid;
+	FDoom64ClusterSettings d64;	// [UZDoom-64]
 
 	void Reset();
 

@@ -385,3 +385,27 @@ la version 1.3b du fork (sélecteur et MAP02 sans erreur).
   Heretic, Hexen, Strife et Strife Veteran Edition se chargent, sans erreur.
 - Script de compilation de test corrigé (il annonçait la réussite même en cas d'erreur).
 - Test de l'utilisateur : validé (« Test OK »).
+
+### Étape 1.5b — Mots MAPINFO propres à Kex (29/11/2026)
+
+**But** : qu'UZDoom comprenne tout le MAPINFO de `DOOM64.WAD` et garde les valeurs pour les phases
+suivantes.
+
+**Ce qui a changé**
+- Sens de chaque mot vérifié dans Doom64EX et dans l'exécutable Kex (lecteur MAPINFO `1401565c0` ;
+  détail dans `specs.md` § 14). Différences : Kex met `exitdelay` à 0 par défaut (EX : 15 ; sans effet
+  ici, le MAPINFO Kex le fixe sur chaque carte) et `compat_collision` à 1.
+- `src/gamedata/g_mapinfo.h/.cpp` : structures `FDoom64LevelSettings` (`classtype`, `exitdelay`,
+  `forcegodmode`, `clearcheats`, `continuemusiconexit`, `compat_collision`) et
+  `FDoom64ClusterSettings` (`pic_x`, `pic_y`, `scrolltextend`, `nointermission`), lues aussi dans un
+  MAPINFO au format UZDoom ; commande console `d64_mapinfo [carte]`.
+- Les effets (attente avant la sortie, invulnérabilité, écrans de texte…) seront branchés aux phases 4
+  et 6.
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement de compilation.
+- `DOOM64.WAD` : plus aucun message « Unknown property » ; les 40 cartes et les 7 clusters du MAPINFO
+  sont identiques au lump (comparaison automatique).
+- Lancement sans `-iwad` : sélecteur sans fenêtre d'assertion. Non-régression : Doom, Doom II,
+  Heretic, Hexen, Strife et Strife Veteran Edition, sans erreur ni « Unknown property ».
+- Test de l'utilisateur : validé (« Test OK »).

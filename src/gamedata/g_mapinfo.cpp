@@ -41,6 +41,7 @@
 #include "i_system.h"
 #include "screenjob.h"
 #include "texturemanager.h"
+#include "c_dispatch.h"
 
 static TArray<cluster_info_t> wadclusterinfos;
 TArray<level_info_t> wadlevelinfos;
@@ -251,6 +252,7 @@ void P_RemoveDefereds (void)
 
 void level_info_t::Reset()
 {
+	d64 = {};	// [UZDoom-64]
 	MapName = "";
 	MapBackground = "";
 	levelnum = 0;
@@ -471,6 +473,7 @@ void cluster_info_t::Reset()
 	cdtrack = 0;
 	ClusterName = "";
 	cdid = 0;
+	d64 = {};	// [UZDoom-64]
 }
 
 
@@ -896,6 +899,27 @@ void FMapInfoParser::ParseCluster()
 			ParseLumpOrTextureName(clusterinfo->FinaleFlat);
 			clusterinfo->flags |= CLUSTER_FINALEPIC;
 		}
+		// [UZDoom-64] DOOM 64 Kex cluster settings.
+		else if (sc.Compare("pic_x"))
+		{
+			ParseAssign();
+			sc.MustGetNumber();
+			clusterinfo->d64.PicX = sc.Number;
+		}
+		else if (sc.Compare("pic_y"))
+		{
+			ParseAssign();
+			sc.MustGetNumber();
+			clusterinfo->d64.PicY = sc.Number;
+		}
+		else if (sc.Compare("scrolltextend"))
+		{
+			clusterinfo->d64.ScrollTextEnd = true;
+		}
+		else if (sc.Compare("nointermission"))
+		{
+			clusterinfo->d64.NoIntermission = true;
+		}
 		else if (sc.Compare("hub"))
 		{
 			clusterinfo->flags |= CLUSTER_HUB;
@@ -1016,6 +1040,48 @@ DEFINE_MAP_OPTION(levelnum, true)
 	parse.ParseAssign();
 	parse.sc.MustGetNumber();
 	info->levelnum = parse.sc.Number;
+}
+
+//==========================================================================
+//
+// [UZDoom-64] DOOM 64 Kex map settings (see FDoom64LevelSettings)
+//
+//==========================================================================
+
+DEFINE_MAP_OPTION(classtype, false)
+{
+	parse.ParseAssign();
+	parse.sc.MustGetNumber();
+	info->d64.ClassType = parse.sc.Number;
+}
+
+DEFINE_MAP_OPTION(exitdelay, false)
+{
+	parse.ParseAssign();
+	parse.sc.MustGetNumber();
+	info->d64.ExitDelay = parse.sc.Number;
+}
+
+DEFINE_MAP_OPTION(forcegodmode, false)
+{
+	info->d64.ForceGodMode = true;
+}
+
+DEFINE_MAP_OPTION(clearcheats, false)
+{
+	info->d64.ClearCheats = true;
+}
+
+DEFINE_MAP_OPTION(continuemusiconexit, false)
+{
+	info->d64.ContinueMusicOnExit = true;
+}
+
+DEFINE_MAP_OPTION(compat_collision, false)
+{
+	parse.ParseAssign();
+	parse.sc.MustGetNumber();
+	info->d64.CompatCollision = parse.sc.Number != 0;
 }
 
 DEFINE_MAP_OPTION(next, true)
@@ -2907,3 +2973,43 @@ DEFINE_FIELD_X(EpisodeInfo, FEpisode, mEpisodeMap)
 DEFINE_FIELD_X(EpisodeInfo, FEpisode, mPicName)
 DEFINE_FIELD_X(EpisodeInfo, FEpisode, mShortcut)
 DEFINE_FIELD_X(EpisodeInfo, FEpisode, mNoSkill)
+
+//==========================================================================
+//
+// [UZDoom-64] d64_mapinfo [map]
+//
+// Shows the DOOM 64 settings read from MAPINFO, for one map or for all
+// maps and clusters.
+//
+//==========================================================================
+
+CCMD(d64_mapinfo)
+{
+	auto showMap = [](level_info_t &info)
+	{
+		const auto &d64 = info.d64;
+		Printf("%-8s %s: levelnum %d, cluster %d, classtype %d, exitdelay %d, collision %d%s%s%s%s\n",
+			info.MapName.GetChars(), info.LookupLevelName().GetChars(), info.levelnum, info.cluster,
+			d64.ClassType, d64.ExitDelay, d64.CompatCollision,
+			(info.flags & LEVEL_NOINTERMISSION) ? ", nointermission" : "",
+			d64.ForceGodMode ? ", forcegodmode" : "", d64.ClearCheats ? ", clearcheats" : "",
+			d64.ContinueMusicOnExit ? ", continuemusiconexit" : "");
+	};
+
+	if (argv.argc() > 1)
+	{
+		level_info_t *info = FindLevelInfo(argv[1], false);
+		if (info == nullptr || !info->isValid()) Printf("No MAPINFO entry for '%s'.\n", argv[1]);
+		else showMap(*info);
+		return;
+	}
+
+	for (auto &info : wadlevelinfos) showMap(info);
+	for (auto &cluster : wadclusterinfos)
+	{
+		Printf("cluster %d: pic %s at %d, %d%s%s\n", cluster.cluster, cluster.FinaleFlat.GetChars(),
+			cluster.d64.PicX, cluster.d64.PicY, cluster.d64.ScrollTextEnd ? ", scrolltextend" : "",
+			cluster.d64.NoIntermission ? ", nointermission" : "");
+	}
+	Printf("%u maps, %u clusters.\n", wadlevelinfos.Size(), wadclusterinfos.Size());
+}
