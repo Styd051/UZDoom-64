@@ -113,3 +113,19 @@ d'une étape) : `trunk` ← `upstream/trunk` en avance rapide, puis **fusion (`m
 - Hachage des textures confirmé ; en cas de collision, la première texture gagne.
 - Restent à étudier au moment voulu : specials 6/22/30/66/67, luminosité et brouillard, boucles MIDI,
   `p_fixlineskips`, détail des parseurs SKYDEFS/MAPINFO/ANIMDEFS.
+
+### Étape 0.4 — Documentation de référence (29/11/2026)
+
+**But** : rassembler dans le dépôt tout ce que l'analyse a établi, avec le niveau de fiabilité de
+chaque information.
+
+**Ce qui a été fait** (documentation seulement, aucun code du moteur modifié)
+- `README.md` : sommaire, règles du projet, légende de fiabilité ([données], [Ghidra], [RE], [EX]).
+- `specs.md` : spécifications de Doom 64 (conteneur des cartes, THINGS, LINEDEFS et flags, mot
+  special, textures, secteurs et lumières, géométrie, macros, activation, 99 specials de ligne,
+  specials de secteur, rendu, objets et physique, déroulement, audio, pièges pour UZDoom), mises à
+  jour avec les résultats de Ghidra (`0x800`, nightmare, special 30).
+- `analyses.md` : UZDoom (ce qui existe, ce qui manque, points d'attention), Doom64EX, DOOM64-RE,
+  DZDoom et contenu des données Kex.
+- `legal/provenance.md` : licences vérifiées de chaque source, règles de réutilisation et tableau
+  des reprises (vide pour l'instant).

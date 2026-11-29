@@ -1,0 +1,318 @@
+# Spécifications techniques de DOOM 64 (version Kex)
+
+Référence pour l'implémentation dans UZDoom-64. Unités : distances en unités de carte, vitesses par
+tic à **30 Hz**, `fixed` = virgule fixe 16.16. Marques de fiabilité : voir le [README](README.md).
+
+---
+
+## 1. Conteneur des cartes [données]
+
+- Chaque carte `MAP01`…`MAP40` est un **lump unique contenant un WAD imbriqué** (en-tête `IWAD` ou
+  `PWAD`). Son label interne est toujours `MAP01`.
+- Lumps de la carte, lus **par position** et non par nom : LABEL, THINGS, LINEDEFS, SIDEDEFS,
+  VERTEXES, SEGS, SSECTORS, NODES, SECTORS, REJECT, BLOCKMAP, LEAFS, LIGHTS, MACROS.
+- Données en little-endian, non compressées sur PC.
+- Cartes : MAP01-32 jeu principal, MAP33 carte titre, MAP34-39 Lost Levels, MAP40 « Panic ».
+
+## 2. THINGS — 14 octets [données] [Ghidra]
+
+`int16 x, y, z, angle, type, options, tid`
+
+- Angle arrondi au multiple de 45°. Hauteur : sol (ou plafond si le type a `SPAWNCEILING`) + `z`.
+- Type 1 = départ du joueur 1 ; **type 0 = caméra** (objet réel, à ne pas ignorer).
+- Objet solide qui ne tient pas à sa place : **supprimé** et retiré des totaux [Ghidra].
+- Options (correspondance Kex [Ghidra]) :
+
+| Bit | Rôle |
+|---|---|
+| `0x1` / `0x2` / `0x4` | difficultés : skill 0-1 → `0x1`, 2 → `0x2`, 3-4 → `0x4` |
+| `0x8` | ambush |
+| `0x10` | multijoueur seulement (non testé par Kex en solo) |
+| `0x20` | **retenu** : créé plus tard par le special 224 |
+| `0x40` | déclencheur au toucher |
+| `0x80` | déclencheur à la mort |
+| `0x100` | secret (compté dans le total) |
+| `0x200` | pas de combat entre monstres |
+| `0x400` / `0x800` | pas en deathmatch / pas en réseau [RE] (non testés par Kex en solo) |
+| `0x1000` | nightmare : **points de vie × 2**, aspect vert [Ghidra] |
+
+Les cartes Kex n'utilisent que les bits `0x1`-`0x200` [données].
+
+## 3. LINEDEFS — 16 octets [données]
+
+`u16 v1, v2 ; u32 flags ; u16 special ; u16 tag ; u16 side[2]` (`0xFFFF` = pas de côté)
+
+| Flag | Nom | Rôle |
+|---|---|---|
+| `0x1` / `0x2` / `0x4` | BLOCKING / BLOCKMONSTERS / TWOSIDED | comme Doom |
+| `0x8` / `0x10` | DONTPEGTOP / DONTPEGBOTTOM | alignement (voir § 12) |
+| `0x20` / `0x40` / `0x80` / `0x100` | SECRET / SOUNDBLOCK / DONTDRAW / MAPPED | comme Doom |
+| `0x200` | DRAWMASKED | texture du milieu affichée sur une ligne double face |
+| `0x400` | DONTOCCLUDE | ne masque pas ce qui est derrière |
+| `0x800` | BLOCKALL | **bloque tout déplacement : projectiles, monstres, joueurs** [Ghidra] (EX : alignement du milieu, non retenu) |
+| `0x1000` | THINGTRIGGER | les monstres peuvent activer le special |
+| `0x2000` / `0x4000` | SWITCHX02 / X04 | étage de la texture d'interrupteur (`0x2000` haut, `0x4000` bas, `0x6000` milieu) |
+| `0x8000` / `0x10000` | SWITCHX08 / CHECKFLOORHEIGHT | position de la plaque d'interrupteur |
+| `0x20000`…`0x100000` | SCROLL RIGHT / LEFT / UP / DOWN | défilement de la texture |
+| `0x200000` / `0x400000` | BLENDFULLTOP / BLENDFULLBOTTOM | dégradé de couleur non interpolé |
+| `0x800000` | BLENDING | dégradé de couleur sur les murs |
+| `0x1000000` | TRIGGERFRONT | ne se déclenche que de l'avant vers l'arrière |
+| `0x2000000` | HIDEAUTOMAPTRIGGER | |
+| `0x4000000` | INVERSEBLEND | inverse le dégradé de la section haute |
+| `0x40000000` / `0x80000000` | HMIRROR / VMIRROR | répétition en miroir |
+
+Les cartes Kex utilisent les flags jusqu'à `0xC7FFFFFF` [données].
+
+## 4. Mot special d'une ligne [données] [Ghidra]
+
+| Partie | Rôle |
+|---|---|
+| `special & 0x1FF` | numéro du special ; **≥ 256 = macro** d'index `(special & 0x1FF) − 256` |
+| `0x200` / `0x400` / `0x800` | clé rouge / bleue / jaune requise (carte **ou** crâne) |
+| `0x1000` | activé en traversant |
+| `0x2000` | activé par un tir |
+| `0x4000` | activé par « utiliser » |
+| `0x8000` | répétable |
+
+## 5. SIDEDEFS — 12 octets et textures [données] [Ghidra]
+
+`int16 xoff, yoff ; u16 top, bottom, mid ; int16 sector`
+
+- Les textures (murs, sols et plafonds) sont désignées par un **hachage 16 bits du nom** :
+  `h = 1315423911 ; pour chaque caractère (8 au plus) : h ^= toupper(c) + (h << 5) + (h >> 2) ;
+  résultat = h & 0xFFFF` (calcul en 32 bits non signés).
+- Table construite dans l'ordre des lumps entre `T_START` et `T_END`. Recherche linéaire : en cas de
+  collision, **la première texture gagne** ; hachage inconnu → texture 0 (« ? ») [Ghidra].
+- Le WAD Kex contient deux lumps « ? » et 1 collision sur 502 noms [données].
+
+## 6. SECTORS — 24 octets, flags et LIGHTS [données] [RE]
+
+`int16 floor, ceil ; u16 floorpic, ceilpic ; u16 colors[5] ; int16 special ; int16 tag ; u16 flags`
+
+- `colors` (index dans la table des lumières) : [0] sol, [1] plafond, [2] objets (et murs sans
+  BLENDING), [3] mur haut, [4] mur bas.
+- **LIGHTS** — 6 octets : `u8 r, g, b, pad ; int16 tag`. Table de couleurs : index 0-255 = gris
+  `rgb(i, i, i)` ; index 256 + k = entrée k du lump LIGHTS.
+- Flags de secteur :
+
+| Flag | Rôle |
+|---|---|
+| `0x1` / `0x2` | réverbération / réverbération forte |
+| `0x4` | sol liquide |
+| `0x8` | synchronise les effets de lumière |
+| `0x10` | défilement rapide (× 3) |
+| `0x20` | secret |
+| `0x40` / `0x80` / `0x100` | dégâts de 5 / 10 / 20 PV tous les 32 tics |
+| `0x200` | caché sur l'automap texturée |
+| `0x400` / `0x800` | défilement du plafond / du sol |
+| `0x1000` / `0x2000` / `0x4000` / `0x8000` | défilement gauche / droite / haut / bas (pousse le joueur de `0x1000` par tic) |
+
+## 7. Géométrie [données] [RE]
+
+- VERTEXES 8 octets (`fixed x, y`), SEGS 12, SSECTORS 4, NODES 28 : comme Doom.
+- LEAFS : pour chaque sous-secteur, `int16 n` puis `n × {int16 vertex, int16 seg ou −1}` (polygone
+  convexe utilisé pour les sols ; inutile si UZDoom reconstruit ses nœuds).
+- REJECT standard. **BLOCKMAP sans 0 en tête de liste** (642 listes sur 644 dans MAP01) : à
+  reconstruire plutôt qu'à lire tel quel.
+- Au chargement : fondu d'entrée de la luminosité et activation automatique de la **ligne taggée 999**.
+
+## 8. MACROS [données] [RE]
+
+**Format** : `int16 nombre de macros, int16 total d'actions`, puis pour chaque macro `int16 count`
+suivi de **`count + 1`** enregistrements `{int16 batch, int16 tag, int16 special}` ; le dernier est
+un terminateur au contenu non fiable. Format vérifié sur les 40 cartes. Jusqu'à 56 macros par carte
+et 164 actions par macro.
+
+**Exécution** [RE] :
+- une seule macro active à la fois ; au démarrage, la ligne déclenchante est copiée dans une ligne
+  temporaire ;
+- les enregistrements s'exécutent dans l'ordre, avec l'activateur mémorisé ;
+- au changement de numéro de batch, la macro **attend la fin du thinker créé par le dernier special
+  du batch** ; un batch suivant de numéro 0 termine la macro ;
+- fin (ou special 248) : si la ligne n'est pas répétable, la macro et la ligne sont désactivées ;
+- file circulaire de 4 déclenchements en attente (morts et ramassages seulement) ;
+- 203 = attente de `tag` tics ; 204 = `macrointeger = tag` (valeur globale, conservée d'une macro à
+  l'autre) ; 246 = reprise au batch `macrointeger`, `tag` = nombre de répétitions (négatif = infini) ;
+  250 / 251 = activer / désactiver la macro `tag − 256`.
+
+## 9. Activation des specials [RE] [Ghidra]
+
+- **Traverser** : lignes double face ; déclenche quand le centre change de côté (TRIGGERFRONT :
+  avant → arrière seulement). Les lignes traversées sont collectées pendant le déplacement
+  (64 au maximum) [Ghidra].
+- **Utiliser** : portée 70, ligne la plus proche ; pour une plaque d'interrupteur, la hauteur du
+  joueur est vérifiée.
+- **Tirer** : toute ligne « tir » traversée par un tir instantané.
+- Monstres sans THINGTRIGGER : seulement use+1, cross+4/10/39/125, shoot+2.
+- Specials 90 / 91 / 92 : exigent les artefacts 1 / 2 / 4.
+- Après succès : l'interrupteur bascule (retour après 15 tics) et le special est effacé sauf si
+  répétable ; 39, 243 et 246 ne sont jamais effacés.
+
+## 10. Specials de ligne
+
+Kex gère **99 numéros**, exactement ceux de RE, plus le special 30 [Ghidra]. Vitesses à 30 Hz :
+sol 3, plafond 2, porte 2 (rapide 8), plateforme 2 [RE].
+
+| N° | Effet [RE] |
+|---|---|
+| 1 | porte manuelle « split » : ouvre au plafond voisin le plus bas − 4, attend 120 tics, referme ; abaisse aussi le sol au plus bas + 4 |
+| 2 / 3 / 4 | porte taggée : ouvrir / fermer / ouvrir-attendre-fermer |
+| 5 | sol jusqu'au plafond voisin le plus bas |
+| 6 | écraseur rapide (4/tic) jusqu'au sol + 8, répété |
+| 8 | escalier, marches de 8, vitesse 1,5 |
+| 10 | plateforme descend-attend (90)-remonte, vitesse 8 |
+| 16 | ferme, attend 900 tics, rouvre |
+| 17 | stroboscope lent |
+| 19 | sol jusqu'au sol voisin le plus haut |
+| 22 | plateforme jusqu'au sol suivant + copie du sol (vitesse 1) |
+| 25 | écraseur 2/tic (0,25 pendant l'écrasement) |
+| 30 | **implémenté dans Kex** [Ghidra] (absent de RE ; EX : sol jusqu'au suivant) |
+| 31 | porte manuelle : ouvrir |
+| 36 | sol turbo (12) jusqu'au plus haut + 8 |
+| 37 / 38 | sol jusqu'au plus bas (37 : + copie du sol et du special) |
+| 39 | téléport vers l'objet 14 de tid = tag (côté avant) |
+| 43 / 44 | plafond jusqu'au sol / jusqu'au sol + 8 |
+| 52 | sortie vers la carte suivante (15 tics) |
+| 53 / 54 | plateforme perpétuelle / arrêt |
+| 56 / 57 | sol écrasant jusqu'au plafond − 8 / arrêt des écraseurs |
+| 58 / 59 | sol + 24 (59 : + copie) |
+| 66 / 67 | sol + 24 / + 32 avec copie du sol, vitesse 1 |
+| 90 / 91 / 92 | porte d'artefact : active la ligne taggée tag + 1 |
+| 93 / 94 | retire le « pas de combat » / réveille les objets de tid = tag |
+| 100 | escalier turbo, marches de 16, vitesse 6 |
+| 108 / 109 / 110 | porte rapide : ouvrir-attendre / ouvrir / fermer |
+| 117 / 118 | porte manuelle rapide |
+| 119 | sol jusqu'au sol suivant |
+| 121 / 122 / 123 | plateformes rapides |
+| 124 | sortie secrète vers la carte `tag` (120 tics si `tag` ≥ 34 : finale) |
+| 125 | téléport pour monstres seulement |
+| 141 | écraseur silencieux 4/tic |
+| 200 / 201 | caméra suiveuse / fixe (tid) |
+| 202 | fléchettes depuis les lanceurs (2050) de tid = tag |
+| 203 / 204 | attente de `tag` tics / `macrointeger = tag` |
+| 205-209 | couleur sol / plafond / objets / mur haut / mur bas = `macrointeger` |
+| 210 / 212 / 214 | plafond / sol / ascenseur ± `macrointeger` |
+| 218 / 219 / 230 | copie flags / textures / special de la ligne taggée `macrointeger` |
+| 220-223 | copie flags / special / couleurs / sols du secteur taggé `macrointeger` |
+| 224 | fait apparaître les objets retenus de tid = tag (fondu + 8 par tic) |
+| 225 | séisme pendant `tag` tics |
+| 226-229 | plafond / sol de `macrointeger` (lent / instantané) |
+| 231 | projectile traceur sur l'activateur |
+| 232 | écrase une fois |
+| 233 | gèle l'activateur (`tag` tics) |
+| 234 | les lumières taggées passent progressivement à la lumière `macrointeger` (~64 tics) |
+| 235 | les couleurs ≥ 256 passent à celles du secteur taggé `macrointeger` |
+| 236-239 | plateformes de `macrointeger` |
+| 240 | active une ligne au hasard parmi celles du tag (16 au plus) |
+| 241 | split : plafond + n, sol − n |
+| 242 | fondu de sortie des objets de tid = tag |
+| 243 | trajet de caméra tid, tid + 1… (164 tics par segment) |
+| 244 / 245 | sol / plafond à la hauteur `macrointeger`, instantané |
+| 246 | reprise de batch (voir § 8) |
+| 247 / 252 | sol / plafond jusqu'à la hauteur `macrointeger` |
+| 248 | fin de la macro |
+| 249 | téléport silencieux (garde la hauteur et l'angle) |
+| 250 / 251 | active / désactive une macro |
+| 253 | débloque le menu « Features » |
+| 254 | fondu du logo titre (MAP33) |
+
+Restent à vérifier dans Kex : les paramètres exacts de 6, 22, 30, 66 et 67 (RE et EX divergent).
+
+Specials utilisés directement sur les lignes des cartes Kex [données] : 1, 2, 4, 6, 8, 10, 19, 25,
+31, 36-39, 52, 53, 90-92, 100, 108-110, 117, 118, 121-125, 202, 204, 224, 231, 240, 242, 248.
+
+## 11. Specials de secteur [RE] [données]
+
+La luminosité d'un secteur est **additive** (voir § 12). Les thinkers s'arrêtent quand le special
+du secteur change.
+
+| N° | Effet |
+|---|---|
+| 1 | scintillement 0 ↔ 32 |
+| 2 / 3 | stroboscope rapide / lent |
+| 8 / 9 | variation lente 0-32 / 0-48 |
+| 11 | variation aléatoire |
+| 17 | feu (`P_Random() & 31` tous les 3 tics) |
+| 202 / 204 / 206 / 208 | stroboscopes (127, sombre 3 / 7 / 90 / 6) |
+| 205 | lumière en chaîne (réveille le secteur taggé tag + 1 à 8) |
+| 666 | écrasement mortel |
+| 13 / 18 / 207 | sans effet |
+
+Specials de secteur présents dans les cartes Kex : 1, 2, 3, 8, 9, 11, 13, 17, 18, 202, 204-208, 666.
+Écrasement : 10 PV tous les 4 tics. SYNCSPECIALS copie la luminosité du premier effet du même type.
+
+## 12. Rendu [RE] [EX]
+
+- **Couleur** : `rgb = clamp(texel + luminosité/255) × couleur_du_sommet + flash` ;
+  `alpha = alpha_texel × alpha_objet`.
+- **Flashs d'écran additifs** : invulnérabilité (128, 128, 128) ; BFG vert décroissant ; dégâts
+  rouge ≤ 144 ; berserk ≤ 32 ; combinaison anti-radiation (0, 32, 4).
+- **Murs** : sans BLENDING, couleur « objets » ; avec BLENDING, couleur haute au plafond avant et
+  basse au sol avant, interpolées par section sauf BLENDFULL* ; INVERSEBLEND inverse la section haute.
+- **Sprites et arme** : couleur « objets », ou blanc s'ils sont en pleine lumière.
+- **Luminosité** : facteur = réglage du menu (0-100) + 100, ou 300 avec l'amplificateur de lumière
+  (décroît de 4 par tic) ; gris `min(255, i × facteur / 100)`, couleurs ajustées en valeur (HSV).
+- **Brouillard** : noir, « FogNear » 985 (ciel E : 975, couleur (48, 16, 8) ; ciel G : 995 ; ciel H :
+  975, couleur (0, 64, 64)). Courbe N64 :
+  `f = clamp(((1.004211 − 16.0337 / z) × 500 + 500 − FogNear) / (1000 − FogNear), 0, 1)`, plein à 3808.
+- **Projection** : 90°, 4:3, sans Z-buffer (tri de l'arrière vers l'avant).
+- **Alignement** : texture haute non ancrée alignée en haut, sinon ancrée en bas (hauteur arrondie à
+  128) ; milieu d'une ligne double face dessiné seulement avec DRAWMASKED.
+- **Sols liquides** : texture + 1 défilant à + 0,5 par tic, puis le sol à alpha 160 avec les
+  décalages inversés.
+- **Ciels** (SKYDEFS) : nuages 64×64 `couleur × texture + dégradé`, avec tonnerre ; images 256 de
+  large répétées 4 fois par tour ; feu 64×64 mis à jour un tic sur deux ; vide = couleur unie ;
+  fondu du logo EVIL pour MAP33.
+- **Transition** : « melt » teinté de rouge sur 40 px, puis fondu de 248 à 0 par pas de 8.
+- **Objets nightmare** : couleur (64, 255, 0), mélange `SRC_COLOR / ONE_MINUS_SRC_COLOR`.
+
+## 13. Objets et physique [RE] [Ghidra]
+
+- **Table des objets Kex : 131 types** ; les Lost Levels n'en ajoutent aucun [Ghidra].
+- Monstres [RE] : 3004 Zombieman 20 PV · 9 Shotgun Guy 30 · 3001 Imp 60 · 3007 Nightmare Imp 60,
+  vitesse 16, alpha 180 · 3002 Demon 150 · 58 Spectre 150 · 3005 Cacodemon 400 · 3006 Lost Soul 60 ·
+  69 Hell Knight 500 · 3003 Baron 1000 · 68 Arachnotron 500 · 71 Pain Elemental 400 ·
+  67 Mancubus 600 · 16 Cyberdemon 4000 · 3013 Mother Demon 5000 · 3014 Cyberdemon titre ·
+  3008-3010 bots marines.
+- Marqueurs : 0 caméra, 14 destination de téléport, 2050 lanceur de fléchettes, 89 déclencheur
+  invisible, 90 marqueur laser.
+- Objets : 1042-1044 artefacts (bits 1, 2, 4), 84 Unmaker, 82 super fusil à pompe, 83 megasphere,
+  2045 visière, clés 5 / 13 / 6 et crânes 40 / 38 / 39 ; munitions et armes de Doom.
+- `MF_GRAVITY` inversé : seuls les objets qui l'ont tombent [RE].
+- Joueur [RE] : poussée × 2, friction `0xD200`, vitesse max 16, chute −2 puis −1 par tic
+  (monstres 0,75), marche 24, vue 56, portée « utiliser » 70, corps à corps 80, recul de visée
+  décroissant de ¾ par tic, téléport qui gèle 9 tics.
+- Armes [RE] : Unmaker tir instantané (portée 4096, 10-80 par rayon ; 1 / 2 / 3 artefacts = cadence /
+  2 rayons / 3 rayons) ; BFG 40 cellules ; visée automatique ±0,75 à 1024 unités.
+- Hasard : table `rndtable` vanilla [Ghidra], réinitialisée au chargement d'un niveau [RE].
+
+## 14. Déroulement du jeu [RE] [données]
+
+- Sorties secrètes : 4 → 29, 12 → 30, 18 → 31, 1 → 32. Écrans de texte entre 8 et 9 et pour ces
+  quatre sorties ; pas d'écran de stats vers MAP32 ; carte suivante ≥ 34 → finale (texte, défilement,
+  défilé de 15 monstres).
+- 4 difficultés : Be Gentle!, Bring It On!, I Own Doom!, Watch Me Die!
+- Intermission : pourcentages qui montent de 4 par tic, musique MUSDONE, mot de passe.
+- HUD sans barre : santé x 49, munitions x 160, armure x 271 (y 215), clés x 78 / 89 / 100,
+  messages en (20, 20) pendant 150 tics.
+- MAPINFO Kex : clés `levelnum, music, classtype, cluster, exitdelay, forcegodmode, clearcheats,
+  nointermission, continuemusiconexit, compat_collision` ; clusters `pic, pic_x, pic_y,
+  scrolltextend, entertext, exittext` [données].
+
+## 15. Audio [données] [RE] [EX]
+
+- Son n = lump WAV `SFX_%03d` avec n + 32 (n = 92 → `SFX_0124` ; 0 = `NOSOUND`), 22 050 Hz [données].
+- Volume plein sous 200 unités, puis `127 × (1700 − d) / 1500` ; envoi de réverbération 16 / 32
+  selon les flags du secteur [RE].
+- Musique : 24 fichiers MIDI ; les numéros de programme sont des **instruments Doom 64 (non General
+  MIDI)**, joués avec `DOOMSND.DLS` ; chaque piste boucle avec les méta-événements `FF 7F 02 00 23`
+  (point de boucle) et `FF 7F 04 00 20 xx xx` (saut) [données] [EX].
+
+## 16. Pièges pour UZDoom
+
+- BLOCKMAP sans 0 initial ; objet de type 0 = caméra ; flag `0x800` = bloque tout.
+- Éclairage additif × couleur (pas des niveaux de lumière Doom).
+- Cadence 30 Hz (UZDoom : 35 Hz).
+- MIDI non General MIDI + boucles par piste.
+- Deux textures « ? » dans le WAD.
+- `uint8_t special` dans `P_ActivateLine` / `P_ChangeSwitchTexture` d'UZDoom (tronque ≥ 256).

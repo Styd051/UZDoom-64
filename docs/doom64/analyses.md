@@ -1,0 +1,112 @@
+# Analyses des moteurs et des données
+
+Synthèse des analyses faites avant l'implémentation. Les numéros de ligne d'UZDoom sont ceux du
+commit `b93aef4` (base de la branche `doom64`) et peuvent bouger avec les mises à jour.
+
+---
+
+## 1. UZDoom (moteur cible)
+
+### Organisation
+- `src/common/` : bibliothèque moteur partagée avec Raze (fichiers, textures, rendu
+  OpenGL/Vulkan/GLES, audio/ZMusic, polices, menus, machine virtuelle ZScript, sérialisation, CVARs).
+- `src/` : le jeu (`d_main`, `d_iwad`, `g_level`, `p_setup`, `p_openmap`, `p_saveg`), `gamedata/`
+  (gameinfo, MAPINFO, xlat, animations), `maploader/`, `playsim/` et `mapthinkers/`,
+  `rendering/hwrenderer/scene/`, `g_statusbar/`, `intermission/`, `utility/nodebuilder/` (ZDBSP).
+- Paquets (`CMakeLists.txt`, `add_pk3`) : `wadsrc/static` → `uzdoom.pk3` (fichier n° 0) ;
+  `wadsrc_extra` → `game_support.pk3` (contient `iwadinfo.txt`) ; `wadsrc_lights`, `wadsrc_bm`,
+  `wadsrc_widepix`.
+- Filtres par jeu : `game-DoomChex`, `game-<type>`, puis chaque préfixe de l'`Autoname` de l'IWAD
+  (`d_main.cpp`, `resourcefile.cpp`). Doom 64 aura sa propre racine `doom64`.
+
+### Ce qui existe déjà et servira
+- **Couleurs « Doom 64 »** dans le rendu matériel : `sector_t::SpecialColors[5]` (sol, plafond, mur
+  haut, mur bas, sprites) et `AdditiveColors[5]` (`src/gamedata/r_defs.h`), dégradés de murs
+  (`hw_walls.cpp`), sols (`hw_flats.cpp`), sprites (`hw_sprites.cpp`). Le shader
+  (`wadsrc/static/shaders/glsl/main.fp`) applique `texel += couleur additive` puis la multiplication
+  par la couleur (dégradée) : c'est la formule de Doom 64.
+- Éclairage sans atténuation à distance : options MAPINFO `nolightfade` et `evenlighting`.
+- Feu « PSX/N64 » : `FireTexture` (`src/common/textures/firetexture.cpp`).
+- `MF5_COUNTSECRET`, options d'objets `MTF_SECRET`, `MTF_NOINFIGHTING`, `SpawnFlags` 32 bits ;
+  specials 162-167 réservés « Doom64 » (`src/playsim/p_lnspec.cpp`).
+- `GameTicRate` (`src/common/utility/i_time.cpp`) : base pour la cadence 30 Hz.
+- FluidSynth (dans ZMusic) contient un chargeur DLS natif, désactivé
+  (`libraries/ZMusic/thirdparty/CMakeLists.txt`).
+
+### Ce qui manque (à ajouter)
+- Reconnaissance de l'IWAD Kex (`wadsrc_extra/static/iwadinfo.txt`, `src/d_iwad.cpp`) ; le MAPINFO de
+  base doit être dans `uzdoom.pk3` (`src/gamedata/g_mapinfo.cpp`).
+- **PLAYPAL et COLORMAP** obligatoires (`src/r_data/v_palette.cpp`) : absents de l'IWAD Kex.
+- Marqueurs `T_START/T_END` (`src/common/filesystem/source/file_wad.cpp`).
+- Cartes en WAD imbriqué dans un lump `MAPxx` et lumps LEAFS/LIGHTS/MACROS (`src/p_openmap.cpp`,
+  `src/doomdata.h`, `src/p_setup.h`).
+- Chargeur binaire Doom 64 (nouveau `src/maploader/doom64.cpp`), traduction des specials en C++
+  (le système xlat ne gère que 16 bits de flags : `src/gamedata/p_xlat.cpp`), macros, thinkers de
+  lumière, ciels, brouillard N64, polices, HUD, intermission, menus, sons, musique DLS.
+- Cadence : la constante `TICRATE` (35) est utilisée 194 fois dans 66 fichiers C++ et ZScript.
+
+### Points d'attention
+- `P_ActivateLine` et `P_ChangeSwitchTexture` stockent le special dans un `uint8_t`.
+- Les assertions sont actives en `RelWithDebInfo` : la version doit être correcte (tags git, voir le
+  journal, étape 0.1b).
+- Le moteur logiciel ne gère qu'en partie les couleurs de secteur (pas de couleurs additives).
+
+---
+
+## 2. Doom64EX (port PC)
+
+- C++ (`src/engine/*`), `TICRATE 30`. Formats de cartes identiques à ceux de Kex ; son outil
+  `wadgen` (ROM → WAD) définit le hachage des textures.
+- **Le Doom 64 de Kex est le code de Doom64EX porté sur le moteur Kex3** (chemins de compilation
+  dans l'exécutable) : EX est donc la base la plus proche de Kex.
+- Écarts connus avec le N64 : générateur aléatoire style Boom, quelques specials (6, 22, 30, 66/67),
+  portée « utiliser » 64, flag `0x800` = alignement du milieu (**Kex ne suit pas EX sur ce point**),
+  macros réécrites librement.
+- Licence : GPL v2 « ou ultérieure » → compatible.
+
+## 3. DOOM64-RE (code N64 rétro-ingénieré)
+
+- C/libultra, `TICRATE 30`. Référence du **comportement d'origine** : specials (`p_spec.c`), macros
+  (`p_macros.c`), lumières (`p_lights.c`), objets (`doominfo.c`), joueur (`p_user.c`), armes
+  (`p_pspr.c`), rendu (`r_phase1-3.c` : couleurs, brouillard, ciels), HUD (`st_main.c`), intermission
+  et mots de passe, finale.
+- Contient quelques ajouts `[GEC]` / `[kex]` signalés dans le code. Générateur aléatoire vanilla.
+- Licence : GPL v3 ; c'est du code décompilé → sert de référence, on réimplémente.
+
+## 4. DZDoom (GZDoom 1.9.1 [GEC] Master Edition)
+
+- Fork de GZDoom 1.9.1 par la Team GEC (Erick194), versions de décembre 2018, centré sur PSX Doom,
+  PSX Final Doom et Doom 64. Ses cartes sont **converties hors ligne en UDMF** (convertisseur
+  dédié) et ses macros réécrites en ACS (fonctions ACS 500-506). Il n'a ni type de jeu dédié ni
+  chargeur natif : tout passe par des clés GameInfo (dont une cadence 30 Hz globale) et des CVARs.
+- Fonctions intéressantes : thinkers de lumière Doom 64, luminosité additive, dégradés de murs,
+  miroirs, plaques d'interrupteur, portes split, écrasement Doom 64, brouillard linéaire, ciels
+  (nuages, tonnerre, feu, fond, logo titre), transitions Melt64/fondu, flashs additifs, actions
+  d'objets (`A_FireLaser`…), textes de clusters, menus avec fondu, automap.
+- Un éditeur dérivé de GZDoom Builder (« Doom Builder PSX ») sert à éditer ses cartes UDMF.
+- **Licence** : mélange hérité de GZDoom 1.9.1 ; voir [legal/provenance.md](legal/provenance.md)
+  pour ce qui est réutilisable.
+
+## 5. Données Kex
+
+**DOOM64.WAD** (IWAD, 1668 lumps) :
+- sections `S_START..S_END` (951 sprites), `T_START..T_END` (503 textures, murs **et** sols),
+  `DS_START..DS_END` (93 sons WAV), `DM_START..DM_END` (24 MIDI) ;
+- 19 palettes `PALxxxxN` pour les variantes de monstres (ex. `PALTROO1` = Nightmare Imp) ;
+- images PNG : titre, écrans de fin, crédits, polices `SFONT` et `SYMBOLS`, ciels (CLOUD, FIRE, SPACE,
+  MOUNTA/B/C) ;
+- `MAPINFO`, `ANIMDEFS`, `SKYDEFS` au **format Kex** (incompatible avec celui d'UZDoom) ;
+- **ni PLAYPAL, ni COLORMAP, ni TEXTURE1/PNAMES** ;
+- graphismes en **PNG indexés** : textures 4 bits avec parfois plusieurs palettes de 16 couleurs
+  (animations `cyclepalettes`), sprites 8 bits avec décalages `grAb` et index 0 transparent.
+
+**Doom64.kpf** (zip) : `localization/loc_*.txt` (noms de cartes, textes de clusters, messages, en
+anglais, français, allemand, italien, espagnol), `sinetable.lmp`, images de l'interface Kex, shaders
+Kex (inutiles pour UZDoom).
+
+**DOOMSND.DLS** : banque d'instruments pour les MIDI (installation Steam).
+
+**DOOM64_x64.exe** : voir [kex/kex-notes.md](kex/kex-notes.md).
+
+État de départ (étape 0.1) : UZDoom prend `DOOM64.WAD` pour un IWAD de type Doom, puis s'arrête faute
+de PLAYPAL.
