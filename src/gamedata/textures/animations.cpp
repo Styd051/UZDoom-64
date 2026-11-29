@@ -316,7 +316,6 @@ static TArray<FKexAnimInfo> KexAnimInfos;
 
 static uint32_t Doom64TicsToMs(int tics)
 {
-	constexpr int DOOM64_TICRATE = 30;
 	return uint32_t((tics * 1000 + DOOM64_TICRATE / 2) / DOOM64_TICRATE);
 }
 

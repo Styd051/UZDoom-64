@@ -167,6 +167,20 @@ int I_GetTime(double const ticrate)
 	return NSToTic(CurrentFrameStartTime - FirstFrameStartTime, ticrate);
 }
 
+void I_SetGameTicRate(int rate)
+{
+	if (rate == GameTicRate) return;
+	if (FirstFrameStartTime != 0)
+	{
+		// [UZDoom-64] Move the time origin so that the current tic number stays the same at the new
+		// rate: tic numbers stored elsewhere (networking, menus) remain valid. Unsigned wrap-around
+		// is harmless, only differences are used.
+		const int tic = I_GetTime();
+		FirstFrameStartTime = CurrentFrameStartTime - TicToNS(tic, rate);
+	}
+	GameTicRate = rate;
+}
+
 double I_GetTimeFrac(double const ticrate)
 {
 	int currentTic = NSToTic(CurrentFrameStartTime - FirstFrameStartTime, ticrate);

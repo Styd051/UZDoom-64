@@ -3592,6 +3592,9 @@ static int D_InitGame(const FIWADInfo* iwad_info, std::vector<FileSys::ResourceN
 	gameinfo.nokeyboardcheats = iwad_info->nokeyboardcheats;
 	gameinfo.ConfigName = iwad_info->Configname;
 
+	// [UZDoom-64] DOOM 64 runs at 30 tics per second, the other games at 35.
+	I_SetGameTicRate((gameinfo.flags & GI_DOOM64) ? DOOM64_TICRATE : TICRATE);
+
 	const char *v = Args->CheckValue(FArg_rngseed);
 	if (v)
 	{
@@ -4631,6 +4634,34 @@ void I_UpdateWindowTitle()
 	}
 	*dstp = 0;
 	I_SetWindowTitle(copy.Data());
+}
+
+//==========================================================================
+//
+// [UZDoom-64] d64_ticrate
+//
+// Shows the game tic rate. A second call shows the tic rate actually
+// measured since the previous one.
+//
+//==========================================================================
+
+CCMD(d64_ticrate)
+{
+	static int lasttic = 0;
+	static uint64_t lasttime = 0;
+
+	const int tic = gametic;
+	const uint64_t now = I_msTime();
+	Printf("Game tic rate: %d tics per second", GameTicRate);
+	// The game tic counter restarts at 0 after an error or a new game setup: nothing to measure then.
+	if (lasttime != 0 && now > lasttime && tic >= lasttic)
+	{
+		Printf(", measured %.2f (%d tics in %.2f s)", (tic - lasttic) * 1000.0 / (now - lasttime),
+			tic - lasttic, (now - lasttime) / 1000.0);
+	}
+	Printf("\n");
+	lasttic = tic;
+	lasttime = now;
 }
 
 CCMD(fs_dir)

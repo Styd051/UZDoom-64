@@ -438,3 +438,32 @@ suivantes.
 - Lancement sans `-iwad` : sélecteur sans fenêtre d'assertion. Non-régression : Doom, Doom II,
   Heretic, Hexen, Strife et Strife Veteran Edition, sans erreur.
 - Test de l'utilisateur : validé (« tout fonctionne correctement », avec captures : les deux campagnes, les quatre difficultés, puis le message de MAP01 et de MAP34 sans plantage).
+
+### Étape 1.6a — Horloge à 30 Hz (29/11/2026)
+
+**But** : faire tourner Doom 64 à 30 tics par seconde (Doom : 35), comme sur N64.
+
+**Analyse préalable** : Doom64EX et DOOM64-RE sont compilés avec `TICRATE 30` ; DZDoom remplace la
+constante par une valeur choisie au lancement (clé `ticrate30`). UZDoom a déjà une horloge réglable
+(`GameTicRate`), mais son code C++ (47 fichiers) et ses scripts (45 lignes) utilisent encore la
+constante 35. **Découpage** : 1.6a horloge du moteur ; 1.6b code C++ ; 1.6c scripts du moteur.
+
+**Ce qui a changé**
+- `src/common/utility/i_time.cpp/.h` : `I_SetGameTicRate`, qui change la cadence en gardant le
+  numéro de tic courant (réseau et menus gardent des numéros de tics).
+- `src/d_main.cpp` : 30 en mode Doom 64, 35 sinon, réglé à l'identification de l'IWAD ; commande
+  console `d64_ticrate` (cadence et mesure réelle).
+- `src/doomdef.h` : constante `DOOM64_TICRATE` (30), utilisée aussi par les animations Kex.
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement de compilation.
+- Mesure réelle : Doom 64 **30,00** tics par seconde (sur 15 s d'écran titre, puis après le message
+  d'une carte), Doom II **35,00**. Après une erreur, UZDoom remet son compteur de jeu à zéro
+  (`D_ErrorCleanup`) : `d64_ticrate` le signale et reprend la mesure à l'appel suivant.
+- Le changement de cadence en cours de session ne sert qu'à la commande de débogage
+  `debug_restart` ; il n'est pas testé automatiquement.
+- Lancement sans `-iwad` : sélecteur sans fenêtre d'assertion. Non-régression : Doom, Doom II,
+  Heretic, Hexen, Strife et Strife Veteran Edition, sans erreur.
+- Jusqu'à la 1.6b, certaines durées exprimées en secondes restent comptées à 35 tics (par exemple les
+  pages de l'écran titre durent un peu plus longtemps en Doom 64).
+- Test de l'utilisateur : validé (« Test OK »).

@@ -56,6 +56,9 @@ typedef enum
 // State updates, number of tics / second.
 constexpr int TICRATE = 35;
 
+// [UZDoom-64] DOOM 64 runs at 30 tics per second; the engine clock (GameTicRate) follows it.
+constexpr int DOOM64_TICRATE = 30;
+
 // Global constants that were defines.
 enum
 {
