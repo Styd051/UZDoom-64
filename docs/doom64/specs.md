@@ -324,7 +324,18 @@ Specials de secteur présents dans les cartes Kex : 1, 2, 3, 8, 9, 11, 13, 17, 1
 - Sorties secrètes : 4 → 29, 12 → 30, 18 → 31, 1 → 32. Écrans de texte entre 8 et 9 et pour ces
   quatre sorties ; pas d'écran de stats vers MAP32 ; carte suivante ≥ 34 → finale (texte, défilement,
   défilé de 15 monstres).
-- 4 difficultés : Be Gentle!, Bring It On!, I Own Doom!, Watch Me Die!
+- 4 difficultés au menu [Ghidra] [EX] [RE], « Bring It On! » proposée par défaut :
+
+  | Difficulté | Objets créés (flags) | Effets |
+  |---|---|---|
+  | Be Gentle! (`m_skill_gentle`) | `0x1` | dégâts reçus ÷ 2, munitions ramassées × 2 |
+  | Bring It On! (`m_skill_bringit`) | `0x1` | aucun |
+  | I Own Doom! (`m_skill_iown`) | `0x2` | aucun |
+  | Watch Me Die! (`m_skill_wmd`) | `0x4` | aucun |
+
+  Kex et EX ont en plus une difficulté « nightmare » (objets `0x4`, munitions × 2, monstres rapides
+  qui réapparaissent) qui n'est pas proposée au menu.
+- Campagnes au menu (`m_choose_campaign`) : « DOOM 64 » (MAP01) et « The Lost Levels » (MAP34).
 - Intermission : pourcentages qui montent de 4 par tic, musique MUSDONE, mot de passe.
 - HUD sans barre : santé x 49, munitions x 160, armure x 271 (y 215), clés x 78 / 89 / 100,
   messages en (20, 20) pendant 150 tics.

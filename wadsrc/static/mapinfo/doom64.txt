@@ -13,9 +13,52 @@ gameinfo
 	titlemusic = ""
 }
 
+// The names come from the localization files of Doom64.kpf.
 clearepisodes
 episode MAP01
 {
-	name = "DOOM 64"
+	name = "$m_doom64"
 	key = "d"
+}
+
+episode MAP34
+{
+	name = "$m_lost_levels"
+	key = "l"
+}
+
+// The four skills of the DOOM 64 menu (Doom64EX and the Kex engine). Things are filtered with the
+// DOOM 64 map flags: 1 for "Be Gentle!" and "Bring It On!", 2 for "I Own Doom!", 4 for "Watch Me
+// Die!". "Be Gentle!" halves the damage taken and doubles ammo pickups.
+clearskills
+
+skill baby
+{
+	SpawnFilter = Baby
+	DamageFactor = 0.5
+	AmmoFactor = 2
+	Name = "$m_skill_gentle"
+	Key = "b"
+}
+
+skill easy
+{
+	SpawnFilter = Easy
+	Name = "$m_skill_bringit"
+	Key = "r"
+	DefaultSkill
+}
+
+skill normal
+{
+	SpawnFilter = Normal
+	Name = "$m_skill_iown"
+	Key = "i"
+}
+
+skill hard
+{
+	SpawnFilter = Hard
+	Name = "$m_skill_wmd"
+	Key = "w"
 }

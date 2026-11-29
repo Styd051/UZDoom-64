@@ -3011,5 +3011,17 @@ CCMD(d64_mapinfo)
 			cluster.d64.PicX, cluster.d64.PicY, cluster.d64.ScrollTextEnd ? ", scrolltextend" : "",
 			cluster.d64.NoIntermission ? ", nointermission" : "");
 	}
+	for (auto &episode : AllEpisodes)
+	{
+		Printf("episode %s: %s, key %c\n", episode.mEpisodeMap.GetChars(),
+			GStrings.localize(episode.mEpisodeName.GetChars()), episode.mShortcut);
+	}
+	for (unsigned i = 0; i < AllSkills.Size(); i++)
+	{
+		auto &skill = AllSkills[i];
+		Printf("skill %u: %s, spawnfilter %d, damage %g, ammo %g, key %c%s\n", i,
+			GStrings.localize(skill.MenuName.GetChars()), skill.SpawnFilter, skill.DamageFactor,
+			skill.AmmoFactor, skill.Shortcut, int(i) == DefaultSkill ? ", default" : "");
+	}
 	Printf("%u maps, %u clusters.\n", wadlevelinfos.Size(), wadclusterinfos.Size());
 }

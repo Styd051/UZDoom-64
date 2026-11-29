@@ -409,3 +409,32 @@ suivantes.
 - Lancement sans `-iwad` : sélecteur sans fenêtre d'assertion. Non-régression : Doom, Doom II,
   Heretic, Hexen, Strife et Strife Veteran Edition, sans erreur ni « Unknown property ».
 - Test de l'utilisateur : validé (« Test OK »).
+
+### Étape 1.5c — Épisodes et difficultés (29/11/2026)
+
+**But** : proposer les deux campagnes et les quatre difficultés de Doom 64.
+
+**Ce qui a changé**
+- Difficultés vérifiées dans l'exécutable Kex (menu et création des objets), Doom64EX et DOOM64-RE
+  (détail dans `specs.md` § 14). La « nightmare » cachée de Kex n'est pas reprise au menu.
+- `wadsrc/static/mapinfo/doom64.txt` : épisodes « DOOM 64 » (MAP01) et « The Lost Levels » (MAP34) ;
+  difficultés Be Gentle! (dégâts ÷ 2, munitions × 2), Bring It On! (par défaut), I Own Doom!,
+  Watch Me Die!. Noms tirés des textes de `Doom64.kpf`.
+- `src/gamedata/g_mapinfo.cpp` : `d64_mapinfo` liste aussi les épisodes et les difficultés.
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement de compilation.
+- `d64_mapinfo` : 2 épisodes et 4 difficultés aux valeurs attendues ; capture du menu « Nouvelle
+  partie » : « DOOM 64 » et « The Lost Levels ». Le menu des difficultés n'a pas été capturé
+  automatiquement (touche non prise en compte par la fenêtre sans le focus) : vérifié par
+  l'utilisateur.
+- Lancement de MAP34 depuis la console : « MAP34 - Plant Ops », puis le refus attendu des cartes
+  Doom 64, et retour à la console.
+- Comportements constatés, sans changement de code : avec `+map` sur la ligne de commande, le refus
+  apparaît en fenêtre d'erreur fatale (UZDoom traite ainsi toute erreur de carte au lancement ;
+  depuis l'étape 1.4, disparaîtra quand les cartes se chargeront) ; la commande `openmenu SkillMenu`
+  fait planter UZDoom, y compris avec Doom II (code d'origine : ce menu doit être appelé depuis celui
+  des épisodes).
+- Lancement sans `-iwad` : sélecteur sans fenêtre d'assertion. Non-régression : Doom, Doom II,
+  Heretic, Hexen, Strife et Strife Veteran Edition, sans erreur.
+- Test de l'utilisateur : validé (« tout fonctionne correctement », avec captures : les deux campagnes, les quatre difficultés, puis le message de MAP01 et de MAP34 sans plantage).
