@@ -33,6 +33,8 @@
 #include "animations.h"
 #include "texturemanager.h"
 #include "image.h"
+#include "d64_textures.h"
+#include "c_dispatch.h"
 
 // MACROS ------------------------------------------------------------------
 
@@ -286,6 +288,159 @@ void FTextureAnimator::InitAnimated (void)
 
 //==========================================================================
 //
+// [UZDoom-64] DOOM 64 Kex ANIMDEFS
+//
+//   animpic "NAME" { restartdelay = N  frames = N  speed = N  [rewind]  [cyclepalettes] }
+//
+// Behaviour of the Kex engine and Doom64EX (see docs/doom64/kex/kex-notes.md):
+// the frames are the textures following NAME in the DOOM 64 texture list,
+// and only NAME itself is animated. Counted in 30 Hz tics, a frame lasts
+// speed + 1 tics; at the end of the sequence the last frame lasts
+// 1 + max(restartdelay, speed) tics, then the animation starts over at the
+// first frame, or with "rewind" plays back to the first one (which then
+// gets the same pause). "cyclepalettes" changes the palette of NAME
+// instead of the texture; it is not supported yet.
+//
+//==========================================================================
+
+struct FKexAnimInfo
+{
+	FString Name;
+	int Frames, Speed, RestartDelay;
+	bool Rewind, CyclePalettes;
+	const char *Status;
+	unsigned SequenceLength;
+	FTextureID BasePic;
+};
+static TArray<FKexAnimInfo> KexAnimInfos;
+
+static uint32_t Doom64TicsToMs(int tics)
+{
+	constexpr int DOOM64_TICRATE = 30;
+	return uint32_t((tics * 1000 + DOOM64_TICRATE / 2) / DOOM64_TICRATE);
+}
+
+void FTextureAnimator::ParseKexAnimDefs(FScanner &sc)
+{
+	while (sc.GetString())
+	{
+		if (!sc.Compare("animpic"))
+		{
+			sc.ScriptError("DOOM 64 ANIMDEFS: 'animpic' expected, got '%s'", sc.String);
+		}
+
+		FKexAnimInfo info = {};
+		sc.MustGetString();
+		info.Name = sc.String;
+		sc.MustGetStringName("{");
+		while (!sc.CheckString("}"))
+		{
+			sc.MustGetString();
+			if (sc.Compare("restartdelay") || sc.Compare("frames") || sc.Compare("speed"))
+			{
+				int &value = sc.Compare("restartdelay") ? info.RestartDelay : sc.Compare("frames") ? info.Frames : info.Speed;
+				sc.MustGetStringName("=");
+				sc.MustGetNumber();
+				value = sc.Number;
+			}
+			else if (sc.Compare("rewind"))
+			{
+				info.Rewind = true;
+			}
+			else if (sc.Compare("cyclepalettes"))
+			{
+				info.CyclePalettes = true;
+			}
+			else
+			{
+				// The Kex engine ignores unknown keywords.
+				sc.ScriptMessage("DOOM 64 ANIMDEFS: unknown keyword '%s' ignored", sc.String);
+				if (sc.CheckString("=")) sc.MustGetString();
+			}
+		}
+
+		const int base = Doom64Textures.FindName(info.Name.GetChars());
+		if (base < 0)
+		{
+			info.Status = "texture not found";
+		}
+		else if (info.Frames < 2 || base + info.Frames > int(Doom64Textures.Size()))
+		{
+			info.Status = "invalid frame count";
+		}
+		else if (info.CyclePalettes)
+		{
+			info.Status = "palette cycling not supported yet";
+		}
+		else
+		{
+			const int step = info.Speed + 1;
+			const int last = 1 + max(info.RestartDelay, info.Speed);
+			TArray<FAnimDef::FAnimFrame> sequence;
+			auto addFrame = [&](int frame, int tics)
+			{
+				FAnimDef::FAnimFrame f;
+				f.SpeedMin = Doom64TicsToMs(tics);
+				f.SpeedRange = 0;
+				f.FramePic = Doom64Textures.Texture(base + frame);
+				sequence.Push(f);
+			};
+
+			for (int frame = 0; frame < info.Frames; frame++)
+			{
+				addFrame(frame, frame == info.Frames - 1 ? last : step);
+			}
+			if (info.Rewind)
+			{
+				// Play back down to the first frame, which then pauses like the last one.
+				for (int frame = info.Frames - 2; frame >= 1; frame--) addFrame(frame, step);
+				sequence[0].SpeedMin = Doom64TicsToMs(last);
+			}
+			AddComplexAnim(Doom64Textures.Texture(base), sequence);
+			info.Status = "animated";
+			info.SequenceLength = sequence.Size();
+			info.BasePic = Doom64Textures.Texture(base);
+		}
+		if (strcmp(info.Status, "animated") && !info.CyclePalettes)
+		{
+			sc.ScriptMessage("DOOM 64 ANIMDEFS: '%s': %s", info.Name.GetChars(), info.Status);
+		}
+		KexAnimInfos.Push(info);
+	}
+}
+
+//==========================================================================
+//
+// d64_animations
+//
+// Lists the animations read from DOOM 64 Kex ANIMDEFS lumps.
+//
+//==========================================================================
+
+CCMD(d64_animations)
+{
+	unsigned animated = 0;
+	for (auto &info : KexAnimInfos)
+	{
+		Printf("%-8s frames %d, speed %d, restartdelay %d%s%s: %s", info.Name.GetChars(), info.Frames, info.Speed,
+			info.RestartDelay, info.Rewind ? ", rewind" : "", info.CyclePalettes ? ", cyclepalettes" : "", info.Status);
+		if (info.SequenceLength)
+		{
+			Printf(" (%u steps", info.SequenceLength);
+			for (auto &anim : TexAnim.GetAnimations())
+			{
+				if (anim.BasePic == info.BasePic) Printf(", now at step %d", anim.CurFrame);
+			}
+			Printf(")");
+		}
+		Printf("\n");
+		if (info.SequenceLength) animated++;
+	}
+	Printf("DOOM 64 animations: %u read, %u animated.\n", KexAnimInfos.Size(), animated);
+}
+
+//==========================================================================
+//
 // FTextureAnimator :: InitAnimDefs
 //
 // This uses a Hexen ANIMDEFS lump to define the animation sequences
@@ -295,6 +450,7 @@ void FTextureAnimator::InitAnimated (void)
 void FTextureAnimator::InitAnimDefs ()
 {
 	const BITFIELD texflags = FTextureManager::TEXMAN_Overridable | FTextureManager::TEXMAN_TryAny;
+	KexAnimInfos.Clear();	// [UZDoom-64]
 	int lump, lastlump = 0;
 
 	while ((lump = fileSystem.FindLump ("ANIMDEFS", &lastlump)) != -1)
@@ -302,12 +458,11 @@ void FTextureAnimator::InitAnimDefs ()
 		FScanner sc(lump);
 
 		// [UZDoom-64] An ANIMDEFS lump in the DOOM 64 Kex format (as in DOOM64.WAD) starts with
-		// "animpic", which is not a keyword of this format. Its parser needs the Doom 64 textures
-		// and comes in a later step; until then the lump is skipped instead of aborting.
+		// "animpic", which is not a keyword of this format: it has its own parser.
 		if (sc.CheckString("animpic"))
 		{
-			Printf("ANIMDEFS: %s uses the DOOM 64 Kex format, not supported yet: skipped.\n",
-				sc.ScriptName.GetChars());
+			sc.UnGet();
+			ParseKexAnimDefs(sc);
 			continue;
 		}
 

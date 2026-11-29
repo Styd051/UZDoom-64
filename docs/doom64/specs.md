@@ -98,6 +98,13 @@ Les cartes Kex utilisent les flags jusqu'à `0xC7FFFFFF` [données].
   Sprites 8 bits : palette N = lump `PAL` + 4 premières lettres + N.
 - **Transparence** [Ghidra] : elle ne vient que du `tRNS`. Les murs sont dessinés opaques sauf avec
   `DRAWMASKED` (0x200) ou la texture `BLANK` ; les sols gardent l'alpha.
+- **Animations (ANIMDEFS Kex)** [données] [Ghidra] [EX] :
+  `animpic "NOM" { restartdelay = N  frames = N  speed = N  [rewind]  [cyclepalettes] }`. Images =
+  textures qui suivent NOM dans la liste ; seule NOM est animée. En tics de 30 Hz : chaque image dure
+  speed + 1 tics, la dernière 1 + max(restartdelay, speed) ; puis retour à la première, ou avec
+  `rewind` aller-retour (la première image reçoit alors la même pause). `cyclepalettes` change la
+  palette de NOM (palette N = image N) au lieu de l'image. Remise à zéro au début de chaque niveau.
+  `DOOM64.WAD` : 15 animations, dont 8 en `cyclepalettes`.
 
 ## 6. SECTORS — 24 octets, flags et LIGHTS [données] [RE]
 

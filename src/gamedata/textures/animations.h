@@ -128,6 +128,7 @@ class FTextureAnimator
 	FSwitchDef* ParseSwitchDef(FScanner& sc, bool ignoreBad);
 	void AddSwitchPair(FSwitchDef* def1, FSwitchDef* def2);
 	void ParseAnimatedDoor(FScanner& sc);
+	void ParseKexAnimDefs(FScanner& sc);	// [UZDoom-64] DOOM 64 Kex ANIMDEFS format
 
 public:
 

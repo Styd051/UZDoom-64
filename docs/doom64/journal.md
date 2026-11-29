@@ -286,3 +286,35 @@ Doom64EX et DZDoom ; détail dans `specs.md` § 5, `kex/kex-notes.md` § 8 et `a
   (sons de Doom 64) pour des marqueurs de sprites (`S_START`) ; à corriger avec les sons (les WAV
   doivent être trouvés par SNDINFO).
 - Test de l'utilisateur : validé (« Test OK »).
+
+### Étape 1.3b — ANIMDEFS au format Kex (29/11/2026)
+
+**But** : lire l'ANIMDEFS de `DOOM64.WAD` (mis de côté à l'étape 1.2) et animer les textures comme
+Kex.
+
+**Ce qui a changé**
+- `src/gamedata/textures/animations.cpp/.h` : `ParseKexAnimDefs` lit les blocs `animpic` (mots
+  inconnus ignorés, comme Kex) et crée des animations UZDoom à images discrètes à partir de la table
+  des textures Doom 64 : images = textures qui suivent le nom dans la table, durées converties des
+  tics de 30 Hz en millisecondes (chaque image speed + 1 tics, la dernière
+  1 + max(restartdelay, speed), `rewind` = aller-retour avec la même pause sur la première image).
+  Minutage d'après `P_CyclePicAnims` de Doom64EX, confirmé dans Kex.
+- `cyclepalettes` (changement de palette, 8 animations) n'est pas encore géré : phase 5.
+- Commande console `d64_animations` : liste des animations lues, de leur état et de l'étape en cours.
+- `src/gamedata/textures/d64_textures.cpp/.h` : recherche d'une texture par nom (`FindName`).
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement de compilation.
+- `DOOM64.WAD` : plus de message « skipped » ; 15 animations lues, 7 animées (SMONAA, SMONBA, SMONCA,
+  CFACEA, SMONDA, SMONEA, HTELA), 8 en attente (`cyclepalettes`). Les images de chaque animation
+  sont bien les textures consécutives du WAD (ex. SMONAA → SMONAB → SMONAC → SMONAD).
+- Les animations avancent dans le temps (étape relevée à trois instants : SMONBA, rapide, change
+  souvent ; CFACEA reste plusieurs secondes sur la même image, à cause de sa pause de 90 tics).
+- Lancement sans `-iwad` : sélecteur sans fenêtre d'assertion. Non-régression : Doom II MAP01,
+  Doom E1M1, Heretic E1M1 et Hexen MAP01 se chargent, sans erreur.
+- Une fois, juste après la compilation, le moteur ne s'est pas fermé dans les 60 s après `quit` (son
+  journal était complet) ; non reproduit sur 6 lancements identiques. À surveiller.
+- Différence connue : les animations d'UZDoom suivent le temps réel (elles continuent dans les menus
+  et en pause, sans remise à zéro au début du niveau), celles de Kex les tics de jeu ; à revoir avec
+  le rendu (phase 5).
+- Test de l'utilisateur : validé (« Test OK »).

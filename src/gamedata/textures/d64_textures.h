@@ -40,6 +40,7 @@ public:
 	int Lump(unsigned index) const { return index < Lumps.Size() ? Lumps[index] : -1; }
 	FTextureID Texture(unsigned index) const { return index < Textures.Size() ? Textures[index] : FNullTextureID(); }
 	int FirstSwitch() const { return firstSwitch; }	// first texture whose name starts with "SWX", -1 if none
+	int FindName(const char *name) const;			// index of the texture with this name (the last one if several), -1 if none
 
 private:
 	TArray<int> Lumps;

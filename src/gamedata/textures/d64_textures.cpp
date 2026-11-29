@@ -44,6 +44,24 @@ void FDoom64Textures::Clear()
 
 //==========================================================================
 //
+// FDoom64Textures :: FindName
+//
+// The Kex engine finds a texture by name through its lump directory, where
+// the last lump of a name wins.
+//
+//==========================================================================
+
+int FDoom64Textures::FindName(const char *name) const
+{
+	for (int i = int(Lumps.Size()) - 1; i >= 0; i--)
+	{
+		if (!strnicmp(fileSystem.GetFileShortName(Lumps[i]), name, 8)) return i;
+	}
+	return -1;
+}
+
+//==========================================================================
+//
 // FDoom64Textures :: Init
 //
 // Must run after the texture manager has created the textures.
