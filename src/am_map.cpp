@@ -950,7 +950,7 @@ class DAutomap :public DAutomapBase
 {
 	DECLARE_CLASS(DAutomap, DAutomapBase)
 
-	static inline constexpr int F_PANINC = 140 / TICRATE; // how much the automap moves window per tic in frame-buffer coordinates moves 140 pixels at 320x200 in 1 second
+	static inline constexpr int F_PANINC = 140 / DOOM_TICRATE; // how much the automap moves window per tic in frame-buffer coordinates moves 140 pixels at 320x200 in 1 second ([UZDoom-64] real time, independent of the game tic rate)
 
 	//FLevelLocals *Level;
 	// scale on entry
@@ -3402,13 +3402,13 @@ void DAutomap::Drawer (int bottom)
 	{
 		m_paninc.x = m_paninc.y = 0;
 		if (buttonMap.ButtonDown(Button_AM_PanLeft))
-			m_paninc.x -= FTOM(F_PANINC) * delta * TICRATE;
+			m_paninc.x -= FTOM(F_PANINC) * delta * DOOM_TICRATE;
 		if (buttonMap.ButtonDown(Button_AM_PanRight))
-			m_paninc.x += FTOM(F_PANINC) * delta * TICRATE;
+			m_paninc.x += FTOM(F_PANINC) * delta * DOOM_TICRATE;
 		if (buttonMap.ButtonDown(Button_AM_PanUp))
-			m_paninc.y += FTOM(F_PANINC) * delta * TICRATE;
+			m_paninc.y += FTOM(F_PANINC) * delta * DOOM_TICRATE;
 		if (buttonMap.ButtonDown(Button_AM_PanDown))
-			m_paninc.y -= FTOM(F_PANINC) * delta * TICRATE;
+			m_paninc.y -= FTOM(F_PANINC) * delta * DOOM_TICRATE;
 	}
 
 	// Change the zoom if necessary

@@ -153,7 +153,8 @@ static FixedBitArray<NUM_KEYS> DelayedReleases;
 static unsigned int DelayedReleaseTime[NUM_KEYS];
 static FString DelayedReleaseBindings[NUM_KEYS];
 
-static constexpr unsigned int SYNTHETIC_RELEASE_DELAY = 1000 / TICRATE;
+// One game tic, in milliseconds ([UZDoom-64] depends on the game's tic rate).
+static unsigned int SyntheticReleaseDelay() { return 1000 / TICRATE; }
 
 static void ClearQueuedPress(unsigned int key)
 {
@@ -218,7 +219,7 @@ void C_TickQueuedInputs()
 		if (queueSyntheticRelease)
 		{
 			DelayedReleases.Set(key);
-			DelayedReleaseTime[key] = nowtime + SYNTHETIC_RELEASE_DELAY;
+			DelayedReleaseTime[key] = nowtime + SyntheticReleaseDelay();
 			DelayedReleaseBindings[key] = binding;
 		}
 	}

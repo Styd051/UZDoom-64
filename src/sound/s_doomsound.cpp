@@ -1172,7 +1172,7 @@ bool DoomSoundEngine::ValidatePosVel(int sourcetype, const void* source, const F
 	const bool valid = Validate(pos, POSITION_LIMIT, "position", actor);
 
 	// The maximum velocity is enough to travel through entire map in one tic
-	static const float VELOCITY_LIMIT = 2 * POSITION_LIMIT * TICRATE;
+	const float VELOCITY_LIMIT = 2 * POSITION_LIMIT * TICRATE;	// [UZDoom-64] not static: follows the tic rate
 	return Validate(vel, VELOCITY_LIMIT, "velocity", actor) && valid;
 }
 

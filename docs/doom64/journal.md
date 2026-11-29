@@ -467,3 +467,30 @@ constante 35. **Découpage** : 1.6a horloge du moteur ; 1.6b code C++ ; 1.6c scr
 - Jusqu'à la 1.6b, certaines durées exprimées en secondes restent comptées à 35 tics (par exemple les
   pages de l'écran titre durent un peu plus longtemps en Doom 64).
 - Test de l'utilisateur : validé (« Test OK »).
+
+### Étape 1.6b — Durées du code C++ à la cadence du jeu (29/11/2026)
+
+**But** : que les durées exprimées en secondes suivent la cadence du jeu (30 pour Doom 64).
+
+**Ce qui a changé**
+- `src/doomdef.h` : `TICRATE` n'est plus la constante 35 mais la cadence du jeu (`GameTicRate`) ;
+  `DOOM_TICRATE` (35) et `DOOM64_TICRATE` (30) restent des constantes. Les quelque 145 usages
+  (messages, pages, réapparitions, chronomètres, sons, ACS…) la suivent sans être modifiés.
+- Règle : seules les **conversions secondes → tics** suivent la cadence. Les valeurs **déjà en tics**
+  ne sont pas converties : la gravité (`g_level.cpp`) et le hasard de la durée d'explosion des
+  missiles (`p_mobj.cpp`), qui étaient multipliés par `35 / TICRATE` (sans effet à 35, faux à 30).
+- Cas à part : défilement de l'automap (vitesse en temps réel, `am_map.cpp`), relâchement des touches
+  simulées (`c_bind.cpp`), animations de particules (`animations.cpp`), limite de vitesse des sons
+  (`s_doomsound.cpp`).
+- Ajustements de DZDoom/Kex propres à Doom 64 (interrupteurs qui reviennent après 15 tics, flash des
+  objets ramassés) : avec les specials (phase 4) et les effets (phase 5).
+
+**Résultats**
+- Compilation complète : 250 étapes, 0 erreur, 0 avertissement de compilation.
+- Doom 64 : 30,00 tics par seconde mesurés, menu et animations inchangés.
+- Doom II : 35 tics par seconde ; sauvegarde puis chargement d'une partie sans erreur.
+- Lancement sans `-iwad` : sélecteur sans fenêtre d'assertion. Non-régression : Doom, Doom II,
+  Heretic, Hexen, Strife et Strife Veteran Edition, sans erreur.
+- Les durées de jeu de Doom 64 (portes, monstres…) se vérifieront quand les cartes se chargeront
+  (phase 2 et suivantes).
+- Test de l'utilisateur : validé (« Test OK »).

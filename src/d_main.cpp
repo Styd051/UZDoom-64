@@ -3593,7 +3593,7 @@ static int D_InitGame(const FIWADInfo* iwad_info, std::vector<FileSys::ResourceN
 	gameinfo.ConfigName = iwad_info->Configname;
 
 	// [UZDoom-64] DOOM 64 runs at 30 tics per second, the other games at 35.
-	I_SetGameTicRate((gameinfo.flags & GI_DOOM64) ? DOOM64_TICRATE : TICRATE);
+	I_SetGameTicRate((gameinfo.flags & GI_DOOM64) ? DOOM64_TICRATE : DOOM_TICRATE);
 
 	const char *v = Args->CheckValue(FArg_rngseed);
 	if (v)
@@ -4408,7 +4408,7 @@ int GameMain()
 	DisplayBackend::Set(std::move(zwidget));
 
 	int ret = 0;
-	GameTicRate = TICRATE;
+	GameTicRate = DOOM_TICRATE;	// [UZDoom-64] the IWAD may change it later (see D_InitGame)
 	I_InitTime();
 
 	ConsoleCallbacks cb = {
