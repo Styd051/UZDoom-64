@@ -29,6 +29,9 @@
 #include "md5.h"
 #include "g_levellocals.h"
 #include "cmdlib.h"
+#include "gi.h"
+#include "c_dispatch.h"
+#include "printf.h"
 
 #define IWAD_ID		MAKE_ID('I','W','A','D')
 #define PWAD_ID		MAKE_ID('P','W','A','D')
@@ -37,6 +40,40 @@
 inline bool P_IsBuildMap(MapData *map)
 {
 	return false;
+}
+
+//===========================================================================
+//
+// [UZDoom-64] IsEmbeddedWad
+//
+// True if a lump holds a whole WAD file. In DOOM 64 (DOOM64.WAD and its
+// mods) every MAPxx lump is such a WAD containing the map's lumps.
+//
+//===========================================================================
+
+static bool IsEmbeddedWad(int lump)
+{
+	if (fileSystem.FileLength(lump) < 12) return false;
+	auto reader = fileSystem.OpenFileReader(lump);
+	uint32_t id = 0;
+	if (reader.Read(&id, sizeof(id)) != sizeof(id)) return false;
+	return id == IWAD_ID || id == PWAD_ID;
+}
+
+//===========================================================================
+//
+// [UZDoom-64] GetDoom64MapIndex
+//
+// The lumps that follow BLOCKMAP in a DOOM 64 map.
+//
+//===========================================================================
+
+static int GetDoom64MapIndex(const char *lumpname)
+{
+	if (!strnicmp(lumpname, "LEAFS", 8)) return ML_LEAFS;
+	if (!strnicmp(lumpname, "LIGHTS", 8)) return ML_LIGHTS;
+	if (!strnicmp(lumpname, "MACROS", 8)) return ML_MACROS;
+	return -1;
 }
 
 //===========================================================================
@@ -132,7 +169,10 @@ MapData *P_OpenMapData(const char * mapname, bool justcheck)
 		fmt.Format("maps/%s.map", mapname);
 		lump_map = fileSystem.CheckNumForFullName(fmt.GetChars());
 
-		if (lump_name > lump_wad && lump_name > lump_map && lump_name != -1)
+		// [UZDoom-64] A map lump holding a whole WAD (DOOM 64) is opened like maps/<name>.wad below.
+		const bool embeddedwad = lump_name > lump_wad && lump_name > lump_map && lump_name != -1 && IsEmbeddedWad(lump_name);
+
+		if (lump_name > lump_wad && lump_name > lump_map && lump_name != -1 && !embeddedwad)
 		{
 			int lumpfile = fileSystem.GetFileContainer(lump_name);
 			int nextfile = fileSystem.GetFileContainer(lump_name+1);
@@ -241,7 +281,11 @@ MapData *P_OpenMapData(const char * mapname, bool justcheck)
 		}
 		else
 		{
-			if (lump_map > lump_wad)
+			if (embeddedwad)
+			{
+				lump_wad = lump_name;
+			}
+			else if (lump_map > lump_wad)
 			{
 				lump_wad = lump_map;
 			}
@@ -319,6 +363,19 @@ MapData *P_OpenMapData(const char * mapname, bool justcheck)
 				}
 			}
 
+			// [UZDoom-64] In DOOM 64, LEAFS, LIGHTS and MACROS follow BLOCKMAP.
+			if (i > 0 && (gameinfo.flags & GI_DOOM64))
+			{
+				const int d64index = GetDoom64MapIndex(lumpname);
+				if (d64index >= 0)
+				{
+					map->MapLumps[d64index].Reader = map->resource->GetEntryReader(i, FileSys::READER_SHARED);
+					strncpy(map->MapLumps[d64index].Name, lumpname, 8);
+					map->isDoom64 = true;
+					continue;
+				}
+			}
+
 			if (i>0)
 			{
 				try
@@ -369,6 +426,48 @@ bool P_CheckMapData(const char *mapname)
 	if (mapd == NULL) return false;
 	delete mapd;
 	return true;
+}
+
+//===========================================================================
+//
+// [UZDoom-64] d64_maps
+//
+// Opens MAP01-MAP99 and shows what each DOOM 64 map contains (record
+// counts from the DOOM 64 record sizes), without loading them.
+//
+//===========================================================================
+
+CCMD(d64_maps)
+{
+	if (!(gameinfo.flags & GI_DOOM64))
+	{
+		Printf("d64_maps: only available when playing DOOM 64.\n");
+		return;
+	}
+
+	int found = 0, doom64 = 0;
+	for (int n = 1; n <= 99; n++)
+	{
+		FString name;
+		name.Format("MAP%02d", n);
+		if (fileSystem.CheckNumForName(name.GetChars()) < 0) continue;
+		found++;
+
+		MapData *map = P_OpenMapData(name.GetChars(), true);
+		if (map == nullptr)
+		{
+			Printf("%s: cannot be opened\n", name.GetChars());
+			continue;
+		}
+		if (map->isDoom64) doom64++;
+		Printf("%s: %s, things %u, lines %u, sides %u, vertices %u, sectors %u, lights %u, macros %u bytes, leafs %u bytes\n",
+			name.GetChars(), map->isDoom64 ? "DOOM 64" : "other format",
+			map->Size(ML_THINGS) / 14, map->Size(ML_LINEDEFS) / 16, map->Size(ML_SIDEDEFS) / 12,
+			map->Size(ML_VERTEXES) / 8, map->Size(ML_SECTORS) / 24, map->Size(ML_LIGHTS) / 6,
+			map->Size(ML_MACROS), map->Size(ML_LEAFS));
+		delete map;
+	}
+	Printf("%d maps found, %d opened in the DOOM 64 format.\n", found, doom64);
 }
 
 //===========================================================================

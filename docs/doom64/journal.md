@@ -318,3 +318,40 @@ Kex.
   et en pause, sans remise à zéro au début du niveau), celles de Kex les tics de jeu ; à revoir avec
   le rendu (phase 5).
 - Test de l'utilisateur : validé (« Test OK »).
+
+### Étape 1.4 — Cartes imbriquées (29/11/2026)
+
+**But** : que le moteur trouve et ouvre les cartes de `DOOM64.WAD` : chaque lump `MAP01`…`MAP40` est
+lui-même un WAD (`MAP01`, `THINGS` … `BLOCKMAP`, puis `LEAFS`, `LIGHTS`, `MACROS`).
+
+**Non-régression élargie** (demande de l'utilisateur) : à chaque modification du code du moteur, cinq
+jeux sont testés : Doom, Doom II, Heretic, Hexen et **Strife**, dans ses deux versions (Quest for the
+Sigil `strife1.wad` et Veteran Edition `SVE.wad`, carte MAP02). Avant la 1.4, Strife a été vérifié sur
+la version 1.3b du fork (sélecteur et MAP02 sans erreur).
+
+**Ce qui a changé**
+- `src/p_openmap.cpp` : un lump de carte qui contient un WAD entier (en-tête `IWAD`/`PWAD`) est ouvert
+  comme un fichier `maps/<nom>.wad`. En mode Doom 64, `LEAFS`, `LIGHTS` et `MACROS` sont reconnus
+  après `BLOCKMAP` et la carte est marquée « format DOOM 64 ».
+- `src/doomdata.h`, `src/p_setup.h` : emplacements `ML_LEAFS`, `ML_LIGHTS`, `ML_MACROS` et indicateur
+  `isDoom64` des données de carte.
+- `src/p_setup.cpp` : tant que le chargeur Doom 64 n'existe pas (phase 2), une carte Doom 64 est
+  refusée proprement (« Map 'MAP01' uses the DOOM 64 map format, which cannot be loaded yet. ») au
+  lieu d'être lue avec le format de Doom.
+- Commande console `d64_maps` : ouvre MAP01-MAP99 sans les charger et affiche leur contenu.
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement de compilation.
+- `d64_maps` : « 40 maps found, 40 opened in the DOOM 64 format » ; nombres d'objets, de lignes, de
+  côtés, de sommets, de secteurs, de lumières, tailles des macros et des LEAFS identiques au WAD pour
+  les 40 cartes (comparaison automatique).
+- `map MAP01` : plus de « Can't find map MAP01 » ; message de refus attendu, retour à la console sans
+  plantage. Messages notés pour plus tard : « Unknown texture: F_SKY1 » (ciel de Doom réglé par la
+  base provisoire, ciels Doom 64 en phase 5) et nom « map_name_01 » (textes de `Doom64.kpf`, 1.5).
+- Lancement sans `-iwad` : sélecteur sans fenêtre d'assertion (DOOM 64 et les deux Strife listés).
+  Non-régression : Doom E1M1, Doom II MAP01, Heretic E1M1, Hexen MAP01, Strife MAP02 et Strife
+  Veteran Edition MAP02 se chargent, sans erreur.
+- Constat (code d'origine d'UZDoom, sans lien avec Doom 64) : dans `GetMapIndex`, l'entrée `LIGHTMAP`
+  de la table renvoie l'index 12 (`ML_CONVERSATION`) au lieu de `ML_LIGHTMAP` (13) pour les cartes au
+  format binaire. Non corrigé ici ; à signaler éventuellement à l'équipe d'UZDoom.
+- Test de l'utilisateur : validé (« Test OK »).

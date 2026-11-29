@@ -56,6 +56,9 @@ enum
 						//		and LINEDEFS are also Hexen-style.
 	ML_CONVERSATION,	// Strife dialog (only for TEXTMAP format)
 	ML_LIGHTMAP,		// ZDRay generated lightmap
+	ML_LEAFS,			// [UZDoom-64] DOOM 64: subsector outlines (vertices and segs)
+	ML_LIGHTS,			// [UZDoom-64] DOOM 64: sector colours
+	ML_MACROS,			// [UZDoom-64] DOOM 64: line special macros
 	ML_MAX,
 
 	// [RH] These are compressed (and extended) nodes. They combine the data from
