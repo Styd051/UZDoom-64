@@ -46,6 +46,7 @@
 #include "s_sndseq.h"
 #include "v_palette.h"
 #include "vm.h"
+#include "d64_specials.h"
 
 // Remaps EE sector change types to Generic_Floor values. According to the Eternity Wiki:
 /*
@@ -789,6 +790,13 @@ FUNC(LS_Ceiling_CrushAndRaiseA)
 // Ceiling_CrushAndRaiseA (tag, dnspeed, upspeed, damage, crushtype)
 {
 	return Level->EV_DoCeiling (DCeiling::ceilCrushAndRaise, ln, arg0, SPEED(arg1), SPEED(arg2), 0, arg3, 0, 0, CRUSHTYPE(arg4, arg1 == 8 && arg2 == 8));
+}
+
+FUNC(LS_Doom64_Special)
+// Doom64_Special (special word, tag)
+// [UZDoom-64] The special of a DOOM 64 line: number, key and activation bits.
+{
+	return D64_ExecuteLineSpecial(Level, ln, it, arg0, arg1);
 }
 
 FUNC(LS_Ceiling_CrushAndRaiseDist)
@@ -3706,7 +3714,7 @@ static lnSpecFunc LineSpecials[] =
 	/* 159 */ LS_Sector_SetPlaneReflection,
 	/* 160 */ LS_NOP,		// Sector_Set3DFloor
 	/* 161 */ LS_NOP,		// Sector_SetContents
-	/* 162 */ LS_NOP,		// Reserved Doom64 branch
+	/* 162 */ LS_Doom64_Special,
 	/* 163 */ LS_NOP,		// Reserved Doom64 branch
 	/* 164 */ LS_NOP,		// Reserved Doom64 branch
 	/* 165 */ LS_NOP,		// Reserved Doom64 branch

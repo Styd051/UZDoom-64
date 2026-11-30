@@ -59,3 +59,4 @@ Tenir ce tableau à jour à chaque reprise (fichier UZDoom-64, source, licence, 
 | `src/gamedata/d64_strings.cpp` | format des textes observé dans `Doom64.kpf` ; code du projet, textes lus à l'exécution | GPL v3+ | — |
 | `src/gamedata/g_mapinfo.cpp/.h` (réglages Doom 64) | clés et sens d'après Doom64EX et Kex ; code du projet | GPL v3+ | — |
 | `src/gamedata/textures/animations.cpp` (`ParseKexAnimDefs`) | minutage des animations d'après `P_CyclePicAnims` de Doom64EX (`p_spec.cc`), confirmé dans Kex ; code réécrit | GPL v2+ (Doom64EX) | Samuel Villarreal (Doom64EX) |
+| `src/playsim/doom64/d64_doors.cpp`, `d64_specials.cpp` | comportement des portes et de l'activation des lignes de DOOM64-RE (`p_doors.c`, `p_spec.c`), confirmé dans Kex (notes Ghidra) ; code réécrit pour UZDoom, rien n'est copié | GPL v3 (DOOM64-RE, référence de comportement) | — |

@@ -17,6 +17,10 @@
 #include "g_levellocals.h"
 #include "printf.h"
 #include "texturemanager.h"
+#include "d_main.h"
+#include "d_player.h"
+#include "doomstat.h"
+#include "p_spec.h"
 
 static FString TexName(FTextureID id)
 {
@@ -53,6 +57,11 @@ CCMD(d64_line)
 	Printf("Line %u: (%g, %g) - (%g, %g), flags %08x, flags2 %08x, special %d\n", n,
 		line.v1->fX(), line.v1->fY(), line.v2->fX(), line.v2->fY(), line.flags, line.flags2, line.special);
 	if (n < Level->Doom64LineFlags.Size()) Printf("  DOOM 64 flags %08x\n", Level->Doom64LineFlags[n]);
+	if (line.special != 0)
+	{
+		Printf("  args %d, %d, %d, %d, %d, activation %04x\n", line.args[0], line.args[1], line.args[2],
+			line.args[3], line.args[4], line.activation);
+	}
 
 	for (int i = 0; i < 2; i++)
 	{
@@ -74,4 +83,48 @@ CCMD(d64_line)
 			seg.Subsector && seg.Subsector->render_sector ? seg.Subsector->render_sector->Index() : -1);
 	}
 	Printf("  %d seg(s)\n", count);
+}
+
+//==========================================================================
+//
+// d64_activate <line number> [use|cross|shoot]
+//
+// Activates a line as if the player had used, crossed or shot it (cheat).
+// Used by the automatic tests.
+//
+//==========================================================================
+
+CCMD(d64_activate)
+{
+	auto Level = primaryLevel;
+	if (argv.argc() < 2 || Level == nullptr)
+	{
+		Printf("Usage: d64_activate <line number> [use|cross|shoot]\n");
+		return;
+	}
+	if (CheckCheatmode()) return;
+
+	const unsigned n = (unsigned)atoi(argv[1]);
+	AActor *mo = players[consoleplayer].mo;
+	if (n >= Level->lines.Size() || mo == nullptr)
+	{
+		Printf("Line %u does not exist (%u lines).\n", n, Level->lines.Size());
+		return;
+	}
+	int type = SPAC_Use;
+	if (argv.argc() > 2)
+	{
+		if (!stricmp(argv[2], "cross")) type = SPAC_Cross;
+		else if (!stricmp(argv[2], "shoot")) type = SPAC_Impact;
+	}
+	line_t &line = Level->lines[n];
+	const int special = line.special;
+	P_ActivateLine(&line, mo, 0, type);
+	Printf("Line %u: special %d -> %d\n", n, special, line.special);
+	if (line.backsector != nullptr)
+	{
+		const sector_t *sec = line.backsector;
+		Printf("  back sector %d: floor %g, ceiling %g%s\n", sec->Index(), sec->CenterFloor(), sec->CenterCeiling(),
+			sec->ceilingdata != nullptr || sec->floordata != nullptr ? ", moving" : "");
+	}
 }

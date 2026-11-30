@@ -1,0 +1,185 @@
+/*
+** d64_specials.cpp
+**
+** [UZDoom-64] DOOM 64 line specials.
+**
+** A DOOM 64 line keeps its special word (number, key, activation) as the
+** UZDoom special Doom64_Special; UZDoom activates it with its own code
+** (crossing, use, hitscan, repeat), and this file runs it with the rules of
+** the Kex engine, which are those of DOOM64-RE (docs/doom64/kex/kex-notes.md,
+** "Specials de base"). Written for UZDoom: no code is copied.
+**
+**---------------------------------------------------------------------------
+**
+** Copyright 2026 UZDoom-64 Contributors
+**
+** SPDX-License-Identifier: GPL-3.0-or-later
+**
+**---------------------------------------------------------------------------
+**
+*/
+
+#include <string.h>
+
+#include "doomdef.h"
+#include "doomdata.h"
+#include "p_local.h"
+#include "p_spec.h"
+#include "p_lnspec.h"
+#include "actor.h"
+#include "d_player.h"
+#include "s_sound.h"
+#include "g_levellocals.h"
+#include "gstrings.h"
+#include "printf.h"
+
+#include "d64_defs.h"
+#include "d64_doors.h"
+#include "d64_specials.h"
+
+//==========================================================================
+//
+// Things other than players can activate a line only if it has the flag
+// THINGTRIGGER, or else if it is neither secret nor locked and is one of:
+// use + 1 (manual door), cross + 4, 10, 39 or 125, shoot + 2. Projectiles
+// never activate lines.
+//
+//==========================================================================
+
+static bool D64_MonsterMayActivate(int word, uint32_t d64flags)
+{
+	if (d64flags & D64_ML_THINGTRIGGER) return true;
+	if ((d64flags & ML_SECRET) || (word & D64_SPECIAL_KEYS)) return false;	// ML_SECRET: same bit in DOOM 64
+
+	const int number = word & D64_SPECIAL_NUMBER;
+	return ((word & D64_SPECIAL_USE) && number == 1) ||
+		((word & D64_SPECIAL_CROSS) && (number == 4 || number == 10 || number == 39 || number == 125)) ||
+		((word & D64_SPECIAL_SHOOT) && number == 2);
+}
+
+//==========================================================================
+//
+// D64_SetLineSpecial
+//
+//==========================================================================
+
+void D64_SetLineSpecial(line_t *line, int word, int tag, uint32_t d64flags)
+{
+	line->special = 0;
+	line->activation = 0;
+	line->flags &= ~(ML_REPEAT_SPECIAL | ML_FIRSTSIDEONLY | ML_MONSTERSCANACTIVATE);
+	memset(line->args, 0, sizeof(line->args));
+
+	word &= 0xFFFF;
+	if ((word & D64_SPECIAL_NUMBER) == 0) return;
+
+	line->special = Doom64_Special;
+	line->args[0] = word;
+	line->args[1] = tag;
+	if (word & D64_SPECIAL_CROSS) line->activation |= SPAC_Cross;
+	if (word & D64_SPECIAL_SHOOT) line->activation |= SPAC_Impact;
+	if (word & D64_SPECIAL_USE) line->activation |= SPAC_Use;
+	if (word & D64_SPECIAL_REPEAT) line->flags |= ML_REPEAT_SPECIAL;
+
+	// TRIGGERFRONT: a crossing counts only from the front side to the back side.
+	if ((d64flags & D64_ML_TRIGGERFRONT) && (word & D64_SPECIAL_CROSS)) line->flags |= ML_FIRSTSIDEONLY;
+
+	if (D64_MonsterMayActivate(word, d64flags))
+	{
+		line->flags |= ML_MONSTERSCANACTIVATE;
+		if (word & D64_SPECIAL_CROSS) line->activation |= SPAC_MCross;
+	}
+}
+
+//==========================================================================
+//
+// Keys: the card or the skull of the colour opens the line. Like the Kex
+// engine, only one colour is checked (blue, else yellow, else red); without
+// the key, the player gets the message of Doom64.kpf and the "oof" sound.
+//
+//==========================================================================
+
+struct FD64Key
+{
+	int bit;
+	const char *card;
+	const char *skull;
+	const char *message;
+};
+
+static const FD64Key D64Keys[] =
+{
+	{ D64_SPECIAL_BLUE,		"BlueCard",		"BlueSkull",	"p_need_blue_key" },
+	{ D64_SPECIAL_YELLOW,	"YellowCard",	"YellowSkull",	"p_need_yellow_key" },
+	{ D64_SPECIAL_RED,		"RedCard",		"RedSkull",		"p_need_red_key" },
+};
+
+static bool D64_CheckKeys(AActor *player, int word)
+{
+	for (const auto &key : D64Keys)
+	{
+		if (!(word & key.bit)) continue;
+		if (player->FindInventory(key.card) != nullptr || player->FindInventory(key.skull) != nullptr) return true;
+
+		if (player->CheckLocalView())
+		{
+			const char *text = GStrings.CheckString(key.message);
+			Printf(PRINT_LOW, "%s\n", text != nullptr ? text : key.message);
+		}
+		S_Sound(player, CHAN_VOICE, 0, "*usefail", 1, ATTN_NORM);
+		return false;
+	}
+	return true;
+}
+
+static uint32_t D64_LineFlags(FLevelLocals *Level, const line_t *line)
+{
+	if (line == nullptr) return 0;
+	const unsigned index = line->Index();
+	return index < Level->Doom64LineFlags.Size() ? Level->Doom64LineFlags[index] : 0;
+}
+
+//==========================================================================
+//
+// D64_ExecuteLineSpecial
+//
+//==========================================================================
+
+bool D64_ExecuteLineSpecial(FLevelLocals *Level, line_t *line, AActor *activator, int word, int tag)
+{
+	const int number = word & D64_SPECIAL_NUMBER;
+	if (number == 0) return false;
+
+	if (activator != nullptr && activator->player == nullptr)
+	{
+		if (activator->flags & MF_MISSILE) return false;
+		if (!D64_MonsterMayActivate(word, D64_LineFlags(Level, line))) return false;
+	}
+	else if (activator != nullptr)
+	{
+		if (!D64_CheckKeys(activator, word)) return false;
+	}
+
+	switch (number)
+	{
+	case 1:		// manual door: open, wait, close
+	case 31:	// manual door: open
+	case 117:	// fast manual door: open, wait, close
+	case 118:	// fast manual door: open
+		return D64_ManualDoor(Level, line, activator, number);
+
+	case 2:		return D64_DoDoor(Level, tag, DDoom64Door::doorOpen);
+	case 3:		return D64_DoDoor(Level, tag, DDoom64Door::doorClose);
+	case 4:		return D64_DoDoor(Level, tag, DDoom64Door::doorNormal);
+	case 16:	return D64_DoDoor(Level, tag, DDoom64Door::doorClose30ThenOpen);
+	case 108:	return D64_DoDoor(Level, tag, DDoom64Door::doorBlazeRaise);
+	case 109:	return D64_DoDoor(Level, tag, DDoom64Door::doorBlazeOpen);
+	case 110:	return D64_DoDoor(Level, tag, DDoom64Door::doorBlazeClose);
+
+	default:
+		DPrintf(DMSG_NOTIFY, "DOOM 64 %s %d (line %d) is not supported yet\n",
+			number & D64_SPECIAL_MACRO ? "macro" : "special",
+			number & D64_SPECIAL_MACRO ? number - D64_SPECIAL_MACRO : number, line != nullptr ? line->Index() : -1);
+		return false;
+	}
+}

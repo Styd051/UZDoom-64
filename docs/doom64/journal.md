@@ -799,3 +799,53 @@ vérifié ; GOG ne connaissait pas DOOM 64.
 - Lancement sans `-iwad` : sélecteur sans fenêtre d'assertion, DOOM 64 et les deux Strife listés.
   Non-régression : Doom, Doom II, Heretic, Hexen, Strife et Strife Veteran Edition, sans erreur.
 - Test de l'utilisateur : validé (le jeu démarre avec les trois fichiers).
+
+### Étape 2.5 — Specials de base : analyse (30/11/2026)
+
+Avant de coder, comparaison de Kex (Ghidra), DOOM64-RE, Doom64EX et DZDoom pour les portes, sols,
+plafonds, plateformes, escaliers, interrupteurs, téléports et sorties ; résultats dans
+[kex/kex-notes.md](kex/kex-notes.md) (« Specials de base ») et [specs.md](specs.md) § 9-10.
+**Kex reprend RE pour tous ces mécanismes** (vitesses, hauteurs, attentes ; types des specials 6,
+22, 66 et 67, où EX diverge ; 30 ne fait que bloquer le secteur). Écarts de Kex : retour des
+interrupteurs après 15 tics (RE : 30), délai de sortie lu dans le MAPINFO, second test du
+téléport pour les joueurs rapides, messages de clé de `Doom64.kpf`. Dans les données : 181 des
+560 lignes de portes manuelles ouvrent des portes « split » (le bas de la porte descend), 9 lignes
+« tir » sont à double face, et la ligne 999 (MAP20, MAP33) ne lance que des macros (reportée en
+phase 4). Découpage retenu : 2.5a déclenchement et portes, 2.5b interrupteurs et tirs, 2.5c sols,
+plafonds, escaliers et plateformes, 2.5d téléports et sorties, 2.5e fondu d'entrée, 2.5f (à
+décider) sons des mécanismes.
+
+### Étape 2.5a — Déclenchement des specials et portes (30/11/2026)
+
+**Ce qui a changé**
+- Le chargeur garde le mot special Doom 64 de chaque ligne (numéro, clé, activation) sous la forme
+  d'un nouveau special UZDoom **`Doom64_Special` (n° 162**, place réservée à Doom 64 dans UZDoom) :
+  `args[0]` = mot special, `args[1]` = tag. Les bits deviennent des drapeaux UZDoom : traverser,
+  utiliser, tir, répétable, `ML_FIRSTSIDEONLY` (TRIGGERFRONT) et droits des monstres
+  (`src/playsim/doom64/d64_specials.cpp`).
+- L'action applique les règles de Kex et RE : jamais par un projectile ; un monstre seulement si la
+  ligne a THINGTRIGGER, ou sinon use + 1, cross + 4 / 10 / 39 / 125, shoot + 2 (ni ligne secrète,
+  ni ligne à clé) ; clés : carte ou crâne de la couleur, sinon le message de `Doom64.kpf` (dans la
+  langue du jeu) et le son « oof ».
+- Nouvelle **porte Doom 64** (`src/playsim/doom64/d64_doors.cpp`) : elle bouge le plafond et, pour
+  les portes manuelles, le sol (porte « split ») ; elle se referme à la hauteur d'origine du sol ;
+  specials 1-4, 16, 31, 108-110, 117, 118 avec les vitesses (2, rapides 8) et l'attente (120 tics)
+  de Kex ; réutiliser une porte 1 / 117 qui bouge la fait remonter, ou la referme si c'est un
+  joueur ; sauvegardée avec la partie. Les autres specials ne font encore rien (sous-étapes
+  suivantes).
+- Portée de l'action « utiliser » : 70 (`Doom64Player`), comme RE et Kex.
+- Commandes de test : `d64_line` affiche aussi le special ; `d64_activate <ligne> [use|cross|shoot]`
+  active une ligne (triche).
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement de compilation.
+- MAP01 : traduction des lignes 16, 55, 87, 131, 340 conforme ; la porte split (ligne 55) s'ouvre
+  en deux, attend, se referme ; la touche « utiliser » l'ouvre à 67 unités ; la porte à clé bleue
+  (131) refuse avec « Une clé bleue est nécessaire. », puis s'ouvre avec la clé ; la porte 31
+  (ligne 340) ne sert qu'une fois ; sauvegarde et chargement pendant qu'une porte bouge : elle finit
+  son mouvement et se referme à l'heure. Les 40 cartes se chargent.
+- Remarque d'outil : une commande `map` en tête de la chaîne de test est ignorée (Doom II aussi) ;
+  la carte de départ est donc chargée par la ligne de commande.
+- Lancement sans `-iwad` : sélecteur sans fenêtre d'assertion. Non-régression : Doom, Doom II,
+  Heretic, Hexen, Strife et Strife Veteran Edition, sans erreur.
+- Test de l'utilisateur : validé (portes de MAP01, dont les portes split et la porte à clé).

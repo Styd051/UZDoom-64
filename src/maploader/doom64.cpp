@@ -31,6 +31,7 @@
 #include "colorspace.h"
 #include "d64_colors.h"
 #include "d64_defs.h"
+#include "d64_specials.h"
 #include "d64_textures.h"
 #include "engineerrors.h"
 #include "g_levellocals.h"
@@ -324,6 +325,7 @@ void MapLoader::LoadDoom64LineDefs(MapData *map)
 		ld->flags2 = ML2_NOMISSINGTEXFILL;
 		if ((flags & (ML_DONTPEGTOP | ML_DONTPEGBOTTOM)) == ML_DONTPEGTOP) ld->flags2 |= ML2_MIDTEX_WORLDALIGN;
 		Level->tagManager.AddLineID(i, LittleShort(mld->tag));
+		D64_SetLineSpecial(ld, (uint16_t)LittleShort(mld->special), LittleShort(mld->tag), flags);
 
 		uint16_t sidenum[2] = { LittleShort(mld->sidenum[0]), LittleShort(mld->sidenum[1]) };
 		for (int j = 0; j < 2; j++)

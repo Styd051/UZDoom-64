@@ -921,6 +921,8 @@ set (PCH_SOURCES
 	maploader/doom64.cpp
 	playsim/doom64/d64_colors.cpp
 	playsim/doom64/d64_debug.cpp
+	playsim/doom64/d64_doors.cpp
+	playsim/doom64/d64_specials.cpp
 	menu/doommenu.cpp
 	menu/loadsavemenu.cpp
 	menu/playermenu.cpp

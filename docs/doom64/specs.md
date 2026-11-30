@@ -175,8 +175,12 @@ et 164 actions par macro.
 - **Tirer** : toute ligne « tir » traversée par un tir instantané.
 - Monstres sans THINGTRIGGER : seulement use+1, cross+4/10/39/125, shoot+2.
 - Specials 90 / 91 / 92 : exigent les artefacts 1 / 2 / 4.
-- Après succès : l'interrupteur bascule (retour après 15 tics) et le special est effacé sauf si
-  répétable ; 39, 243 et 246 ne sont jamais effacés.
+- Clé manquante (joueur) : message de `Doom64.kpf` (« You need a red key. »…) et son « oof »
+  [Ghidra].
+- Après succès : l'interrupteur bascule (retour après **15 tics** [Ghidra] ; RE : 30) et le special
+  est effacé sauf si répétable ; 39, 243 et 246 ne sont jamais effacés.
+- Lignes « tir » à double face : 9 dans les cartes (ascenseurs de MAP04, MAP15, MAP17…) [données] ;
+  UZDoom ne déclenche que la ligne qui arrête le tir, il faudra aussi celles qu'il traverse.
 
 ## 10. Specials de ligne
 
@@ -196,7 +200,7 @@ sol 3, plafond 2, porte 2 (rapide 8), plateforme 2 [RE].
 | 19 | sol jusqu'au sol voisin le plus haut |
 | 22 | plateforme jusqu'au sol suivant + copie du sol (vitesse 1) |
 | 25 | écraseur 2/tic (0,25 pendant l'écrasement) |
-| 30 | **implémenté dans Kex** [Ghidra] (absent de RE ; EX : sol jusqu'au suivant) |
+| 30 | Kex : déplacement de sol sans vitesse ni destination, le secteur reste occupé [Ghidra] (code absent de RE ; EX : sol jusqu'au suivant) ; utilisé par aucune carte |
 | 31 | porte manuelle : ouvrir |
 | 36 | sol turbo (12) jusqu'au plus haut + 8 |
 | 37 / 38 | sol jusqu'au plus bas (37 : + copie du sol et du special) |
@@ -246,7 +250,14 @@ sol 3, plafond 2, porte 2 (rapide 8), plateforme 2 [RE].
 | 253 | débloque le menu « Features » |
 | 254 | fondu du logo titre (MAP33) |
 
-Restent à vérifier dans Kex : les paramètres exacts de 6, 22, 30, 66 et 67 (RE et EX divergent).
+Vérifié dans Kex [Ghidra] : 6, 22, 66 et 67 suivent RE (EX diverge) ; tous les mécanismes de base
+ont les vitesses et hauteurs de RE ; délai des sorties 52 / 124 = `exitdelay` du MAPINFO (voir
+`kex/kex-notes.md`, « Specials de base »).
+
+Portes manuelles « split » [données] : sur les 560 lignes à special 1 / 31 / 117 / 118, **181**
+ouvrent une porte dont le sol est au-dessus du sol voisin le plus bas (dès MAP01) : le bas de la
+porte descend pendant que le haut monte. La ligne de tag 999 n'existe que dans MAP20 et MAP33, et
+lance chaque fois une macro.
 
 Specials utilisés directement sur les lignes des cartes Kex [données] : 1, 2, 4, 6, 8, 10, 19, 25,
 31, 36-39, 52, 53, 90-92, 100, 108-110, 117, 118, 121-125, 202, 204, 224, 231, 240, 242, 248.

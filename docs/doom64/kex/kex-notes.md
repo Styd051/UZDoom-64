@@ -102,8 +102,10 @@ Index notables : 1-3 bots marines (3008-3010), 17 Cyberdemon titre (3014), 19 Mo
 L'aiguillage gère **99 numéros**, exactement ceux de RE : 1-6, 8, 10, 16, 17, 19, 22, 25, 30, 31,
 36-39, 43, 44, 52-54, 56-59, 66, 67, 90-94, 100, 108-110, 117-119, 121-125, 141, 200-210, 212,
 214, 218-254. Les numéros 211, 213 et 215-217 n'y figurent pas (sans effet, comme dans RE).
-**Les Lost Levels n'ajoutent aucun special.** Écart avec RE : **le special 30 est implémenté**,
-comme dans Doom64EX.
+**Les Lost Levels n'ajoutent aucun special.** Le special 30 a bien un cas dans l'aiguillage, mais
+il crée un déplacement de sol sans vitesse ni destination : le secteur reste occupé et ne bouge
+pas, comme dans RE où son code est absent (Doom64EX, lui, monte le sol au voisin suivant). Détails
+des specials de base dans « Specials de base » ci-dessous.
 
 ### 6. Hachage des textures
 
@@ -161,6 +163,42 @@ GPL v2+, sont décrites dans [kex-shaders.md](kex-shaders.md).
 - THINGS : le type 1 mémorise le départ du joueur ; angle = `(angle / 45) × 45°` ; un objet dont le
   bit de difficulté manque n'est pas créé ; bit `0x20` : mis en réserve pour le special 224.
 
+## Specials de base (analyse de l'étape 2.5)
+
+Aiguillage `14017a910` (`P_UseSpecialLine`), avec les fonctions qu'il appelle. Comparé ligne à ligne
+avec RE (`p_spec.c`, `p_doors.c`, `p_floor.c`, `p_ceilng.c`, `p_plats.c`, `p_telept.c`) :
+**Kex reprend RE pour tous les mécanismes de base**, et non Doom64EX là où les deux divergent.
+
+- **Activation par un non-joueur** : jamais par un projectile ; sans le flag de ligne `0x1000` :
+  jamais une ligne secrète ni une ligne à clé, et seulement use + 1, cross + 4 / 10 / 39 / 125,
+  shoot + 2. Avec `0x1000`, plus de restriction. Identique à RE.
+- **Clés** (joueur) : carte **ou** crâne de la couleur ; sinon message `$p_need_red_key` /
+  `$p_need_blue_key` / `$p_need_yellow_key` (textes de `Doom64.kpf`), son « oof », clé marquée pour
+  le clignotement de l'interface, et rien d'autre.
+- **Fin d'activation** : si l'action a réussi et que le mot special a `use` ou `shoot`, la texture
+  désignée par les flags `0x2000` / `0x4000` / `0x6000` bascule (son `switch2` pour les sorties
+  52 et 124, `switch1` sinon) ; non répétable : special mis à 0 ; répétable : retour de la texture
+  après **15 tics** (`14017e720` ; RE : 30, EX : 15).
+- **Portes** (`14015a1d0` manuelles, `140159e60` à tag) : identiques à RE. Vitesse 2 (rapides 8),
+  attente 120 tics, haut = plafond voisin le plus bas − 4. Portes manuelles 1 / 31 / 117 / 118 :
+  le **sol descend aussi** au sol voisin le plus bas + 4 (s'il est plus bas) et la porte se referme
+  à la hauteur du sol d'origine (porte « split »). 31 et 118 effacent le special à l'ouverture.
+- **Sols, plafonds, escaliers, plateformes** : mêmes types, vitesses et hauteurs que RE.
+  6 = écraseur à 4 / tic jusqu'au sol + 8 (EX : 2) ; 22 = plateforme à 1 / tic jusqu'au sol
+  suivant, copie du sol de la ligne, special du secteur effacé (EX : autre type) ; 66 / 67 =
+  plateforme à 1 / tic, + 24 / + 32, copie du sol (EX : descente-attente-montée) ; escaliers 1,5 et
+  6 / tic, marches de 8 et 16 ; plateformes 2 (perpétuelle), 8, 16 (rapides), 1 (avec copie),
+  attente 90 tics.
+- **Sorties 52 / 124** : un thinker de délai lance la fin du niveau après `exitdelay` tics, lu dans
+  le MAPINFO de la carte (15 pour 38 cartes, 120 pour 2) ; carte suivante = carte + 1 (52) ou
+  `tag` (124).
+- **Téléport 39 / 125** (`14017e880`) : jamais un projectile ; destination = objet de type 14 dont
+  le tid vaut le tag ; ne téléporte que si l'objet est passé du côté arrière de la ligne. **Ajout
+  Kex** (mise à jour de 2022) : pour un joueur, si le test échoue, il est refait avec la position
+  + la moitié de la vitesse (téléporteurs traversés à grande vitesse), sous le contrôle d'une
+  variable de compatibilité. Brouillard au départ (z + moitié de la taille) et à l'arrivée
+  (20 unités devant la destination), joueur immobilisé 9 tics, vitesse remise à 0.
+
 ## Luminosité (étape 2.4)
 
 - `g_brightness` (`140727e90`, 0-100, défaut « 50 ») : `140160a00` recalcule la table de lumières
@@ -173,7 +211,10 @@ GPL v2+, sont décrites dans [kex-shaders.md](kex-shaders.md).
 
 ## Restant à étudier (au moment d'implémenter, avec le projet Ghidra conservé)
 
-- Paramètres exacts des specials 6, 22, 30, 66 et 67 (RE et EX divergent) — phase 4.
+- Choix de la ligne à « utiliser » (`P_UseLines` : dans RE, une ligne à special devant le joueur
+  l'emporte sur un mur plus proche) et vitesse de l'écraseur 141 après son premier cycle (RE : 2) —
+  étape 2.5.
+- Fondu d'entrée de niveau (RE : facteur de lumière 0 → luminosité + 100, + 2 par tic) — étape 2.5.
 - Calcul de `uFogNear` et
   `uFogFar` (bloc `PostProcess_DoomFog`, structure enregistrée en `14018b0a0` / `14018b260`) à partir
   du `fogfactor` des SKYDEFS — phase 5.

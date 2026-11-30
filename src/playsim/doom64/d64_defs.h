@@ -43,6 +43,22 @@ enum : uint32_t
 	D64_ML_VMIRROR				= 0x80000000,
 };
 
+// Special word of a DOOM 64 line (16 bits): the special number, the key it
+// needs and how it is activated.
+enum : uint16_t
+{
+	D64_SPECIAL_NUMBER			= 0x01FF,	// special number; 256 and up start a macro
+	D64_SPECIAL_MACRO			= 0x0100,
+	D64_SPECIAL_RED				= 0x0200,	// needs the red card or the red skull
+	D64_SPECIAL_BLUE			= 0x0400,
+	D64_SPECIAL_YELLOW			= 0x0800,
+	D64_SPECIAL_KEYS			= 0x0E00,
+	D64_SPECIAL_CROSS			= 0x1000,	// activated by crossing the line
+	D64_SPECIAL_SHOOT			= 0x2000,	// activated by a hitscan attack
+	D64_SPECIAL_USE				= 0x4000,	// activated by pressing use
+	D64_SPECIAL_REPEAT			= 0x8000,	// can be activated again
+};
+
 // Sector colours: indices in the light table of the map.
 enum
 {
