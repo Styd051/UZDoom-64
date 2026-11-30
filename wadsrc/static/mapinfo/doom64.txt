@@ -11,6 +11,9 @@ gameinfo
 	titlepage = "TITLE"
 	creditpage = "IDCRED1"
 	titlemusic = ""
+	// The DOOM 64 maps mark the sky with the textures F_SKYA to F_SKYK; the map loader gives all of
+	// them this sky flat (provisional: the sky definitions of SKYDEFS follow in phase 5).
+	skyflatname = "F_SKYA"
 }
 
 // The names come from the localization files of Doom64.kpf.

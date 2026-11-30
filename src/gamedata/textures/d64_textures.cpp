@@ -39,6 +39,7 @@ void FDoom64Textures::Clear()
 {
 	Lumps.Clear();
 	Textures.Clear();
+	Hashes.Clear();
 	firstSwitch = -1;
 }
 
@@ -58,6 +59,54 @@ int FDoom64Textures::FindName(const char *name) const
 		if (!strnicmp(fileSystem.GetFileShortName(Lumps[i]), name, 8)) return i;
 	}
 	return -1;
+}
+
+//==========================================================================
+//
+// FDoom64Textures :: Name
+//
+//==========================================================================
+
+FString FDoom64Textures::Name(unsigned index) const
+{
+	if (index >= Lumps.Size()) return FString();
+	FString name = fileSystem.GetFileShortName(Lumps[index]);
+	name.ToUpper();
+	return name;
+}
+
+//==========================================================================
+//
+// FDoom64Textures :: NameHash
+//
+// Hash of the first 8 characters of a texture name, without case, as used
+// by Doom64EX's WAD generator and the Kex engine (see docs/doom64/specs.md).
+//
+//==========================================================================
+
+unsigned FDoom64Textures::NameHash(const char *name)
+{
+	uint32_t hash = 1315423911u;
+	for (int i = 0; i < 8 && name[i] != 0; i++)
+	{
+		hash ^= (hash << 5) + uint32_t(toupper((unsigned char)name[i])) + (hash >> 2);
+	}
+	return hash & 0xffff;
+}
+
+//==========================================================================
+//
+// FDoom64Textures :: FindHash
+//
+// The Kex engine searches its list in order, so the first texture with a
+// hash wins; an unknown hash gives entry 0.
+//
+//==========================================================================
+
+unsigned FDoom64Textures::FindHash(unsigned hash) const
+{
+	const unsigned *index = Hashes.CheckKey(hash & 0xffff);
+	return index != nullptr ? *index : 0;
 }
 
 //==========================================================================
@@ -113,6 +162,8 @@ void FDoom64Textures::Init()
 		const char *name = fileSystem.GetFileShortName(Lumps[i]);
 		Textures[i] = TexMan.CheckForTexture(name, ETextureType::Wall, flags);
 		if (firstSwitch < 0 && !strnicmp(name, "SWX", 3)) firstSwitch = int(i);
+		const unsigned hash = NameHash(name);
+		if (Hashes.CheckKey(hash) == nullptr) Hashes[hash] = i;
 	}
 	Printf("DOOM 64 textures: %u, first switch at %d.\n", Lumps.Size(), firstSwitch);
 }

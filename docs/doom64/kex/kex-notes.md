@@ -33,7 +33,11 @@ relevés ci-dessous priment sur EX.
 
 | Adresse | Rôle (identifié par ses messages) |
 |---|---|
-| `1401741a0` | chargement d'une carte (« Reading lights/linedefs/sectors/%i macros… ») |
+| `140178df0` | `P_SetupLevel` : chargement d'une carte (`p_setup.cpp`) |
+| `1401772d0` / `140177b00` / `140177890` | `P_LoadSectors` / `P_LoadSideDefs` / `P_LoadLineDefs` |
+| `1401774e0` / `140176fc0` / `1401771b0` / `140177d00` | nœuds / segs / sous-secteurs / blockmap |
+| `140177f30` / `14017e3c0` | `P_GroupLines` / specials au démarrage |
+| `1401741a0` | chargement d'une **sauvegarde** (`p_savemgr.cpp`) |
 | `140176cf0` | table de hachage des textures (`T_START`..`T_END`) |
 | `140177690` | `P_LoadLeafs` |
 | `140177890` | `P_LoadLineDefs` |
@@ -144,6 +148,18 @@ GPL v2+, sont décrites dans [kex-shaders.md](kex-shaders.md).
 - **Interrupteurs** (`14017a910`) : flags 0x2000 / 0x4000 / 0x6000 = haut / bas / milieu ; nouvelle
   texture `((tex − firstSWX) ^ 1) + firstSWX` ; retour après 15 tics (`14017e720`).
 - **Sol liquide** (flag de secteur 4) : seconde couche = texture + 1, défilement +0,5 par tic.
+
+## Chargement d'une carte (`140178df0`, analyse de la phase 2)
+
+- Ordre : table des textures, ouverture du WAD imbriqué, MACROS, VERTEXES, SECTORS, SIDEDEFS,
+  LINEDEFS, SSECTORS, BLOCKMAP, NODES, SEGS, LEAFS, REJECT, LIGHTS, regroupement des lignes, THINGS,
+  préchargement des textures, animations, specials.
+- Kex utilise **les nœuds, segs, sous-secteurs et LEAFS de la carte** (pas de reconstruction).
+- BLOCKMAP lu tel quel : ses listes sont parcourues dès le premier élément (pas de 0 à sauter).
+- SECTORS : textures de sol et de plafond par hachage ; la texture de plafond sert aussi à
+  retrouver la définition du ciel (SKYDEFS).
+- THINGS : le type 1 mémorise le départ du joueur ; angle = `(angle / 45) × 45°` ; un objet dont le
+  bit de difficulté manque n'est pas créé ; bit `0x20` : mis en réserve pour le special 224.
 
 ## Restant à étudier (au moment d'implémenter, avec le projet Ghidra conservé)
 

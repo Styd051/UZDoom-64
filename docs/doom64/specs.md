@@ -135,6 +135,15 @@ Les cartes Kex utilisent les flags jusqu'à `0xC7FFFFFF` [données].
   convexe utilisé pour les sols ; inutile si UZDoom reconstruit ses nœuds).
 - REJECT standard. **BLOCKMAP sans 0 en tête de liste** (642 listes sur 644 dans MAP01) : à
   reconstruire plutôt qu'à lire tel quel.
+- Vérifié sur les 40 cartes [données] : aucune ligne de longueur nulle, aucun secteur ouvert, aucun
+  côté partagé, aucune texture inconnue ; 6 341 sommets sur 73 837 ont une partie fractionnaire ;
+  1 016 lignes ont le même secteur des deux côtés ; 1 secteur a le plafond sous le sol.
+- **Ciel** [RE] [données] : les 11 dernières textures de la liste sont `F_SKYA`…`F_SKYK` (rangs
+  492 à 502). Un plafond qui en porte une est un ciel (la lettre désigne le ciel), un sol n'est pas
+  dessiné. Chaque carte n'emploie qu'une seule lettre ; 34 secteurs ont un « sol ciel ».
+- Textures spéciales [données] [EX] : `BLANK` est entièrement transparente (section non dessinée) ;
+  `?` est une image visible (« I SUCK AT MAKING MAPS »), utilisée surtout sur des sections
+  invisibles (34 hauts, 1 bas et 78 milieux visibles au départ : rendu Kex à vérifier).
 - Au chargement : fondu d'entrée de la luminosité et activation automatique de la **ligne taggée 999**.
 
 ## 8. MACROS [données] [RE]
@@ -289,8 +298,10 @@ Specials de secteur présents dans les cartes Kex : 1, 2, 3, 8, 9, 11, 13, 17, 1
 - **Miroirs** (HMIRROR / VMIRROR) [données] : répétition en miroir de la coordonnée de texture,
   `uv += ((1 − |fract(uv / 2) × 2 − 1|) − uv) × flip`.
 - **Projection** : 90°, 4:3, sans Z-buffer (tri de l'arrière vers l'avant).
-- **Alignement** : texture haute non ancrée alignée en haut, sinon ancrée en bas (hauteur arrondie à
-  128) ; milieu d'une ligne double face dessiné seulement avec DRAWMASKED.
+- **Alignement** [RE] : comme Doom pour le haut et le bas (les hauteurs de texture divisent 128).
+  Milieu : avec DONTPEGBOTTOM, ancré en bas ; sinon avec DONTPEGTOP, **ancré à la hauteur 0 du
+  monde** (propre à Doom 64 ; 1 526 lignes à une face et 112 masquées) ; sinon ancré en haut. Le
+  milieu d'une ligne double face n'est dessiné qu'avec DRAWMASKED et se répète verticalement.
 - **Sols liquides** : texture + 1 défilant à + 0,5 par tic, puis le sol à alpha 160 avec les
   décalages inversés.
 - **Ciels** (SKYDEFS) : nuages 64×64 `couleur × texture + dégradé`, avec tonnerre ; images 256 de

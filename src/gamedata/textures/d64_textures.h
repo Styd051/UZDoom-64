@@ -16,6 +16,7 @@
 #pragma once
 
 #include "tarray.h"
+#include "zstring.h"
 #include "textureid.h"
 
 //==========================================================================
@@ -41,9 +42,15 @@ public:
 	FTextureID Texture(unsigned index) const { return index < Textures.Size() ? Textures[index] : FNullTextureID(); }
 	int FirstSwitch() const { return firstSwitch; }	// first texture whose name starts with "SWX", -1 if none
 	int FindName(const char *name) const;			// index of the texture with this name (the last one if several), -1 if none
+	FString Name(unsigned index) const;				// short lump name of an entry, upper case, empty if none
+
+	// The maps store textures as a 16-bit hash of their name.
+	static unsigned NameHash(const char *name);
+	unsigned FindHash(unsigned hash) const;			// index of the first texture with this hash, 0 ("?") if none
 
 private:
 	TArray<int> Lumps;
+	TMap<unsigned, unsigned> Hashes;
 	TArray<FTextureID> Textures;
 	int firstSwitch = -1;
 };

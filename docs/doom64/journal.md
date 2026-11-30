@@ -529,3 +529,48 @@ constante 35. **Découpage** : 1.6a horloge du moteur ; 1.6b code C++ ; 1.6c scr
   animations, 30 tics, aucun « Unknown property »), sélecteur sans fenêtre d'assertion, Doom,
   Doom II, Heretic, Hexen, Strife et Strife Veteran Edition sans erreur.
 - Test de l'utilisateur : validé (« Test OK »).
+
+---
+
+## Phase 2 — Cartes
+
+### Analyse du chargement des cartes (29/11/2026)
+
+Lecture seule : aucun code du moteur modifié.
+- **Kex** (`P_SetupLevel`, `140178df0`) et **RE** chargent le même format ; **Doom64EX** aussi. Ils
+  emploient les nœuds de la carte ; le projet les reconstruira (aucun secteur ouvert sur les 40 cartes).
+- **DZDoom** n'a pas de chargeur binaire (cartes converties en UDMF) : rien à reprendre ici.
+- **UZDoom** : les bits de ligne Doom 64 au-delà de `0x100` entrent en conflit avec les bits internes
+  (`0x200` = special répétable, `0x400` = translucidité…) : ils seront traduits un par un.
+- Vérification des 40 cartes : voir [specs.md](specs.md), § 7 et § 12.
+- Correction des notes Kex : `1401741a0` charge une sauvegarde, pas une carte.
+
+### Étape 2.1 — Géométrie des cartes (29/11/2026)
+
+**But** : charger les cartes Doom 64 (sommets, secteurs, lignes, côtés, départ du joueur) pour se
+déplacer dans MAP01.
+
+**Ce qui a changé**
+- Nouveau chargeur `src/maploader/doom64.cpp` (appelé par `MapLoader::LoadLevel` quand la carte est au
+  format Doom 64 ; nouveau type `MAPTYPE_DOOM64`) : sommets en virgule fixe 16.16, secteurs (hauteurs,
+  textures de sol et de plafond par hachage), lignes (drapeaux communs avec Doom seulement), côtés
+  (décalages, textures), départs des joueurs (types 1 à 4). Nœuds et blockmap reconstruits par
+  UZDoom. Le refus de `P_SetupLevel` est retiré.
+- Table des textures : hachage des noms et recherche « premier trouvé, sinon `?` » comme Kex
+  (`FDoom64Textures::NameHash` / `FindHash`).
+- Milieu d'une ligne double face retiré sans DRAWMASKED (sinon `?` partout).
+- Provisoire : pleine lumière (les secteurs Doom 64 n'ont pas de niveau de lumière ; couleurs en
+  2.4) ; `F_SKYA`…`F_SKYK` → ciel, avec `skyflatname = "F_SKYA"` (SKYDEFS en phase 5) ; pas d'objets
+  ni de specials (2.3, 2.5).
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement de compilation.
+- MAP01 : chargée, murs, sols et plafonds texturés, automap correcte ; ciel en damier (pas encore de
+  texture de ciel) ; messages « Unknown texture brdr_b » : bordure de la barre d'état de Doom, absente
+  de Doom 64 (interface en phase 6).
+- Les 40 cartes se chargent l'une après l'autre sans erreur ; sommets, secteurs, lignes et côtés
+  identiques aux lumps (`d64_maps`) ; un départ de joueur par carte. « Sector N has no lines » sur
+  MAP05 (2) et MAP21 (3) : secteurs réellement inutilisés dans les données.
+- Lancement sans `-iwad` : sélecteur sans fenêtre d'assertion (DOOM 64 et les deux Strife listés).
+  Non-régression : Doom, Doom II, Heretic, Hexen, Strife et Strife Veteran Edition, sans erreur.
+- Test de l'utilisateur : validé (« Test OK »).

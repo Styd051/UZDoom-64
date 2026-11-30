@@ -1,0 +1,459 @@
+/*
+** doom64.cpp
+**
+** [UZDoom-64] Loader for the DOOM 64 binary map format.
+**
+**---------------------------------------------------------------------------
+**
+** Copyright 2026 UZDoom-64 Contributors
+**
+** SPDX-License-Identifier: GPL-3.0-or-later
+**
+**---------------------------------------------------------------------------
+**
+** The DOOM 64 maps of DOOM64.WAD (Kex engine) are WAD files nested in the
+** MAPxx lumps. Their records are described in docs/doom64/specs.md. The
+** functions here follow their Doom counterparts in maploader.cpp and must
+** be kept in sync with them: they fill the same level structures, so the
+** rest of the map loading is shared.
+**
+** Step 2.1 loads the geometry: vertices, sectors with their flat textures,
+** lines with the flags shared with Doom, sides with their textures, and
+** the player starts. Line flags, colours, things, specials and the DOOM 64
+** drawing rules follow in the next steps.
+**
+*/
+
+#include "maploader.h"
+#include "colorspace.h"
+#include "d64_textures.h"
+#include "engineerrors.h"
+#include "g_levellocals.h"
+#include "info.h"
+#include "p_setup.h"
+#include "printf.h"
+#include "r_sky.h"
+
+//===========================================================================
+//
+// DOOM 64 map records (little-endian)
+//
+//===========================================================================
+
+struct mapvertex64_t
+{
+	int32_t x, y;			// 16.16 fixed point
+};
+
+struct mapsector64_t
+{
+	int16_t floorheight;
+	int16_t ceilingheight;
+	uint16_t floorpic;		// texture name hashes
+	uint16_t ceilingpic;
+	uint16_t colors[5];		// floor, ceiling, things, upper wall, lower wall
+	int16_t special;
+	int16_t tag;
+	uint16_t flags;
+};
+
+struct mapsidedef64_t
+{
+	int16_t textureoffset;
+	int16_t rowoffset;
+	uint16_t toptexture;	// texture name hashes
+	uint16_t bottomtexture;
+	uint16_t midtexture;
+	int16_t sector;
+};
+
+struct maplinedef64_t
+{
+	uint16_t v1;
+	uint16_t v2;
+	uint32_t flags;
+	uint16_t special;
+	uint16_t tag;
+	uint16_t sidenum[2];	// NO_INDEX if absent
+};
+
+struct mapthing64_t
+{
+	int16_t x, y, z;
+	int16_t angle;
+	int16_t type;
+	int16_t options;
+	int16_t tid;
+};
+
+static_assert(sizeof(mapvertex64_t) == 8, "DOOM 64 vertex record must be 8 bytes");
+static_assert(sizeof(mapsector64_t) == 24, "DOOM 64 sector record must be 24 bytes");
+static_assert(sizeof(mapsidedef64_t) == 12, "DOOM 64 sidedef record must be 12 bytes");
+static_assert(sizeof(maplinedef64_t) == 16, "DOOM 64 linedef record must be 16 bytes");
+static_assert(sizeof(mapthing64_t) == 14, "DOOM 64 thing record must be 14 bytes");
+
+// Line flags with the same meaning as in Doom. The other DOOM 64 bits mean
+// something else in UZDoom (0x200 is ML_REPEAT_SPECIAL, 0x400 ML_ADDTRANS...)
+// and are translated one by one in the next steps.
+static constexpr uint32_t D64_ML_DOOMFLAGS = ML_BLOCKING | ML_BLOCKMONSTERS | ML_TWOSIDED | ML_DONTPEGTOP |
+	ML_DONTPEGBOTTOM | ML_SECRET | ML_SOUNDBLOCK | ML_DONTDRAW | ML_MAPPED;
+
+static constexpr uint32_t D64_ML_DRAWMASKED = 0x200;	// draws the middle texture of a two-sided line
+
+//===========================================================================
+//
+// D64Texture
+//
+// Texture of a hash, through the DOOM 64 texture list. Provisional sky
+// rule: the textures F_SKYA to F_SKYK of DOOM64.WAD are the sky; the sky
+// definitions (SKYDEFS) take over in phase 5.
+//
+//===========================================================================
+
+static FTextureID D64Texture(unsigned hash)
+{
+	const unsigned index = Doom64Textures.FindHash(hash);
+	if (Doom64Textures.Name(index).IndexOf("F_SKY") == 0) return skyflatnum;
+	return Doom64Textures.Texture(index);
+}
+
+//===========================================================================
+//
+// MapLoader :: LoadDoom64Vertexes
+//
+//===========================================================================
+
+void MapLoader::LoadDoom64Vertexes(MapData *map)
+{
+	const unsigned numvertexes = map->Size(ML_VERTEXES) / sizeof(mapvertex64_t);
+	if (numvertexes == 0)
+	{
+		I_Error("Map has no vertices.");
+	}
+
+	Level->vertexes.Alloc(numvertexes);
+	auto &fr = map->Reader(ML_VERTEXES);
+	for (auto &v : Level->vertexes)
+	{
+		const int32_t x = fr.ReadInt32();
+		const int32_t y = fr.ReadInt32();
+		v.set(x / 65536., y / 65536.);
+	}
+}
+
+//===========================================================================
+//
+// MapLoader :: LoadDoom64Sectors
+//
+// Same initialisation as LoadSectors. DOOM 64 sectors have no light level:
+// their light comes from their colours (step 2.4), so they are full bright
+// until then.
+//
+//===========================================================================
+
+void MapLoader::LoadDoom64Sectors(MapData *map)
+{
+	const unsigned numsectors = map->Size(ML_SECTORS) / sizeof(mapsector64_t);
+	Level->sectors.Alloc(numsectors);
+	Level->extsectors.Alloc(numsectors);
+	memset(&Level->sectors[0], 0, numsectors * sizeof(sector_t));
+
+	const int defSeqType = (Level->flags & LEVEL_SNDSEQTOTALCTRL) ? 0 : -1;
+
+	auto data = map->Read(ML_SECTORS);
+	auto ms = (const mapsector64_t *)data.Data();
+	sector_t *ss = &Level->sectors[0];
+
+	for (unsigned i = 0; i < numsectors; i++, ss++, ms++)
+	{
+		ss->e = &Level->extsectors[i];
+		ss->Level = Level;
+		ss->Flags |= SECF_FLOORDROP;
+		ss->SetPlaneTexZ(sector_t::floor, (double)LittleShort(ms->floorheight));
+		ss->floorplane.set(0, 0, 1., -ss->GetPlaneTexZ(sector_t::floor));
+		ss->SetPlaneTexZ(sector_t::ceiling, (double)LittleShort(ms->ceilingheight));
+		ss->ceilingplane.set(0, 0, -1., ss->GetPlaneTexZ(sector_t::ceiling));
+		ss->SetTexture(sector_t::floor, D64Texture(LittleShort(ms->floorpic)), false);
+		ss->SetTexture(sector_t::ceiling, D64Texture(LittleShort(ms->ceilingpic)), false);
+		ss->lightlevel = 255;
+		ss->special = 0;
+		Level->tagManager.AddSectorTag(i, LittleShort(ms->tag));
+		ss->thinglist = nullptr;
+		ss->touching_thinglist = nullptr;
+		ss->sectorportal_thinglist = nullptr;
+		ss->touching_renderthings = nullptr;
+		ss->seqType = defSeqType;
+		ss->SeqName = NAME_None;
+		ss->nextsec = -1;
+		ss->prevsec = -1;
+		ss->LastDamage = -1;
+		memset(ss->SpecialColors, -1, sizeof(ss->SpecialColors));
+		memset(ss->AdditiveColors, 0, sizeof(ss->AdditiveColors));
+
+		ss->SetAlpha(sector_t::floor, 1.);
+		ss->SetAlpha(sector_t::ceiling, 1.);
+		ss->SetXScale(sector_t::floor, 1.);
+		ss->SetYScale(sector_t::floor, 1.);
+		ss->SetXScale(sector_t::ceiling, 1.);
+		ss->SetYScale(sector_t::ceiling, 1.);
+
+		ss->heightsec = nullptr;
+		ss->gravity = 1.f;
+		ss->ZoneNumber = 0xFFFF;
+		ss->terrainnum[sector_t::ceiling] = ss->terrainnum[sector_t::floor] = -1;
+
+		ss->Colormap.LightColor = PalEntry(255, 255, 255);
+		if (Level->outsidefog != 0xff000000 && ss->GetTexture(sector_t::ceiling) == skyflatnum)
+		{
+			ss->Colormap.FadeColor.SetRGB(Level->outsidefog);
+		}
+		else if (Level->flags & LEVEL_HASFADETABLE)
+		{
+			ss->Colormap.FadeColor = Color::str("#939393");
+		}
+		else
+		{
+			ss->Colormap.FadeColor.SetRGB(Level->fadeto);
+		}
+
+		ss->friction = ORIG_FRICTION;
+		ss->movefactor = ORIG_FRICTION_FACTOR;
+		ss->sectornum = i;
+		ss->ibocount = -1;
+	}
+}
+
+//===========================================================================
+//
+// MapLoader :: LoadDoom64LineDefs
+//
+// Same structure as LoadLineDefs, with 32-bit flags. Specials come later.
+//
+//===========================================================================
+
+void MapLoader::LoadDoom64LineDefs(MapData *map)
+{
+	auto data = map->Read(ML_LINEDEFS);
+	int numlines = data.Size() / sizeof(maplinedef64_t);
+	const int numsides = map->Size(ML_SIDEDEFS) / sizeof(mapsidedef64_t);
+	auto mldf = (maplinedef64_t *)data.Data();
+	linemap.Resize(numlines);
+
+	// Count the sidedef references and remove the lines of length 0.
+	int i, skipped;
+	for (skipped = sidecount = i = 0; i < numlines; )
+	{
+		maplinedef64_t *mld = mldf + i;
+		const unsigned v1 = LittleShort(mld->v1);
+		const unsigned v2 = LittleShort(mld->v2);
+
+		if (v1 >= Level->vertexes.Size() || v2 >= Level->vertexes.Size())
+		{
+			I_Error("Line %d has invalid vertices: %d and/or %d.\nThe map only contains %u vertices.", i + skipped, v1, v2, Level->vertexes.Size());
+		}
+		else if (v1 == v2 || Level->vertexes[v1].fPos() == Level->vertexes[v2].fPos())
+		{
+			Printf("Removing 0-length line %d\n", i + skipped);
+			memmove(mld, mld + 1, sizeof(*mld) * (numlines - i - 1));
+			skipped++;
+			numlines--;
+		}
+		else
+		{
+			sidecount++;
+			if (LittleShort(mld->sidenum[1]) != NO_INDEX) sidecount++;
+			linemap[i] = i + skipped;
+			i++;
+		}
+	}
+	Level->lines.Alloc(numlines);
+	memset(&Level->lines[0], 0, numlines * sizeof(line_t));
+
+	AllocateSideDefs(map, sidecount);
+
+	line_t *ld = &Level->lines[0];
+	maplinedef64_t *mld = mldf;
+	for (i = 0; i < numlines; i++, mld++, ld++)
+	{
+		ld->alpha = 1.;
+		ld->portalindex = UINT_MAX;
+		ld->portaltransferred = UINT_MAX;
+
+		const uint32_t flags = LittleLong(mld->flags);
+		ld->flags = flags & D64_ML_DOOMFLAGS;
+		Level->tagManager.AddLineID(i, LittleShort(mld->tag));
+
+		uint16_t sidenum[2] = { LittleShort(mld->sidenum[0]), LittleShort(mld->sidenum[1]) };
+		for (int j = 0; j < 2; j++)
+		{
+			if (sidenum[j] != NO_INDEX && sidenum[j] >= numsides)
+			{
+				sidenum[j] = 0;
+				Printf("Linedef %d has a bad sidedef\n", i);
+			}
+		}
+		if (sidenum[0] == NO_INDEX)
+		{
+			Printf("Line %d has no first side.\n", i);
+			sidenum[0] = 0;
+		}
+
+		ld->v1 = &Level->vertexes[LittleShort(mld->v1)];
+		ld->v2 = &Level->vertexes[LittleShort(mld->v2)];
+
+		SetSideNum(&ld->sidedef[0], sidenum[0]);
+		SetSideNum(&ld->sidedef[1], sidenum[1]);
+
+		// The DOOM 64 flag is kept on the side record until the sides are read.
+		sidetemp[Index(ld->sidedef[0])].a.special = (flags & D64_ML_DRAWMASKED) ? 1 : 0;
+		if (ld->sidedef[1] != nullptr)
+		{
+			sidetemp[Index(ld->sidedef[1])].a.special = (flags & D64_ML_DRAWMASKED) ? 1 : 0;
+		}
+
+		ld->AdjustLine();
+		SaveLineSpecial(ld);
+		if (Level->flags2 & LEVEL2_CLIPMIDTEX) ld->flags |= ML_CLIP_MIDTEX;
+		if (Level->flags2 & LEVEL2_WRAPMIDTEX) ld->flags |= ML_WRAP_MIDTEX;
+		if (Level->flags2 & LEVEL2_CHECKSWITCHRANGE) ld->flags |= ML_CHECKSWITCHRANGE;
+	}
+}
+
+//===========================================================================
+//
+// MapLoader :: LoadDoom64SideDefs
+//
+// The middle texture of a two-sided line is only drawn with the DOOM 64
+// flag DRAWMASKED (0x200); without it the side gets none, as in Doom64EX
+// and the Kex engine.
+//
+//===========================================================================
+
+void MapLoader::LoadDoom64SideDefs(MapData *map)
+{
+	auto data = map->Read(ML_SIDEDEFS);
+	auto msdf = (const mapsidedef64_t *)data.Data();
+	const unsigned nummapsides = data.Size() / sizeof(mapsidedef64_t);
+
+	for (unsigned i = 0; i < Level->sides.Size(); i++)
+	{
+		if (sidetemp[i].a.map >= nummapsides)
+		{
+			I_Error("Side %u refers to sidedef %u, but the map only has %u.", i, sidetemp[i].a.map, nummapsides);
+		}
+		const mapsidedef64_t *msd = msdf + sidetemp[i].a.map;
+		side_t *sd = &Level->sides[i];
+
+		sd->SetTextureXOffset(LittleShort(msd->textureoffset));
+		sd->SetTextureYOffset(LittleShort(msd->rowoffset));
+		sd->SetTextureXScale(1.);
+		sd->SetTextureYScale(1.);
+		sd->ClearAlpha();
+		sd->linedef = nullptr;
+		sd->Flags = 0;
+		sd->UDMFIndex = i;
+
+		const int secnum = LittleShort(msd->sector);
+		if ((unsigned)secnum >= Level->sectors.Size())
+		{
+			Printf(PRINT_HIGH, "Sidedef %d has a bad sector\n", i);
+			sd->sector = &Level->sectors[0];
+		}
+		else
+		{
+			sd->sector = &Level->sectors[secnum];
+		}
+
+		sd->SetTexture(side_t::top, D64Texture(LittleShort(msd->toptexture)));
+		sd->SetTexture(side_t::bottom, D64Texture(LittleShort(msd->bottomtexture)));
+		sd->SetTexture(side_t::mid, D64Texture(LittleShort(msd->midtexture)));
+	}
+}
+
+//===========================================================================
+//
+// MapLoader :: FinishLoadingDoom64Sides
+//
+// Removes the middle texture of the two-sided lines without DRAWMASKED,
+// once the sides know their line.
+//
+//===========================================================================
+
+void MapLoader::FinishLoadingDoom64Sides()
+{
+	for (auto &line : Level->lines)
+	{
+		if (line.sidedef[1] == nullptr) continue;
+		for (auto side : line.sidedef)
+		{
+			if (sidetemp[Index(side)].a.special == 0) side->SetTexture(side_t::mid, FNullTextureID());
+		}
+	}
+}
+
+//===========================================================================
+//
+// MapLoader :: LoadDoom64Things
+//
+// Step 2.1 keeps only the player starts (types 1 to 4); the other things
+// are converted in step 2.3.
+//
+//===========================================================================
+
+void MapLoader::LoadDoom64Things(MapData *map)
+{
+	auto data = map->Read(ML_THINGS);
+	const int numthings = data.Size() / sizeof(mapthing64_t);
+	auto mt = (const mapthing64_t *)data.Data();
+
+	MapThingsConverted.Clear();
+	for (int i = 0; i < numthings; i++, mt++)
+	{
+		const int type = LittleShort(mt->type);
+		if (type < 1 || type > 4) continue;
+
+		FMapThing &mti = MapThingsConverted[MapThingsConverted.Reserve(1)];
+		memset(&mti, 0, sizeof(mti));
+		mti.thingid = LittleShort(mt->tid);
+		mti.pos.X = LittleShort(mt->x);
+		mti.pos.Y = LittleShort(mt->y);
+		mti.pos.Z = LittleShort(mt->z);
+		mti.angle = LittleShort(mt->angle);
+		mti.EdNum = type;
+		mti.info = DoomEdMap.CheckKey(type);
+		mti.flags = MTF_SINGLE | MTF_COOPERATIVE | MTF_DEATHMATCH;
+		mti.SkillFilter = 0xffff;
+		mti.ClassFilter = 0xffff;
+		mti.Gravity = 1;
+		mti.RenderStyle = STYLE_Count;
+		mti.Alpha = -1;
+		mti.Health = 1;
+		mti.FloatbobPhase = -1;
+		mti.friendlyseeblocks = -1;
+	}
+}
+
+//===========================================================================
+//
+// MapLoader :: LoadDoom64Map
+//
+// Called by LoadLevel instead of the Doom format loaders. The DOOM 64 nodes
+// are not used: UZDoom builds its own, and its own blockmap (DOOM 64 block
+// lists do not start with the 0 of Doom's).
+//
+//===========================================================================
+
+void MapLoader::LoadDoom64Map(MapData *map)
+{
+	LoadDoom64Vertexes(map);
+	LoadDoom64Sectors(map);
+	LoadDoom64LineDefs(map);
+	LoadDoom64SideDefs(map);
+	FinishLoadingLineDefs();
+	FinishLoadingDoom64Sides();
+	LoadDoom64Things(map);
+	ForceNodeBuild = true;
+
+	DPrintf(DMSG_NOTIFY, "DOOM 64 map: %u vertices, %u sectors, %u lines, %u sides, %u player starts\n",
+		Level->vertexes.Size(), Level->sectors.Size(), Level->lines.Size(), Level->sides.Size(), MapThingsConverted.Size());
+}

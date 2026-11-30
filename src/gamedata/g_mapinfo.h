@@ -283,7 +283,8 @@ enum EMapType : int
 	MAPTYPE_DOOM,
 	MAPTYPE_HEXEN,
 	MAPTYPE_BUILD,
-	MAPTYPE_UDMF	// This does not distinguish between namespaces.
+	MAPTYPE_UDMF,	// This does not distinguish between namespaces.
+	MAPTYPE_DOOM64,	// [UZDoom-64] DOOM 64 binary format (DOOM64.WAD, Kex engine)
 };
 
 struct FExitText

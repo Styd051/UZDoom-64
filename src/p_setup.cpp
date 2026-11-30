@@ -466,13 +466,6 @@ void P_SetupLevel(FLevelLocals *Level, int position, bool newGame)
 	{
 		I_Error("Unable to open map '%s'\n", Level->MapName.GetChars());
 	}
-	if (map->isDoom64)
-	{
-		// [UZDoom-64] DOOM 64 maps are found and opened, but their format has no loader yet.
-		delete map;
-		I_Error("Map '%s' uses the DOOM 64 map format, which cannot be loaded yet.\n", Level->MapName.GetChars());
-	}
-
 	// [ZZ] init per-map static handlers. we need to call this before everything is set up because otherwise scripts don't receive PlayerEntered event
 	//      (which happens at god-knows-what stage in this function, but definitely not the last part, because otherwise it'd work to put E_InitStaticHandlers before the player spawning)
 	Level->localEventManager->InitStaticHandlers(Level, true);

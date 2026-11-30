@@ -2966,6 +2966,10 @@ void MapLoader::LoadLevel(MapData *map, const char *lumpname, int position)
 	{
 		Level->maptype = MAPTYPE_UDMF;
 	}
+	else if (map->isDoom64)
+	{
+		Level->maptype = MAPTYPE_DOOM64;	// [UZDoom-64]
+	}
 	FName checksum = CheckCompatibility(map);
 	if (Level->ib_compatflags & BCOMPATF_REBUILDNODES)
 	{
@@ -2996,7 +3000,11 @@ void MapLoader::LoadLevel(MapData *map, const char *lumpname, int position)
 
 	FMissingTextureTracker missingtex;
 
-	if (!map->isText)
+	if (map->isDoom64)
+	{
+		LoadDoom64Map(map);	// [UZDoom-64] DOOM 64 binary map format (doom64.cpp)
+	}
+	else if (!map->isText)
 	{
 		LoadVertexes(map);
 
@@ -3203,7 +3211,7 @@ void MapLoader::LoadLevel(MapData *map, const char *lumpname, int position)
 		if (Level->PlayerInGame(i) && Level->Players[i]->mo != nullptr)
 			Level->Players[i]->health = Level->Players[i]->mo->health;
 	}
-	if (!map->HasBehavior && !map->isText)
+	if (!map->HasBehavior && !map->isText && !map->isDoom64)
 		TranslateTeleportThings();	// [RH] Assign teleport destination TIDs
 
 	if (oldvertextable != nullptr)
