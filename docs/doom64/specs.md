@@ -298,10 +298,20 @@ Specials de secteur présents dans les cartes Kex : 1, 2, 3, 8, 9, 11, 13, 17, 1
 - **Miroirs** (HMIRROR / VMIRROR) [données] : répétition en miroir de la coordonnée de texture,
   `uv += ((1 − |fract(uv / 2) × 2 − 1|) − uv) × flip`.
 - **Projection** : 90°, 4:3, sans Z-buffer (tri de l'arrière vers l'avant).
-- **Alignement** [RE] : comme Doom pour le haut et le bas (les hauteurs de texture divisent 128).
-  Milieu : avec DONTPEGBOTTOM, ancré en bas ; sinon avec DONTPEGTOP, **ancré à la hauteur 0 du
-  monde** (propre à Doom 64 ; 1 526 lignes à une face et 112 masquées) ; sinon ancré en haut. Le
-  milieu d'une ligne double face n'est dessiné qu'avec DRAWMASKED et se répète verticalement.
+- **Alignement** [RE] [Ghidra] : comme Doom pour le haut et le bas (les hauteurs de texture divisent
+  128). Milieu : avec DONTPEGBOTTOM, ancré en bas ; sinon avec DONTPEGTOP, **ancré à la hauteur 0 du
+  monde** (`v = (décalage − z) / hauteur`, propre à Doom 64 ; 1 526 lignes à une face et 112
+  masquées) ; sinon ancré en haut. Le milieu d'une ligne double face n'est dessiné qu'avec
+  DRAWMASKED et se répète verticalement sur toute l'ouverture.
+- **Sections de mur** (Kex, `1401854a0`) [Ghidra] : haut dessiné si le plafond arrière est plus bas,
+  sauf si les deux plafonds sont des ciels ; bas si le sol arrière est plus haut (sans exception pour
+  le ciel). Une section dont la texture est l'entrée 1 (`BLANK`) **n'est pas dessinée** : on voit ce
+  qui est derrière (le plus souvent le ciel, dessiné en fond). Le milieu d'une ligne à une face est
+  toujours dessiné, opaque (`BLANK` y donne du noir) ; celui d'une ligne double face seulement avec
+  DRAWMASKED et s'il n'est pas `BLANK`. Le haut et le bas sont opaques, sauf si la ligne a
+  DRAWMASKED ou un milieu `BLANK` (et pas `?`) ; les pixels transparents d'une texture opaque
+  donnent la couleur 0 de sa palette (noire pour les 18 textures concernées). Avec les drapeaux
+  `0x6000`, le milieu est remplacé par la plaque d'interrupteur.
 - **Sols liquides** : texture + 1 défilant à + 0,5 par tic, puis le sol à alpha 160 avec les
   décalages inversés.
 - **Ciels** (SKYDEFS) : nuages 64×64 `couleur × texture + dégradé`, avec tonnerre ; images 256 de

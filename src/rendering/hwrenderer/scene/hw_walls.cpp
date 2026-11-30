@@ -1431,6 +1431,12 @@ void HWWall::DoMidTexture(HWWallDispatcher *di, seg_t * seg, bool drawfogboundar
 			texturebottom = max(realfront->GetPlaneTexZ(sector_t::floor), realback->GetPlaneTexZ(sector_t::floor) + zalign) + rowoffset;
 			texturetop = texturebottom + tci.mRenderHeight;
 		}
+		else if (seg->linedef->flags2 & ML2_MIDTEX_WORLDALIGN)
+		{
+			// [UZDoom-64] aligned to height 0 (DOOM 64)
+			texturetop = rowoffset;
+			texturebottom = texturetop - tci.mRenderHeight;
+		}
 		else
 		{
 			texturetop = min(realfront->GetPlaneTexZ(sector_t::ceiling), realback->GetPlaneTexZ(sector_t::ceiling) + zalign) + rowoffset;
@@ -2297,8 +2303,10 @@ void HWWall::Process(HWWallDispatcher *di, seg_t *seg, sector_t * frontsector, s
 				float skew =
 					skewflag == side_t::skew_front_ceiling ? fch2 - fch1 :
 					skewflag == side_t::skew_front_floor ? ffh2 - ffh1 : 0.;
+				// [UZDoom-64] ML2_MIDTEX_WORLDALIGN: the texture is aligned to height 0 (DOOM 64).
+				const bool worldalign = (seg->linedef->flags2 & ML2_MIDTEX_WORLDALIGN) && !(seg->linedef->flags & ML_DONTPEGBOTTOM);
 				DoTexture(di, RENDERWALL_M1S, seg, (seg->linedef->flags & ML_DONTPEGBOTTOM) > 0,
-					crefz, frefz,	// must come from the original!
+					worldalign ? 0.f : crefz, frefz,	// must come from the original!
 					fch1, fch2, ffh1, ffh2, 0, skew);
 			}
 		}
@@ -2393,7 +2401,7 @@ void HWWall::Process(HWWallDispatcher *di, seg_t *seg, sector_t * frontsector, s
 						crefz, realback->GetPlaneTexZ(sector_t::ceiling),
 						fch1, fch2, bch1a, bch2a, 0, skew);
 				}
-				else if (!(seg->sidedef->Flags & WALLF_POLYOBJ))
+				else if (!(seg->sidedef->Flags & WALLF_POLYOBJ) && !(seg->linedef->flags2 & ML2_NOMISSINGTEXFILL))	// [UZDoom-64]
 				{
 					if ((frontsector->ceilingplane.isSlope() || backsector->ceilingplane.isSlope()) &&
 						frontsector->GetTexture(sector_t::ceiling) != skyflatnum &&
@@ -2538,7 +2546,7 @@ void HWWall::Process(HWWallDispatcher *di, seg_t *seg, sector_t * frontsector, s
 					frefz - realback->GetPlaneTexZ(sector_t::ceiling) :
 					frefz - crefz, skew);
 			}
-			else if (!(seg->sidedef->Flags & WALLF_POLYOBJ))
+			else if (!(seg->sidedef->Flags & WALLF_POLYOBJ) && !(seg->linedef->flags2 & ML2_NOMISSINGTEXFILL))	// [UZDoom-64]
 			{
 				if ((frontsector->floorplane.isSlope() || backsector->floorplane.isSlope()) &&
 					frontsector->GetTexture(sector_t::floor) != skyflatnum &&

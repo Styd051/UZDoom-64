@@ -574,3 +574,34 @@ déplacer dans MAP01.
 - Lancement sans `-iwad` : sélecteur sans fenêtre d'assertion (DOOM 64 et les deux Strife listés).
   Non-régression : Doom, Doom II, Heretic, Hexen, Strife et Strife Veteran Edition, sans erreur.
 - Test de l'utilisateur : validé (« Test OK »).
+
+### Étape 2.2 — Murs fidèles (30/11/2026)
+
+**But** : dessiner les murs comme Kex (sections non dessinées, milieux masqués, alignements).
+
+**Vérification dans Kex** (fonction de préparation des murs `1401854a0`) : l'image `?` est bien
+dessinée ; `BLANK` n'est jamais dessinée en haut, en bas ni au milieu d'une ligne double face ; le
+milieu avec DONTPEGTOP sans DONTPEGBOTTOM est ancré à la hauteur 0 (comme RE) ; les milieux masqués
+se répètent sur toute l'ouverture. Détail : [specs.md](specs.md), § 12.
+
+**Ce qui a changé**
+- Chargeur : drapeau `0x800` → `ML_BLOCKEVERYTHING` ; DRAWMASKED → `ML_WRAP_MIDTEX` (milieu répété) ;
+  `BLANK` en haut ou en bas → pas de texture ; `BLANK` au milieu d'une ligne double face → pas de
+  texture (à une face : gardée, dessinée noire comme dans Kex).
+- Deux nouveaux drapeaux de ligne (`doomdata.h`) utilisés par le rendu matériel (`hw_walls.cpp`) :
+  `ML2_MIDTEX_WORLDALIGN` (milieu ancré à la hauteur 0, pour une et deux faces) et
+  `ML2_NOMISSINGTEXFILL` (une section sans texture reste ouverte, sans le remplissage qu'UZDoom
+  applique aux textures manquantes des cartes Doom). Les autres jeux ne les utilisent pas.
+
+**Écarts restants** (connus) : 21 hauts de mur avec une texture à transparence, que Kex dessine
+transparents (ligne DRAWMASKED ou milieu `BLANK`), restent opaques ; derrière une section `BLANK`,
+Kex montre son ciel de fond : avec les ciels provisoires d'UZDoom, on peut voir du noir à la place
+(ciels Doom 64 en phase 5) ; plaques d'interrupteur en 2.6 ; rendu logiciel d'UZDoom non adapté.
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement de compilation.
+- MAP01 : grilles des fenêtres répétées sur toute la hauteur ; aucune erreur. Les 40 cartes se
+  chargent (mêmes messages qu'en 2.1).
+- Lancement sans `-iwad` : sélecteur sans fenêtre d'assertion. Non-régression : Doom, Doom II,
+  Heretic, Hexen, Strife et Strife Veteran Edition, sans erreur.
+- Test de l'utilisateur : validé (« Test OK »).

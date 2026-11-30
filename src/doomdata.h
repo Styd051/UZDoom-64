@@ -176,6 +176,8 @@ enum ELineFlags : uint32_t
 	// Flag words may not exceed 32 bit due to VM limitations.
 	ML2_BLOCKLANDMONSTERS		= 0x00000001,	// MBF21
 	ML2_RESERVEDLINEFLAG		= 0x00000002,	// MBF21
+	ML2_MIDTEX_WORLDALIGN		= 0x00000004,	// [UZDoom-64] middle texture aligned to world height 0 (DOOM 64 DONTPEGTOP without DONTPEGBOTTOM)
+	ML2_NOMISSINGTEXFILL		= 0x00000008,	// [UZDoom-64] a missing upper or lower texture leaves the wall open (DOOM 64 BLANK), without the renderer's fill hacks
 };
 
 

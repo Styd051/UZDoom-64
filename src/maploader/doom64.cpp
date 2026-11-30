@@ -19,8 +19,9 @@
 **
 ** Step 2.1 loads the geometry: vertices, sectors with their flat textures,
 ** lines with the flags shared with Doom, sides with their textures, and
-** the player starts. Line flags, colours, things, specials and the DOOM 64
-** drawing rules follow in the next steps.
+** the player starts. Step 2.2 adds the wall drawing rules of the Kex engine
+** (docs/doom64/specs.md, section 12). Colours, things, specials and the
+** other line flags follow in the next steps.
 **
 */
 
@@ -99,6 +100,10 @@ static constexpr uint32_t D64_ML_DOOMFLAGS = ML_BLOCKING | ML_BLOCKMONSTERS | ML
 	ML_DONTPEGBOTTOM | ML_SECRET | ML_SOUNDBLOCK | ML_DONTDRAW | ML_MAPPED;
 
 static constexpr uint32_t D64_ML_DRAWMASKED = 0x200;	// draws the middle texture of a two-sided line
+static constexpr uint32_t D64_ML_BLOCKALL = 0x800;		// blocks all movement: players, monsters and missiles
+
+// Texture list entry 1 (BLANK) marks a wall section that is not drawn.
+static constexpr unsigned D64_TEX_BLANK = 1;
 
 //===========================================================================
 //
@@ -110,11 +115,31 @@ static constexpr uint32_t D64_ML_DRAWMASKED = 0x200;	// draws the middle texture
 //
 //===========================================================================
 
-static FTextureID D64Texture(unsigned hash)
+static FTextureID D64TextureOfIndex(unsigned index)
 {
-	const unsigned index = Doom64Textures.FindHash(hash);
 	if (Doom64Textures.Name(index).IndexOf("F_SKY") == 0) return skyflatnum;
 	return Doom64Textures.Texture(index);
+}
+
+static FTextureID D64Texture(unsigned hash)
+{
+	return D64TextureOfIndex(Doom64Textures.FindHash(hash));
+}
+
+//===========================================================================
+//
+// D64WallTexture
+//
+// Upper and lower sections: BLANK is not drawn by the Kex engine, which
+// shows what lies behind. The section gets no texture, and the line flag
+// ML2_NOMISSINGTEXFILL keeps the renderer from filling it.
+//
+//===========================================================================
+
+static FTextureID D64WallTexture(unsigned hash)
+{
+	const unsigned index = Doom64Textures.FindHash(hash);
+	return index == D64_TEX_BLANK ? FNullTextureID() : D64TextureOfIndex(index);
 }
 
 //===========================================================================
@@ -280,7 +305,14 @@ void MapLoader::LoadDoom64LineDefs(MapData *map)
 		ld->portaltransferred = UINT_MAX;
 
 		const uint32_t flags = LittleLong(mld->flags);
+		// Line flags. The wall rules follow the Kex engine (docs/doom64/specs.md, section 12):
+		// a masked middle texture repeats over the whole opening, and DONTPEGTOP without
+		// DONTPEGBOTTOM aligns the middle texture to height 0 instead of the ceiling.
 		ld->flags = flags & D64_ML_DOOMFLAGS;
+		if (flags & D64_ML_BLOCKALL) ld->flags |= ML_BLOCKEVERYTHING;
+		if (flags & D64_ML_DRAWMASKED) ld->flags |= ML_WRAP_MIDTEX;
+		ld->flags2 = ML2_NOMISSINGTEXFILL;
+		if ((flags & (ML_DONTPEGTOP | ML_DONTPEGBOTTOM)) == ML_DONTPEGTOP) ld->flags2 |= ML2_MIDTEX_WORLDALIGN;
 		Level->tagManager.AddLineID(i, LittleShort(mld->tag));
 
 		uint16_t sidenum[2] = { LittleShort(mld->sidenum[0]), LittleShort(mld->sidenum[1]) };
@@ -364,8 +396,8 @@ void MapLoader::LoadDoom64SideDefs(MapData *map)
 			sd->sector = &Level->sectors[secnum];
 		}
 
-		sd->SetTexture(side_t::top, D64Texture(LittleShort(msd->toptexture)));
-		sd->SetTexture(side_t::bottom, D64Texture(LittleShort(msd->bottomtexture)));
+		sd->SetTexture(side_t::top, D64WallTexture(LittleShort(msd->toptexture)));
+		sd->SetTexture(side_t::bottom, D64WallTexture(LittleShort(msd->bottomtexture)));
 		sd->SetTexture(side_t::mid, D64Texture(LittleShort(msd->midtexture)));
 	}
 }
@@ -375,18 +407,24 @@ void MapLoader::LoadDoom64SideDefs(MapData *map)
 // MapLoader :: FinishLoadingDoom64Sides
 //
 // Removes the middle texture of the two-sided lines without DRAWMASKED,
-// once the sides know their line.
+// once the sides know their line. A BLANK middle texture is not drawn
+// either on a two-sided line; on a one-sided line it is drawn opaque, as
+// black, like in the Kex engine.
 //
 //===========================================================================
 
 void MapLoader::FinishLoadingDoom64Sides()
 {
+	const FTextureID blank = Doom64Textures.Texture(D64_TEX_BLANK);
 	for (auto &line : Level->lines)
 	{
 		if (line.sidedef[1] == nullptr) continue;
 		for (auto side : line.sidedef)
 		{
-			if (sidetemp[Index(side)].a.special == 0) side->SetTexture(side_t::mid, FNullTextureID());
+			if (sidetemp[Index(side)].a.special == 0 || side->GetTexture(side_t::mid) == blank)
+			{
+				side->SetTexture(side_t::mid, FNullTextureID());
+			}
 		}
 	}
 }
