@@ -766,3 +766,36 @@ Analyse en lecture seule résumée dans [analyses.md](analyses.md), § 4 : elle 
 2.4c (pixels carrés) et 2.4d (joueur à rayon 19, taille 64, yeux à 56) et donne des pistes pour les
 phases 3 à 7. Rappel confirmé avec l'utilisateur : UZDoom-64 doit se lancer comme Kex avec
 DOOM64.WAD, Doom64.kpf et DOOMSND.DLS de la version achetée du jeu (étape 1.7 prévue).
+
+### Étape 1.7 — Les trois fichiers du jeu obligatoires, comme dans Kex (30/11/2026)
+
+**Origine** : l'utilisateur veut que UZDoom-64 charge et lance DOOM 64 comme le moteur Kex, avec
+les trois fichiers de la version achetée du jeu (Steam, GOG ou autre boutique) : `DOOM64.WAD`,
+`Doom64.kpf` et `DOOMSND.DLS`. Le projet ne fournit aucune donnée du jeu.
+
+**Avant** : `DOOM64.WAD` était reconnu et cherché (dossiers d'UZDoom, Steam) ; `Doom64.kpf`, chargé
+depuis le dossier du WAD, ne donnait qu'un avertissement s'il manquait ; `DOOMSND.DLS` n'était pas
+vérifié ; GOG ne connaissait pas DOOM 64.
+
+**Ce qui a changé**
+- Nouvelle clé d'`iwadinfo` **`RequiredFiles`** (liste de fichiers, `src/d_main.h`,
+  `src/d_iwad.cpp`) : fichiers qui doivent se trouver dans le même dossier que l'IWAD choisi. S'il
+  en manque, UZDoom s'arrête avec un message qui nomme chaque fichier manquant, le dossier attendu et
+  rappelle qu'ils viennent du jeu lui-même. Seule l'entrée DOOM 64 l'utilise :
+  `RequiredFiles = "Doom64.kpf", "DOOMSND.DLS"` (`wadsrc_extra/static/iwadinfo.txt`) ; les autres
+  jeux ne sont pas touchés.
+- Détection GOG de DOOM 64 (`src/win32/i_steam.cpp`) : produit **1456611261** (vérifié sur
+  gogdb.org), fichiers directement dans le dossier d'installation, comme la version Steam.
+- Autres boutiques : mettre les trois fichiers dans un dossier de recherche d'UZDoom ou ajouter leur
+  dossier sous `[IWADSearch.Directories]`. Expliqué dans [README.md](README.md), section
+  « Installation : les fichiers du jeu ».
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement de compilation.
+- Installation complète (dossier Kex et installation Steam) : MAP01 se charge comme à la 2.4d.
+- Copies temporaires hors du dépôt (supprimées après le test) : avec `DOOM64.WAD` seul, arrêt avec
+  « Cannot start DOOM 64: file(s) missing. » listant `Doom64.kpf` et `DOOMSND.DLS` ; sans
+  `DOOMSND.DLS`, seul ce fichier est listé ; le dossier attendu est indiqué dans les deux cas.
+- Lancement sans `-iwad` : sélecteur sans fenêtre d'assertion, DOOM 64 et les deux Strife listés.
+  Non-régression : Doom, Doom II, Heretic, Hexen, Strife et Strife Veteran Edition, sans erreur.
+- Test de l'utilisateur : validé (le jeu démarre avec les trois fichiers).

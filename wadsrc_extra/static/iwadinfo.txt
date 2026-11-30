@@ -285,6 +285,9 @@ IWad
 	MustContain = "MAP01", "MAP33", "SKYDEFS", "PALPLAY0", "MUSAMB01"
 	BannerColors = "e0 e0 e0", "80 00 00"
 	Load = "Doom64.kpf"
+	// Files of the Kex release that must be next to DOOM64.WAD; like the Kex engine, the game does
+	// not start without them.
+	RequiredFiles = "Doom64.kpf", "DOOMSND.DLS"
 }
 
 IWad

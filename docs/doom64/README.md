@@ -4,6 +4,26 @@ Objectif du projet : ajouter à UZDoom le support natif de **DOOM 64**, en charg
 `DOOM64.WAD` du remaster Kex (Nightdive, 2020), avec un rendu et un gameplay fidèles à Kex/N64 et les
 options modernes d'UZDoom en plus. Le travail se fait sur la branche `doom64`.
 
+## Installation : les fichiers du jeu
+
+UZDoom-64 ne fournit aucune donnée du jeu. Comme le moteur Kex, il a besoin des trois fichiers de
+la version de DOOM 64 vendue par Nightdive (Steam, GOG ou autre boutique PC), **dans un même
+dossier** :
+
+| Fichier | Rôle |
+|---|---|
+| `DOOM64.WAD` | cartes, textures, sprites, sons, musiques (MIDI), définitions |
+| `Doom64.kpf` | textes du jeu en cinq langues (et ressources de l'interface Kex) |
+| `DOOMSND.DLS` | banque d'instruments de la musique |
+
+S'il en manque un, le jeu refuse de démarrer et indique le fichier manquant.
+
+**Où UZDoom-64 cherche** : les installations Steam (dossier « Doom 64 ») et GOG (produit
+1456611261) sont trouvées automatiquement. Pour une autre boutique, ou pour une copie, il suffit
+de mettre les trois fichiers dans un des dossiers de recherche d'UZDoom (par exemple à côté de
+`uzdoom.exe`) ou d'ajouter leur dossier sous `[IWADSearch.Directories]` dans `uzdoom.ini`, puis de
+choisir « DOOM 64 » dans le sélecteur (ou de lancer `uzdoom -iwad <dossier>/DOOM64.WAD`).
+
 ## Documents
 
 | Document | Contenu |
@@ -25,7 +45,7 @@ options modernes d'UZDoom en plus. Le travail se fait sur la branche `doom64`.
 - **Licences** : seul du code compatible GPLv3 entre dans UZDoom-64 (voir `legal/provenance.md`).
 - **Méthode** : une petite étape à la fois. Le moteur est compilé puis testé après chaque
   modification (lancement automatique, test de l'utilisateur, non-régression sur Doom, Doom II,
-  Heretic et Hexen), et rien n'avance sans validation.
+  Heretic, Hexen et Strife), et rien n'avance sans validation.
 - **Mises à jour d'UZDoom** : entre deux étapes, `trunk` ← `upstream/trunk` en avance rapide, puis
   fusion de `trunk` dans `doom64`, suivie de la recompilation et des tests.
 

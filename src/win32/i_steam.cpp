@@ -198,6 +198,13 @@ TArray<FString> I_GetGogPaths()
 		result.Push(path);	// directly in install folder
 	}
 
+	// [UZDoom-64] Look for DOOM 64 (Nightdive remaster, GOG product 1456611261)
+	gamepath = gogregistrypath + L"\\1456611261";
+	if (QueryPathKey(HKEY_LOCAL_MACHINE, gamepath.c_str(), L"Path", path))
+	{
+		result.Push(path);	// directly in install folder, like the Steam release
+	}
+
 	return result;
 }
 

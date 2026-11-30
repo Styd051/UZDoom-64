@@ -229,6 +229,17 @@ void FIWadManager::ParseIWadInfo(const char *fn, const char *data, int datasize,
 					}
 					while (sc.CheckString(","));
 				}
+				else if (sc.Compare("RequiredFiles"))
+				{
+					// [UZDoom-64] Files of the same release that must sit next to the IWAD.
+					sc.MustGetStringName("=");
+					do
+					{
+						sc.MustGetString();
+						iwad->RequiredFiles.Push(FString(sc.String));
+					}
+					while (sc.CheckString(","));
+				}
 				else if (sc.Compare("Required"))
 				{
 					sc.MustGetStringName("=");
@@ -914,6 +925,35 @@ int FIWadManager::IdentifyVersion (std::vector<FileSys::ResourceName>&wadfiles, 
 	}
 
 	auto info = mIWadInfos[picks[pick].mInfoIndex];
+
+	// [UZDoom-64] Some releases need more than the IWAD (DOOM 64: Doom64.kpf and DOOMSND.DLS of the
+	// Kex release). Like the original engine, refuse to start when one of them is missing.
+	if (info.RequiredFiles.Size() > 0)
+	{
+		const FString &iwadpath = picks[pick].mFullPath;
+		const auto lastslash = iwadpath.LastIndexOf('/');
+		const FString folder = lastslash < 0 ? FString() : FString(iwadpath.GetChars(), lastslash + 1);
+		FString missing;
+		for (auto &file : info.RequiredFiles)
+		{
+			if (!FileExists((folder + file).GetChars())) missing.AppendFormat("  %s\n", file.GetChars());
+		}
+		if (missing.IsNotEmpty())
+		{
+			I_FatalError(
+				"Cannot start %s: file(s) missing.\n"
+				"\n"
+				"%s"
+				"\n"
+				"They must be in the same folder as %s:\n"
+				"  %s\n"
+				"\n"
+				"These files come with the game itself (for DOOM 64: the release sold on Steam, GOG and\n"
+				"other stores). Copy them from your installation of the game into that folder.",
+				info.Name.GetChars(), missing.GetChars(), ExtractFileBase(iwadpath.GetChars(), true).GetChars(),
+				folder.IsEmpty() ? "." : folder.GetChars());
+		}
+	}
 
 	// Support WADs also need to be loaded before the IWAD as per the spec.
 	if(info.SupportWAD.IsNotEmpty())
