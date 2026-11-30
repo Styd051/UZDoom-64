@@ -920,6 +920,7 @@ set (PCH_SOURCES
 	maploader/postprocessor.cpp
 	maploader/doom64.cpp
 	playsim/doom64/d64_colors.cpp
+	playsim/doom64/d64_debug.cpp
 	menu/doommenu.cpp
 	menu/loadsavemenu.cpp
 	menu/playermenu.cpp

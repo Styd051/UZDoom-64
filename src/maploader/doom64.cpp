@@ -346,13 +346,6 @@ void MapLoader::LoadDoom64LineDefs(MapData *map)
 		SetSideNum(&ld->sidedef[0], sidenum[0]);
 		SetSideNum(&ld->sidedef[1], sidenum[1]);
 
-		// The DOOM 64 flag is kept on the side record until the sides are read.
-		sidetemp[Index(ld->sidedef[0])].a.special = (flags & D64_ML_DRAWMASKED) ? 1 : 0;
-		if (ld->sidedef[1] != nullptr)
-		{
-			sidetemp[Index(ld->sidedef[1])].a.special = (flags & D64_ML_DRAWMASKED) ? 1 : 0;
-		}
-
 		ld->AdjustLine();
 		SaveLineSpecial(ld);
 		if (Level->flags2 & LEVEL2_CLIPMIDTEX) ld->flags |= ML_CLIP_MIDTEX;
@@ -419,19 +412,23 @@ void MapLoader::LoadDoom64SideDefs(MapData *map)
 // Removes the middle texture of the two-sided lines without DRAWMASKED,
 // once the sides know their line. A BLANK middle texture is not drawn
 // either on a two-sided line; on a one-sided line it is drawn opaque, as
-// black, like in the Kex engine.
+// black, like in the Kex engine. The DOOM 64 line flags are read from
+// Level->Doom64LineFlags (the side records of MapLoader are reused by
+// SaveLineSpecial).
 //
 //===========================================================================
 
 void MapLoader::FinishLoadingDoom64Sides()
 {
 	const FTextureID blank = Doom64Textures.Texture(D64_TEX_BLANK);
-	for (auto &line : Level->lines)
+	for (unsigned i = 0; i < Level->lines.Size(); i++)
 	{
+		auto &line = Level->lines[i];
 		if (line.sidedef[1] == nullptr) continue;
+		const bool masked = i < Level->Doom64LineFlags.Size() && (Level->Doom64LineFlags[i] & D64_ML_DRAWMASKED);
 		for (auto side : line.sidedef)
 		{
-			if (sidetemp[Index(side)].a.special == 0 || side->GetTexture(side_t::mid) == blank)
+			if (!masked || side->GetTexture(side_t::mid) == blank)
 			{
 				side->SetTexture(side_t::mid, FNullTextureID());
 			}

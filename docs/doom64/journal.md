@@ -702,3 +702,33 @@ Détail : [specs.md](specs.md) § 12, [kex/kex-notes.md](kex/kex-notes.md).
 - Lancement sans `-iwad` : sélecteur sans fenêtre d'assertion. Non-régression : Doom, Doom II,
   Heretic, Hexen, Strife et Strife Veteran Edition, sans erreur, clarté inchangée.
 - Test de l'utilisateur : validé par comparaison de captures avec Kex (clarté et teintes concordantes).
+
+### Étape 2.4c — Corrections après comparaison avec Kex (30/11/2026)
+
+**Origine** : l'utilisateur a comparé MAP01 dans UZDoom-64 et dans Kex (3 captures chacun, mêmes
+endroits). Clarté et teintes concordent ; trois différences relevées.
+
+**1. Grilles manquantes (bogue de l'étape 2.2)** : sur toute ligne DRAWMASKED, la texture du milieu
+du **côté avant** disparaissait. La marque « milieu masqué » était notée dans les enregistrements
+temporaires des côtés du chargeur, que `SaveLineSpecial` d'UZDoom réécrit ensuite pour le côté
+avant. Elle est maintenant lue dans les drapeaux Doom 64 gardés par ligne (`Doom64LineFlags`).
+Conséquences visibles : la grille du fond (ligne 1062, deux côtés dans le même secteur) s'affiche,
+et les zombies des cages sont derrière les barreaux (avant, seule la grille du fond de la cage, vue
+de l'intérieur, était dessinée). Trouvé avec une nouvelle commande de diagnostic **`d64_line <n>`**
+(`src/playsim/doom64/d64_debug.cpp` : drapeaux, côtés, textures et segs d'une ligne).
+
+**2. Proportions** : Kex rend avec un champ vertical de 74° (`r_fov`, `140189330`) et des pixels
+carrés, soit le 90° horizontal 4:3 d'UZDoom sans l'étirement vertical de 1,2 du Doom PC. Ajout de
+`pixelratio = 1.0` dans les `gamedefaults` de `mapinfo/doom64.txt` (hérité par les cartes du
+MAPINFO Kex). L'écart restant de hauteur des yeux (41 contre 56) viendra avec le joueur Doom 64
+(phase 3).
+
+**3. Monstres devant les barreaux** : même cause que le point 1, corrigé avec lui.
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement de compilation.
+- MAP01 : grilles du fond de la salle et du couloir visibles, zombies derrière les grilles des
+  cages, image moins étirée en hauteur. Les 40 cartes se chargent, sans « Unknown property ».
+- Lancement sans `-iwad` : sélecteur sans fenêtre d'assertion. Non-régression : Doom, Doom II,
+  Heretic, Hexen, Strife et Strife Veteran Edition, sans erreur.
+- Test de l'utilisateur : validé par comparaison de captures avec Kex (grilles, zombies derrière les barreaux, proportions).

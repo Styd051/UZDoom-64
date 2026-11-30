@@ -16,6 +16,15 @@ gameinfo
 	skyflatname = "F_SKYA"
 }
 
+// Map defaults (they also apply to the maps of the Kex MAPINFO). DOOM 64 has square pixels: no 1.2
+// vertical stretch like Doom's 320x200 screen. The Kex engine renders with a 74-degree vertical field
+// of view (r_fov), which is UZDoom's 90-degree view at 4:3 without that stretch.
+gamedefaults
+{
+	enableskyboxao
+	pixelratio = 1.0
+}
+
 // The names come from the localization files of Doom64.kpf.
 clearepisodes
 episode MAP01
