@@ -605,3 +605,38 @@ Kex montre son ciel de fond : avec les ciels provisoires d'UZDoom, on peut voir 
 - Lancement sans `-iwad` : sélecteur sans fenêtre d'assertion. Non-régression : Doom, Doom II,
   Heretic, Hexen, Strife et Strife Veteran Edition, sans erreur.
 - Test de l'utilisateur : validé (« Test OK »).
+
+### Étape 2.3 — Objets des cartes (30/11/2026)
+
+**But** : placer les objets des cartes comme Kex (position, hauteur, angle, difficulté, réserve).
+
+**Vérification** : `P_SpawnMapThing` de Kex (`140163410`) et de RE font la même chose : bits de
+difficulté 1 / 2 / 4, angle arrondi à 45° vers le bas, hauteur ajoutée au sol (ou au plafond pour
+les objets SPAWNCEILING), tid, ambush, secret, pas de combat entre monstres, nightmare (PV × 2) ;
+le bit `0x20` met l'objet en réserve pour le special 224. Les bits `0x10`, `0x400` et `0x800` ne
+sont pas testés en solo et ne sont pas utilisés par les cartes.
+
+**Ce qui a changé**
+- Chargeur : tous les objets sont convertis avec ces règles ; ceux en réserve ne sont pas créés
+  (1 487 sur les 40 cartes, créés plus tard par le special 224 en phase 4). Le type 0 (caméra), que
+  UZDoom ne crée jamais, devient provisoirement un `MapSpot`. Pour les objets suspendus au
+  plafond (SPAWNCEILING), la hauteur est inversée, car UZDoom la compte vers le bas et Kex vers le
+  haut ; cela servira en phase 3 (29 objets suspendus ont une hauteur, aujourd'hui des marqueurs).
+- `mapinfo/doom64.txt` : numéros d'objets provisoires (jusqu'aux acteurs Doom 64 de la phase 3).
+  Les numéros communs à Doom et Doom 64 gardent leur classe Doom ; deviennent des marqueurs
+  `Unknown` les objets propres à Doom 64 et ceux dont le sprite Doom manque (sergent à fusil 9,
+  chevalier de l'enfer 69, cadavre 24), ainsi que l'Unmaker (84, soldat SS dans Doom) ;
+  deviennent des `MapSpot` les objets invisibles (89, lanceur de monstres du boss dans Doom ; 90 ;
+  2050). Le baril 1001 devient le baril explosif de Doom.
+
+**Restant pour plus tard** : objets solides coincés retirés par Kex (phase 3), déclencheurs au
+toucher / à la mort (`0x40`, `0x80`, phase 4), aspect vert des objets nightmare (phases 3 et 5).
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement de compilation.
+- MAP01 (« Bring It On! ») : 17 monstres, comme le calcul sur les données (23 dans Kex avec les 6
+  sergents à fusil) ; 153 objets convertis et 4 en réserve. Les 40 cartes : 9 054 objets convertis
+  et 1 487 en réserve (= les 10 541 objets des données), aucun « Unknown type », aucune erreur.
+- Lancement sans `-iwad` : sélecteur sans fenêtre d'assertion. Non-régression : Doom, Doom II,
+  Heretic, Hexen, Strife et Strife Veteran Edition, sans erreur.
+- Test de l'utilisateur : validé (« Test OK »).

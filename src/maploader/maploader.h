@@ -348,7 +348,7 @@ public:
 	void LoadDoom64LineDefs(MapData *map);
 	void LoadDoom64SideDefs(MapData *map);
 	void FinishLoadingDoom64Sides();
-	void LoadDoom64Things(MapData *map);
+	int LoadDoom64Things(MapData *map);
 
 	MapLoader(FLevelLocals *lev)
 	{

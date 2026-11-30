@@ -18,14 +18,15 @@
 ** rest of the map loading is shared.
 **
 ** Step 2.1 loads the geometry: vertices, sectors with their flat textures,
-** lines with the flags shared with Doom, sides with their textures, and
-** the player starts. Step 2.2 adds the wall drawing rules of the Kex engine
-** (docs/doom64/specs.md, section 12). Colours, things, specials and the
+** lines with the flags shared with Doom and sides with their textures.
+** Step 2.2 adds the wall drawing rules of the Kex engine (docs/doom64/
+** specs.md, section 12), step 2.3 the things. Colours, specials and the
 ** other line flags follow in the next steps.
 **
 */
 
 #include "maploader.h"
+#include "actor.h"
 #include "colorspace.h"
 #include "d64_textures.h"
 #include "engineerrors.h"
@@ -433,22 +434,48 @@ void MapLoader::FinishLoadingDoom64Sides()
 //
 // MapLoader :: LoadDoom64Things
 //
-// Step 2.1 keeps only the player starts (types 1 to 4); the other things
-// are converted in step 2.3.
+// Converts the things as the Kex engine spawns them (P_SpawnMapThing,
+// docs/doom64/specs.md, section 2): skill bits 1, 2 and 4, angle rounded
+// down to 45 degrees, height added to the floor (or to the ceiling for
+// SPAWNCEILING things, which UZDoom counts downwards), thing id. Things
+// with option 0x20 are held back until special 224 spawns them (phase 4);
+// they are not spawned at the start, as in the Kex engine. Returns their
+// number.
+//
+// Thing type 0 is a camera in DOOM 64, but UZDoom never spawns editor
+// number 0: it becomes a map spot until the DOOM 64 actors (phase 3).
+// The other thing numbers are mapped by the DoomEdNums of
+// mapinfo/doom64.txt.
 //
 //===========================================================================
 
-void MapLoader::LoadDoom64Things(MapData *map)
+uint16_t MakeSkill(int flags);	// maploader.cpp
+
+static constexpr int D64_MTF_AMBUSH = 0x8;
+static constexpr int D64_MTF_SPAWN = 0x20;			// held back until special 224
+static constexpr int D64_MTF_SECRET = 0x100;		// counts as a secret when picked up
+static constexpr int D64_MTF_NOINFIGHTING = 0x200;
+static constexpr int D64_MTF_NIGHTMARE = 0x1000;	// twice the health (Kex)
+static constexpr int D64_CAMERA_EDNUM = 9001;		// MapSpot, provisional
+
+int MapLoader::LoadDoom64Things(MapData *map)
 {
 	auto data = map->Read(ML_THINGS);
 	const int numthings = data.Size() / sizeof(mapthing64_t);
 	auto mt = (const mapthing64_t *)data.Data();
+	int retained = 0;
 
 	MapThingsConverted.Clear();
 	for (int i = 0; i < numthings; i++, mt++)
 	{
 		const int type = LittleShort(mt->type);
-		if (type < 1 || type > 4) continue;
+		const int options = LittleShort(mt->options);
+
+		if ((options & D64_MTF_SPAWN) && (type < 1 || type > 4))
+		{
+			retained++;
+			continue;
+		}
 
 		FMapThing &mti = MapThingsConverted[MapThingsConverted.Reserve(1)];
 		memset(&mti, 0, sizeof(mti));
@@ -456,19 +483,29 @@ void MapLoader::LoadDoom64Things(MapData *map)
 		mti.pos.X = LittleShort(mt->x);
 		mti.pos.Y = LittleShort(mt->y);
 		mti.pos.Z = LittleShort(mt->z);
-		mti.angle = LittleShort(mt->angle);
-		mti.EdNum = type;
-		mti.info = DoomEdMap.CheckKey(type);
-		mti.flags = MTF_SINGLE | MTF_COOPERATIVE | MTF_DEATHMATCH;
-		mti.SkillFilter = 0xffff;
+		mti.angle = (LittleShort(mt->angle) / 45) * 45;
+		mti.EdNum = type == 0 ? D64_CAMERA_EDNUM : type;
+		mti.info = DoomEdMap.CheckKey(mti.EdNum);
+		mti.SkillFilter = MakeSkill(options);
 		mti.ClassFilter = 0xffff;
+		mti.flags = MTF_SINGLE | MTF_COOPERATIVE | MTF_DEATHMATCH;
+		if (options & D64_MTF_AMBUSH) mti.flags |= MTF_AMBUSH;
+		if (options & D64_MTF_SECRET) mti.flags |= MTF_SECRET;
+		if (options & D64_MTF_NOINFIGHTING) mti.flags |= MTF_NOINFIGHTING;
 		mti.Gravity = 1;
 		mti.RenderStyle = STYLE_Count;
 		mti.Alpha = -1;
-		mti.Health = 1;
+		mti.Health = (options & D64_MTF_NIGHTMARE) ? 2 : 1;
 		mti.FloatbobPhase = -1;
 		mti.friendlyseeblocks = -1;
+
+		// The Kex engine adds the height to the ceiling as well; UZDoom subtracts it.
+		if (mti.info != nullptr && mti.info->Type != nullptr && (GetDefaultByType(mti.info->Type)->flags & MF_SPAWNCEILING))
+		{
+			mti.pos.Z = -mti.pos.Z;
+		}
 	}
+	return retained;
 }
 
 //===========================================================================
@@ -489,9 +526,9 @@ void MapLoader::LoadDoom64Map(MapData *map)
 	LoadDoom64SideDefs(map);
 	FinishLoadingLineDefs();
 	FinishLoadingDoom64Sides();
-	LoadDoom64Things(map);
+	const int retained = LoadDoom64Things(map);
 	ForceNodeBuild = true;
 
-	DPrintf(DMSG_NOTIFY, "DOOM 64 map: %u vertices, %u sectors, %u lines, %u sides, %u player starts\n",
-		Level->vertexes.Size(), Level->sectors.Size(), Level->lines.Size(), Level->sides.Size(), MapThingsConverted.Size());
+	DPrintf(DMSG_NOTIFY, "DOOM 64 map: %u vertices, %u sectors, %u lines, %u sides, %u things, %d held back\n",
+		Level->vertexes.Size(), Level->sectors.Size(), Level->lines.Size(), Level->sides.Size(), MapThingsConverted.Size(), retained);
 }

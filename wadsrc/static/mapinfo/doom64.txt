@@ -65,3 +65,69 @@ skill hard
 	Name = "$m_skill_wmd"
 	Key = "w"
 }
+
+// Thing numbers (provisional, until the DOOM 64 actors of phase 3).
+// DOOM 64 uses the Doom numbers for most monsters, weapons and items, which keep their Doom classes
+// for now (doomitems.txt). The numbers below differ: those with another meaning in Doom, those
+// whose Doom class has no sprite in DOOM64.WAD, and those that only exist in DOOM 64 (names from
+// DOOM64-RE). Visible things become "Unknown" markers, invisible ones map spots.
+DoomEdNums
+{
+	9 = Unknown			// shotgun zombie (Doom sprite SPOS missing)
+	24 = Unknown		// crushed gibs (Doom sprite POL5 missing)
+	69 = Unknown		// hell knight (Doom sprite BOS2 missing)
+	84 = Unknown		// Unmaker (laser rifle); Doom: Wolfenstein SS
+	89 = MapSpot		// invisible trigger item; Doom: boss brain spawner
+	90 = MapSpot		// laser marker
+	1001 = ExplosiveBarrel
+	1003 = Unknown		// blue torch
+	1005 = Unknown		// meat on a stick
+	1006 = Unknown		// hanging meat
+	1007 = Unknown		// hanging torso
+	1008 = Unknown		// ribs on the floor
+	1009 = Unknown		// twitching body
+	1010 = Unknown		// pool of blood
+	1011 = Unknown		// bones on the floor
+	1012 = Unknown		// meat and ribs
+	1013 = Unknown		// rib cage
+	1014 = Unknown		// chain and hook
+	1015 = Unknown		// tech lamp 1
+	1016 = Unknown		// tech lamp 2
+	1017 = Unknown		// hanging cage
+	1018 = Unknown		// chain with pincers
+	1019 = Unknown		// chain with arm
+	1020 = Unknown		// hanging mace 1
+	1022 = Unknown		// head on a stick 1
+	1023 = Unknown		// head on a stick 2
+	1024 = Unknown		// double meat on a stick
+	1025 = Unknown		// red torch
+	1028 = Unknown		// statue 1
+	1029 = Unknown		// statue 2
+	1031 = Unknown		// long tech pole
+	1032 = Unknown		// short tech pole
+	1033 = Unknown		// blue fire
+	1034 = Unknown		// red fire
+	1035 = Unknown		// yellow fire
+	1036 = Unknown		// small tree stump
+	1037 = Unknown		// large tree stump
+	1038 = Unknown		// tree
+	1039 = Unknown		// yellow torch
+	1042 = Unknown		// artifact 1
+	1043 = Unknown		// artifact 2
+	1044 = Unknown		// artifact 3
+	1045 = Unknown		// bloody pole
+	1046 = Unknown		// hanging mace 2
+	1047 = Unknown		// hanging white meat
+	1048 = Unknown		// hanging head
+	1049 = Unknown		// hanging ribs
+	1050 = Unknown		// long pole base
+	1051 = Unknown		// short pole base
+	2050 = MapSpot		// dart launcher spot
+	2051 = Unknown		// fire
+	3007 = Unknown		// nightmare imp
+	3008 = Unknown		// marine bot 1
+	3009 = Unknown		// marine bot 2
+	3010 = Unknown		// marine bot 3
+	3013 = Unknown		// mother demon
+	3014 = Unknown		// title cyberdemon
+}
