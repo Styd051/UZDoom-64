@@ -148,7 +148,8 @@ public:
 		HWF_NOSPLITLOWER = 32,
 		HWF_NOSPLIT = 64,
 		HWF_TRANSLUCENT = 128,
-		HWF_NOSLICE = 256
+		HWF_NOSLICE = 256,
+		HWF_D64SWITCHPLATE = 512	// [UZDoom-64] DOOM 64 switch plate: coloured like the things of the sector
 	};
 
 	enum
@@ -256,6 +257,8 @@ public:
 		float CeilingHeightstart, float CeilingHeightend,
 		float FloorHeightstart, float FloorHeightend,
 		float v_offset, float skew);
+
+	void DoDoom64SwitchPlate(HWWallDispatcher* di, seg_t* seg, sector_t* frontsector, sector_t* backsector);
 
 	void DoMidTexture(HWWallDispatcher* di, seg_t* seg, bool drawfogboundary,
 		sector_t* front, sector_t* back,

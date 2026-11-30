@@ -42,6 +42,7 @@ public:
 	FTextureID Texture(unsigned index) const { return index < Textures.Size() ? Textures[index] : FNullTextureID(); }
 	int FirstSwitch() const { return firstSwitch; }	// first texture whose name starts with "SWX", -1 if none
 	int FindName(const char *name) const;			// index of the texture with this name (the last one if several), -1 if none
+	int IndexOf(FTextureID texture) const;			// index of this texture, -1 if it is not in the list
 	FString Name(unsigned index) const;				// short lump name of an entry, upper case, empty if none
 
 	// The maps store textures as a 16-bit hash of their name.

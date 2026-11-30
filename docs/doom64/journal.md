@@ -849,3 +849,68 @@ décider) sons des mécanismes.
 - Lancement sans `-iwad` : sélecteur sans fenêtre d'assertion. Non-régression : Doom, Doom II,
   Heretic, Hexen, Strife et Strife Veteran Edition, sans erreur.
 - Test de l'utilisateur : validé (portes de MAP01, dont les portes split et la porte à clé).
+
+### Étape 2.5b — Interrupteurs et plaques d'interrupteur (30/11/2026)
+
+**Vérifications avant de coder**
+- Kex (`14017a910`, `14017e720` et la boucle des boutons) et RE (`p_switch.c`, `P_UpdateSpecials`) :
+  la texture qui bascule est choisie par les flags de la ligne, jamais par la texture elle-même ;
+  retour après 15 tics dans les deux (RE compte 30 demi-tics de la N64 : l'analyse de la 2.5 disait
+  à tort « RE : 30 »). Kex refuse un second bouton sur la même ligne, mais quand un bouton revient
+  il efface aussi les suivants de sa liste (défaut) : UZDoom-64 suit RE, où chaque interrupteur
+  revient.
+- Lignes « tir » à double face : UZDoom déclenche déjà les lignes « impact » qu'un tir instantané
+  traverse (règle reprise de Hexen), comme RE ; l'analyse de la 2.5 disait le contraire. Rien à
+  changer.
+- Données : seules quatre portes de MAP36 ont un drapeau d'interrupteur sur une texture `BLANK`
+  (sans effet visible) ; aucune porte 31 ou 118 répétable n'a d'interrupteur.
+
+**Ce qui a changé**
+- `src/playsim/doom64/d64_switches.cpp` : sur une ligne Doom 64, `P_ChangeSwitchTexture` (appelée
+  par UZDoom après un « utiliser » ou un tir réussi) prend la texture désignée par les flags
+  0x2000 / 0x4000 / 0x6000 (haut / bas / milieu) du côté avant, la remplace par sa voisine
+  (`((n − firstSWX) ^ 1) + firstSWX`), avec le son de sortie pour 52 et 124 ; si la ligne est
+  répétable et garde son special, un bouton remet la texture après 15 tics (une seule fois par
+  ligne, sauvegardé avec la partie). Les portes 31 et 118 qui effacent leur special ne reviennent
+  pas, comme dans RE. Les autres jeux gardent le code d'UZDoom.
+- `FDoom64Textures::IndexOf` : numéro d'une texture dans la liste Doom 64.
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement de compilation.
+- MAP01 : interrupteur répétable (ligne 762, porte rapide) SWXSAA → SWXSAB puis retour après
+  15 tics ; une seconde pression pendant que la porte bouge ne fait rien (comme RE) ; interrupteur
+  à usage unique (ligne 216) SWXSAA → SWXSAB, special effacé.
+- Doom II MAP01 : les interrupteurs changent toujours de texture (porte et sortie).
+- Lancement sans `-iwad` : sélecteur sans fenêtre d'assertion. Non-régression : Doom, Doom II,
+  Heretic, Hexen, Strife et Strife Veteran Edition, sans erreur.
+- Test de l'utilisateur : les textures basculent, mais l'utilisateur a constaté, captures Kex à
+  l'appui, que les interrupteurs eux-mêmes n'apparaissaient pas (mur nu à leur place) → suite
+  ci-dessous.
+
+**Suite : plaques d'interrupteur** (prévues en 2.6, avancées après les captures de l'utilisateur)
+- Cause : dans Doom 64, un interrupteur est une **plaque de 32 × 32 dessinée devant le mur**,
+  avec une texture rangée dans une case du côté que le mur n'affiche pas ; UZDoom ne dessinait que
+  les sections de mur. Règles lues dans RE (`R_WallPrep`, `R_RenderSwitch`) et confirmées dans
+  Kex (`1401854a0`, `140184e10`) : position par les flags 0x8000 / 0x10000 (section haute, basse
+  ou milieu), hauteur avec le décalage Y du côté, centrée sur le milieu de la ligne, couleur
+  « objets » du secteur ([specs.md](specs.md) § 12). Doom64EX et DZDoom les placent autrement.
+- `src/rendering/hwrenderer/scene/hw_walls.cpp` : `HWWall::DoDoom64SwitchPlate`, appelée à la
+  fin du traitement de chaque côté de ligne Doom 64 ; la plaque est un mur supplémentaire de 32 × 32,
+  2 unités devant le mur (comme RE), texture relue à chaque image (le basculement se voit
+  aussitôt), couleur des sprites du secteur (nouveau drapeau `HWF_D64SWITCHPLATE`). Le rendu
+  logiciel ne dessine pas les plaques (hors périmètre, comme les autres rendus Doom 64).
+- Hauteur d'utilisation (`D64_CheckUseHeight`, appelée par `P_CheckSwitchRange`) : une ligne à
+  plaque ne s'utilise que si le centre de la plaque est entre les pieds du joueur et 64 unités
+  au-dessus, sinon « oof » (RE `P_CheckUseHeight`, Kex).
+- Commande de test `d64_viewline <ligne> [distance]` : place le joueur face à une ligne.
+
+**Résultats (suite)**
+- Compilation : 0 erreur, 0 avertissement de compilation.
+- MAP01 : plaques des lignes 216 (cuivre à engrenage, comme la capture Kex de l'utilisateur),
+  762 (bascule puis revient après 15 tics), 1015 (flèche vers le haut) et 119 (plaque basse à
+  flèche sur la colonne de l'ascenseur, comme la capture Kex) ; MAP04 ligne 1018 (plaque haute).
+- Hauteur : MAP12 ligne 1143 (centre de la plaque 124 unités au-dessus du sol devant) : utilisation
+  refusée. 21 interrupteurs des cartes ne s'atteignent qu'après un mouvement de sol, comme dans RE.
+- 40 cartes chargées ; Doom II : interrupteurs inchangés ; sélecteur sans fenêtre d'assertion ;
+  non-régression : Doom, Doom II, Heretic, Hexen, Strife et Strife Veteran Edition, sans erreur.
+- Test de l'utilisateur : validé (captures des trois interrupteurs de MAP01, identiques à Kex).

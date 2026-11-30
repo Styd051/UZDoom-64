@@ -178,7 +178,20 @@ avec RE (`p_spec.c`, `p_doors.c`, `p_floor.c`, `p_ceilng.c`, `p_plats.c`, `p_tel
 - **Fin d'activation** : si l'action a réussi et que le mot special a `use` ou `shoot`, la texture
   désignée par les flags `0x2000` / `0x4000` / `0x6000` bascule (son `switch2` pour les sorties
   52 et 124, `switch1` sinon) ; non répétable : special mis à 0 ; répétable : retour de la texture
-  après **15 tics** (`14017e720` ; RE : 30, EX : 15).
+  après **15 tics** (`14017e720` ; RE : 30 demi-tics de la N64, soit 15 tics ; EX : 15), avec le
+  son `switch1` ; pas de second bouton pour une ligne qui en a déjà un. Quand un bouton revient,
+  Kex efface aussi les entrées suivantes de sa liste de boutons (taille du `memset` : toute la
+  liste), si bien qu'un autre interrupteur pressé dans les 15 tics peut rester enclenché ; RE
+  n'efface que l'entrée qui revient. UZDoom-64 suit RE sur ce point.
+- **Plaques d'interrupteur** (`1401854a0`, trois appels de `140184e10`) : mêmes règles que
+  `R_WallPrep` / `R_RenderSwitch` de RE (position par `flags & 0x18000`, texture prise dans une
+  case inutilisée du côté, hauteur avec le décalage Y du côté) ; `140184e10` dessine un carré de
+  32 centré sur le milieu de la ligne, haut = paramètre, bas = haut − 32, couleur de la table des
+  lumières du secteur (couleur « objets »), sans décalage devant le mur. Détails dans `specs.md`
+  § 12.
+- **Texture d'interrupteur** : la formule s'applique au numéro de texture même s'il ne s'agit pas
+  d'une texture « SWX » ; dans les cartes, seules quatre portes de MAP36 ont un drapeau
+  d'interrupteur sur une texture `BLANK` (sans effet visible) [données].
 - **Portes** (`14015a1d0` manuelles, `140159e60` à tag) : identiques à RE. Vitesse 2 (rapides 8),
   attente 120 tics, haut = plafond voisin le plus bas − 4. Portes manuelles 1 / 31 / 117 / 118 :
   le **sol descend aussi** au sol voisin le plus bas + 4 (s'il est plus bas) et la porte se referme

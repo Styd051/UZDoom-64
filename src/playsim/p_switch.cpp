@@ -35,6 +35,7 @@
 #include "actor.h"
 #include "actorinlines.h"
 #include "animations.h"
+#include "d64_switches.h"
 
 static FCRandom pr_switchanim ("AnimSwitch");
 
@@ -97,6 +98,12 @@ static bool P_StartButton (side_t *side, int Where, FSwitchDef *Switch, const DV
 
 bool P_CheckSwitchRange(AActor *user, line_t *line, int sideno, const DVector3 *optpos)
 {
+	// [UZDoom-64] A DOOM 64 switch plate can only be used from near its height.
+	if (D64_IsDoom64Line(line))
+	{
+		return D64_CheckUseHeight(user, line);
+	}
+
 	// Activated from an empty side -> always succeed
 	side_t *side = line->sidedef[sideno];
 	if (side == NULL)
@@ -245,6 +252,16 @@ bool P_ChangeSwitchTexture (side_t *side, int useAgain, uint8_t special, bool *q
 	int texture;
 	FSoundID sound;
 	FSwitchDef *Switch;
+
+	// [UZDoom-64] On a DOOM 64 line, the line flags choose the switch texture.
+	if (D64_IsDoom64Line(side->linedef))
+	{
+		if (quest != NULL)
+		{
+			*quest = false;
+		}
+		return D64_ChangeSwitchTexture(side, useAgain);
+	}
 
 	if ((Switch = TexAnim.FindSwitch (side->GetTexture(side_t::top))) != NULL)
 	{

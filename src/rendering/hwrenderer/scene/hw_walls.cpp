@@ -40,6 +40,7 @@
 #include "hw_skydome.h"
 #include "hw_walldispatcher.h"
 #include "m_round.h"
+#include "d64_defs.h"
 
 
 void SetGlowPlanes(FRenderState &state, const secplane_t& top, const secplane_t& bottom)
@@ -240,7 +241,13 @@ void HWWall::RenderTexturedWall(HWWallDispatcher*di, FRenderState &state, int rf
 	{
 		SetFog(state, di->Level, di->lightmode, 255, 0, di->isFullbrightScene(), nullptr, false);
 	}
-	if (type != RENDERWALL_COLOR && seg->sidedef != nullptr)
+	if (flags & HWWall::HWF_D64SWITCHPLATE)
+	{
+		// [UZDoom-64] A DOOM 64 switch plate has the colour of the things of the sector, like a sprite.
+		state.SetObjectColor(frontsector->SpecialColors[sector_t::sprites]);
+		state.SetAddColor(frontsector->AdditiveColors[sector_t::sprites] | 0xff000000);
+	}
+	else if (type != RENDERWALL_COLOR && seg->sidedef != nullptr)
 	{
 		auto side = seg->sidedef;
 		if (seg->sidedef->Flags & WALLF_EXTCOLOR) // this block incurs a costly cache miss, so only process if needed.
@@ -2574,6 +2581,111 @@ void HWWall::Process(HWWallDispatcher *di, seg_t *seg, sector_t * frontsector, s
 			}
 		}
 	}
+
+	// [UZDoom-64] DOOM 64 switches are plates drawn in front of the wall.
+	if (seg->linedef->Index() < (int)di->Level->Doom64LineFlags.Size())
+	{
+		DoDoom64SwitchPlate(di, seg, frontsector, backsector);
+	}
+}
+
+//==========================================================================
+//
+// [UZDoom-64] DOOM 64 switch plate
+//
+// A DOOM 64 switch is not a wall section but a 32x32 plate in front of the
+// wall, centred on the middle of the line. Two line flags place it on the
+// upper (SWITCHX08), lower (CHECKFLOORHEIGHT) or middle section (both); its
+// texture comes from a slot of the side that this section does not use.
+// Rules of the Kex engine (wall renderer 1401854a0, plate 140184e10),
+// which are those of DOOM64-RE (R_WallPrep, R_RenderSwitch): see
+// docs/doom64/specs.md, section 12. Like DOOM64-RE, the plate is 2 units in
+// front of the wall. Written for UZDoom: no code is copied.
+//
+//==========================================================================
+
+void HWWall::DoDoom64SwitchPlate(HWWallDispatcher *di, seg_t *seg, sector_t *frontsector, sector_t *backsector)
+{
+	const line_t *line = seg->linedef;
+	const uint32_t d64flags = di->Level->Doom64LineFlags[line->Index()];
+	const uint32_t where = d64flags & (D64_ML_SWITCHX08 | D64_ML_CHECKFLOORHEIGHT);
+	if (where == 0) return;
+	const uint32_t mask = d64flags & (D64_ML_SWITCHX02 | D64_ML_SWITCHX04);
+
+	side_t *side = seg->sidedef;
+	const bool twosided = backsector != nullptr && (line->flags & ML_TWOSIDED);
+	const double rowoffset = side->GetTextureYOffset(side_t::mid);
+	const double frontfloor = frontsector->CenterFloor();
+	int part;
+	double top;
+
+	if (where == D64_ML_SWITCHX08)	// on the upper section
+	{
+		if (!twosided || backsector->CenterCeiling() >= frontsector->CenterCeiling() ||
+			backsector->GetTexture(sector_t::ceiling) == skyflatnum) return;
+		part = mask == D64_ML_SWITCHX04 ? side_t::bottom : side_t::mid;
+		top = backsector->CenterCeiling() + rowoffset + 48;
+	}
+	else if (where == D64_ML_CHECKFLOORHEIGHT)	// on the lower section
+	{
+		if (!twosided || frontfloor >= backsector->CenterFloor()) return;
+		part = mask == D64_ML_SWITCHX02 ? side_t::top : side_t::mid;
+		top = backsector->CenterFloor() + rowoffset - 16;
+	}
+	else	// on the middle section: one-sided walls and masked two-sided ones
+	{
+		double bottom = frontfloor;
+		if (twosided)
+		{
+			if (!(d64flags & D64_ML_DRAWMASKED)) return;
+			bottom = std::max(frontfloor, backsector->CenterFloor());
+		}
+		part = mask == D64_ML_SWITCHX02 ? side_t::top : side_t::bottom;
+		top = bottom + rowoffset + 48;
+	}
+
+	auto platetexture = TexMan.GetGameTexture(side->GetTexture(part), true);
+	if (platetexture == nullptr || !platetexture->isValid()) return;
+
+	// 32 units wide along this side, centred on the middle of the line, 2 units in front of it.
+	const DVector2 start = vertexes[0]->fPos();
+	const DVector2 dir = (vertexes[1]->fPos() - start).Unit();
+	const DVector2 front(dir.Y, -dir.X);
+	const DVector2 centre = line->v1->fPos() + line->Delta() / 2 + front * 2.;
+	const DVector2 left = centre - dir * 16., right = centre + dir * 16.;
+
+	HWWall plate = *this;
+	plate.texture = platetexture;
+	plate.type = RENDERWALL_M2S;
+	plate.flags = HWF_D64SWITCHPLATE | HWF_CLAMPX | HWF_CLAMPY | HWF_NOSPLITUPPER | HWF_NOSPLITLOWER | HWF_NOSPLIT | HWF_NOSLICE;
+	plate.lightmap = nullptr;
+	plate.lightlist = nullptr;
+	plate.dynlightindex = -1;
+	plate.vertcount = 0;
+	plate.alpha = 1.f;
+	plate.RenderStyle = STYLE_Normal;
+
+	int rel = 0;
+	const int orglightlevel = hw_ClampLight(frontsector->lightlevel);
+	const bool foggy = (!Colormap.FadeColor.isBlack() || di->Level->flags & LEVEL_HASFADETABLE);
+	plate.lightlevel = RescaleLightLevel(side->GetLightLevel(foggy, orglightlevel, side_t::mid, false, &rel));
+	plate.rellight = CalcRelLight(plate.lightlevel, orglightlevel, rel);
+
+	plate.glseg.x1 = (float)left.X;
+	plate.glseg.y1 = (float)left.Y;
+	plate.glseg.x2 = (float)right.X;
+	plate.glseg.y2 = (float)right.Y;
+	plate.glseg.fracleft = 0;
+	plate.glseg.fracright = 1;
+	plate.ztop[0] = plate.ztop[1] = (float)top;
+	plate.zbottom[0] = plate.zbottom[1] = (float)(top - 32);
+	plate.tcs[UPLFT] = { 0.f, 0.f };
+	plate.tcs[LOLFT] = { 0.f, 1.f };
+	plate.tcs[UPRGT] = { 1.f, 0.f };
+	plate.tcs[LORGT] = { 1.f, 1.f };
+	for (auto &uv : plate.lightuv) uv = { 0.f, 0.f };
+
+	plate.PutWall(di, false);
 }
 
 //==========================================================================

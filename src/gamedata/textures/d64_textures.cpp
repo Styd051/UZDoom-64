@@ -63,6 +63,22 @@ int FDoom64Textures::FindName(const char *name) const
 
 //==========================================================================
 //
+// FDoom64Textures :: IndexOf
+//
+//==========================================================================
+
+int FDoom64Textures::IndexOf(FTextureID texture) const
+{
+	if (!texture.isValid()) return -1;
+	for (unsigned i = 0; i < Textures.Size(); i++)
+	{
+		if (Textures[i] == texture) return int(i);
+	}
+	return -1;
+}
+
+//==========================================================================
+//
 // FDoom64Textures :: Name
 //
 //==========================================================================

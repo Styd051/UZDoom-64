@@ -171,16 +171,21 @@ et 164 actions par macro.
   avant → arrière seulement). Les lignes traversées sont collectées pendant le déplacement
   (64 au maximum) [Ghidra].
 - **Utiliser** : portée 70, ligne la plus proche ; pour une plaque d'interrupteur, la hauteur du
-  joueur est vérifiée.
+  joueur est vérifiée (`P_CheckUseHeight`, RE et Kex) : le centre de la plaque (plafond arrière +
+  Y + 32, sol arrière + Y − 32, ou sol avant + Y + 32 selon les drapeaux `0x18000`, côté avant)
+  doit être entre les pieds du joueur et 64 unités au-dessus, sinon « oof ». 21 interrupteurs ne
+  sont pas atteignables depuis le sol juste devant eux : il faut d'abord qu'un sol bouge [données].
 - **Tirer** : toute ligne « tir » traversée par un tir instantané.
 - Monstres sans THINGTRIGGER : seulement use+1, cross+4/10/39/125, shoot+2.
 - Specials 90 / 91 / 92 : exigent les artefacts 1 / 2 / 4.
 - Clé manquante (joueur) : message de `Doom64.kpf` (« You need a red key. »…) et son « oof »
   [Ghidra].
-- Après succès : l'interrupteur bascule (retour après **15 tics** [Ghidra] ; RE : 30) et le special
-  est effacé sauf si répétable ; 39, 243 et 246 ne sont jamais effacés.
+- Après succès : l'interrupteur bascule (retour après **15 tics** [Ghidra] ; RE compte 30 demi-tics
+  de la N64, soit aussi 15 tics) et le special est effacé sauf si répétable ; 39, 243 et 246 ne
+  sont jamais effacés.
 - Lignes « tir » à double face : 9 dans les cartes (ascenseurs de MAP04, MAP15, MAP17…) [données] ;
-  UZDoom ne déclenche que la ligne qui arrête le tir, il faudra aussi celles qu'il traverse.
+  UZDoom déclenche déjà les lignes « impact » qu'un tir instantané traverse (règle reprise de
+  Hexen), comme RE.
 
 ## 10. Specials de ligne
 
@@ -328,8 +333,24 @@ Specials de secteur présents dans les cartes Kex : 1, 2, 3, 8, 9, 11, 13, 17, 1
   toujours dessiné, opaque (`BLANK` y donne du noir) ; celui d'une ligne double face seulement avec
   DRAWMASKED et s'il n'est pas `BLANK`. Le haut et le bas sont opaques, sauf si la ligne a
   DRAWMASKED ou un milieu `BLANK` (et pas `?`) ; les pixels transparents d'une texture opaque
-  donnent la couleur 0 de sa palette (noire pour les 18 textures concernées). Avec les drapeaux
-  `0x6000`, le milieu est remplacé par la plaque d'interrupteur.
+  donnent la couleur 0 de sa palette (noire pour les 18 textures concernées).
+- **Plaques d'interrupteur** [RE] [Ghidra] (`R_WallPrep` / `R_RenderSwitch` de RE ; Kex `1401854a0`
+  et `140184e10`) : un interrupteur n'est pas une section de mur mais une **plaque de 32 × 32**
+  dessinée en plus, pour chaque côté de ligne dessiné (avec les textures et secteurs de ce côté).
+  Les drapeaux `flags & 0x18000` la placent ; la texture vient d'une case que la section n'utilise
+  pas (c'est aussi celle que `SWITCHMASK` fait basculer) :
+
+  | Drapeaux | Section (doit être dessinée) | Texture | Haut de la plaque |
+  |---|---|---|---|
+  | `0x8000` | haute (plafond arrière plus bas, pas ciel) | bas si `SWITCHMASK = 0x4000`, sinon milieu | plafond arrière + décalage Y + 48 |
+  | `0x10000` | basse (sol arrière plus haut) | haut si `SWITCHMASK = 0x2000`, sinon milieu | sol arrière + décalage Y − 16 |
+  | `0x18000` | milieu (une face, ou double face avec DRAWMASKED) | haut si `SWITCHMASK = 0x2000`, sinon bas | bas du milieu + décalage Y + 48 |
+
+  Plaque centrée sur le milieu de la ligne (sommets v1 / v2), 32 de large, 32 de haut, texture
+  entière (les 22 textures `SWX` font 32 × 32), couleur « objets » du secteur avant du côté, sans
+  dégradé. RE la place 2 unités devant le mur, Kex sans décalage (pas de tampon de profondeur).
+  Dans les cartes [données] : 348 lignes à plaque (209 milieu, 129 basses, 9 hautes, 1 milieu
+  double face). Doom64EX et DZDoom placent la plaque autrement (d'après `SWITCHMASK`).
 - **Sols liquides** : texture + 1 défilant à + 0,5 par tic, puis le sol à alpha 160 avec les
   décalages inversés.
 - **Ciels** (SKYDEFS) : nuages 64×64 `couleur × texture + dégradé`, avec tonnerre ; images 256 de

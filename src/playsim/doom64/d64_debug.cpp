@@ -21,6 +21,8 @@
 #include "d_player.h"
 #include "doomstat.h"
 #include "p_spec.h"
+#include "p_local.h"
+#include "actor.h"
 
 static FString TexName(FTextureID id)
 {
@@ -127,4 +129,43 @@ CCMD(d64_activate)
 		Printf("  back sector %d: floor %g, ceiling %g%s\n", sec->Index(), sec->CenterFloor(), sec->CenterCeiling(),
 			sec->ceilingdata != nullptr || sec->floordata != nullptr ? ", moving" : "");
 	}
+}
+
+//==========================================================================
+//
+// d64_viewline <line number> [distance]
+//
+// Puts the player in front of a line, facing its middle (cheat). Used to
+// take screenshots at the same place as in the Kex engine.
+//
+//==========================================================================
+
+CCMD(d64_viewline)
+{
+	auto Level = primaryLevel;
+	if (argv.argc() < 2 || Level == nullptr)
+	{
+		Printf("Usage: d64_viewline <line number> [distance]\n");
+		return;
+	}
+	if (CheckCheatmode()) return;
+
+	const unsigned n = (unsigned)atoi(argv[1]);
+	AActor *mo = players[consoleplayer].mo;
+	if (n >= Level->lines.Size() || mo == nullptr)
+	{
+		Printf("Line %u does not exist (%u lines).\n", n, Level->lines.Size());
+		return;
+	}
+	const double distance = argv.argc() > 2 ? atof(argv[2]) : 64.;
+	const line_t &line = Level->lines[n];
+	const DVector2 dir = line.Delta().Unit();
+	const DVector2 front(dir.Y, -dir.X);
+	const DVector2 pos = line.v1->fPos() + line.Delta() / 2 + front * distance;
+	const sector_t *sec = Level->PointInSector(pos);
+	P_TeleportMove(mo, DVector3(pos, sec->floorplane.ZatPoint(pos)), false);
+	mo->Angles.Yaw = (-front).Angle();
+	mo->Angles.Pitch = nullAngle;
+	mo->Vel.Zero();
+	Printf("Line %u viewed from (%g, %g)\n", n, pos.X, pos.Y);
 }
