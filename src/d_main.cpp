@@ -110,6 +110,7 @@
 #include "texturemanager.h"
 #include "d64_textures.h"
 #include "d64_strings.h"
+#include "d64_colors.h"
 #include "types.h"
 #include "v_draw.h"
 #include "v_palette.h"
@@ -1385,6 +1386,7 @@ void D_Display ()
 		}, true);
 
 		twod->Begin(screen->GetWidth(), screen->GetHeight());
+		D64_DrawDisplayBrightness(twod);	// [UZDoom-64] DOOM 64: Kex display brightness over the 3D view
 		if (!hud_toggled)
 		{
 			V_DrawBlend(viewsec);

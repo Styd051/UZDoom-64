@@ -29,6 +29,11 @@
 ** wall colours (side_t::part), which the hardware renderer multiplies with
 ** the textures, as the Kex shader does.
 **
+** Display brightness: the Kex engine also brightens the whole 3D view with
+** its r_brightness setting (0 to 2, default 1): a full screen grey of
+** min(r, 1) blended as screen colour * grey + screen colour, then a second
+** one of r - 1 above 1. By default the view is thus twice as bright.
+**
 */
 
 #include "d64_colors.h"
@@ -36,6 +41,9 @@
 #include "c_cvars.h"
 #include "g_levellocals.h"
 #include "g_mapinfo.h"
+#include "gi.h"
+#include "renderstyle.h"
+#include "v_2ddrawer.h"
 
 // Same range and default as the Kex engine's g_brightness.
 CUSTOM_CVAR(Int, d64_brightness, 50, CVAR_ARCHIVE | CVAR_NOINITCALL)
@@ -50,6 +58,9 @@ CUSTOM_CVAR(Int, d64_brightness, 50, CVAR_ARCHIVE | CVAR_NOINITCALL)
 		}
 	}
 }
+
+// Same range and default as the Kex engine's r_brightness.
+CVAR(Float, d64_displaybrightness, 1.f, CVAR_ARCHIVE)
 
 //==========================================================================
 //
@@ -195,5 +206,30 @@ void D64_UpdateColors(FLevelLocals *Level)
 			}
 			side->Flags |= WALLF_EXTCOLOR;
 		}
+	}
+}
+
+//==========================================================================
+//
+// D64_DrawDisplayBrightness
+//
+//==========================================================================
+
+void D64_DrawDisplayBrightness(F2DDrawer *drawer)
+{
+	if (!(gameinfo.flags & GI_DOOM64)) return;
+
+	FRenderStyle style;
+	style.BlendOp = STYLEOP_Add;
+	style.SrcAlpha = STYLEALPHA_DstCol;
+	style.DestAlpha = STYLEALPHA_One;
+	style.Flags = 0;
+
+	float amount = clamp<float>(d64_displaybrightness, 0.f, 2.f);
+	while (amount > 0)
+	{
+		const int grey = int(min(amount, 1.f) * 255);
+		drawer->AddColorOnlyQuad(0, 0, drawer->GetWidth(), drawer->GetHeight(), PalEntry(255, grey, grey, grey), &style);
+		amount -= 1.f;
 	}
 }

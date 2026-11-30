@@ -680,3 +680,25 @@ Détail : [specs.md](specs.md) § 12, [kex/kex-notes.md](kex/kex-notes.md).
 - Lancement sans `-iwad` : sélecteur sans fenêtre d'assertion. Non-régression : Doom, Doom II,
   Heretic, Hexen, Strife et Strife Veteran Edition, sans erreur.
 - Test de l'utilisateur : validé (« Test OK »).
+
+### Étape 2.4b — Luminosité d'écran de Kex (30/11/2026)
+
+**But** : reproduire le second réglage de luminosité de Kex (`r_brightness`), qui éclaircit l'image
+3D ; par défaut, il la rend deux fois plus claire.
+
+**Ce qui a changé**
+- `D64_DrawDisplayBrightness` (`src/playsim/doom64/d64_colors.cpp`), appelée dans `D_Display`
+  (`d_main.cpp`) juste après la vue 3D et l'arme, avant le flash des dégâts, la barre d'état,
+  l'automap et les menus (même place que dans Kex) : rectangle gris plein écran mélangé comme dans
+  Kex (`écran × gris + écran`, style UZDoom `DstCol` / `One`), une seconde fois au-delà de 1.
+- Nouveau réglage `d64_displaybrightness` (0 à 2, 1,0 par défaut comme Kex). Rien ne change pour
+  les autres jeux (seulement avec l'IWAD Doom 64).
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement de compilation.
+- MAP01 : image deux fois plus claire par défaut ; `0` redonne l'image de la 2.4a, `2` la
+  quadruple ; l'arme est éclaircie, pas le texte de la console. Le damier provisoire du ciel devient
+  blanc (ciels en phase 5).
+- Lancement sans `-iwad` : sélecteur sans fenêtre d'assertion. Non-régression : Doom, Doom II,
+  Heretic, Hexen, Strife et Strife Veteran Edition, sans erreur, clarté inchangée.
+- Test de l'utilisateur : validé par comparaison de captures avec Kex (clarté et teintes concordantes).
