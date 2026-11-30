@@ -518,6 +518,7 @@ file( GLOB HEADER_FILES
 	playsim/bots/*.h
 	playsim/fragglescript/*.h
 	playsim/mapthinkers/*.h
+	playsim/doom64/*.h
 	g_statusbar/*.h
 	gamedata/*.h
 	gamedata/resourcefiles/*.h
@@ -918,6 +919,7 @@ set (PCH_SOURCES
 	maploader/compatibility.cpp
 	maploader/postprocessor.cpp
 	maploader/doom64.cpp
+	playsim/doom64/d64_colors.cpp
 	menu/doommenu.cpp
 	menu/loadsavemenu.cpp
 	menu/playermenu.cpp
@@ -1370,6 +1372,7 @@ include_directories(
 	playsim
 	playsim/bots
 	playsim/mapthinkers
+	playsim/doom64
 	gamedata
 	gamedata/textures
 	gamedata/fonts

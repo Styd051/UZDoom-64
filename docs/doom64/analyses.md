@@ -135,3 +135,24 @@ d'UZDoom ; voir [kex/kex-shaders.md](kex/kex-shaders.md).
 
 État de départ (étape 0.1) : UZDoom prend `DOOM64.WAD` pour un IWAD de type Doom, puis s'arrête faute
 de PLAYPAL.
+
+## 6. Sources : article de Kaiser et notes de mise à jour de 2022
+
+Kaiser (Samuel Villarreal), auteur de Doom64EX et du remaster Kex, a publié la liste des différences
+entre Doom64EX 2.5 et le remaster officiel :
+[« Differences between Doom 64 EX 2.5 versus the official remaster »](https://doom64ex.wordpress.com/2020/03/24/differences-between-doom-64-ex-2-5-versus-the-official-remaster/)
+(24/03/2020). Le remaster a ensuite reçu une mise à jour (« DOOM 64 | Minor Update », Steam,
+24/02/2022), annoncée sur le même blog. Résumé dans nos mots et conséquences pour le projet :
+
+| Point (Kex par rapport à Doom64EX) | Conséquence pour UZDoom-64 |
+|---|---|
+| Plusieurs logiques de Doom64EX étaient fausses et ont été corrigées pour que les démos N64 se rejouent : lumières clignotantes et pulsantes, scripts décalés d'un tic (porte bleue de « Breakdown », « Main Engineering »), vitesses de deux types de plateformes (« RaiseToNearest », « RaiseAndChange » : moitié), hasard des plateformes perpétuelles, rendu des nuages | Doom64EX n'est jamais une référence de comportement à lui seul : RE et l'exécutable Kex font foi (phases 2.5, 4 et 5) |
+| Pas de tampon de profondeur : ordre de dessin du jeu d'origine, sprites jamais coupés par les sols et les murs, découpés selon les sous-secteurs | option de rendu des sprites « comme Kex » (phase 5) |
+| Pas de vue haut / bas ni de saut | désactivés par défaut en mode Doom 64, activables en option |
+| Objets autres que le joueur : gravité 25 % plus faible | conforme aux specs (§ 13), phase 3 |
+| Détection de collision d'origine conservée, bugs compris | à reproduire là où c'est visible (phases 3 et 4) |
+| Les projectiles du joueur explosent aussitôt s'il est à ~5 unités d'un mur | phase 3 (armes) |
+| Les monstres déclenchent les lignes « death trigger » (drapeau `0x1000`, pièges à fléchettes de « Even Simpler ») | phases 2.5 et 4 |
+| Second réglage de luminosité : une couche ajoutée sur tout l'écran | `r_brightness`, voir specs § 12 (étape 2.4) |
+| Filtre 3 points, shaders, écran large, démos, carte automatique d'origine, sons WAV | déjà analysés ou prévus (phases 5 à 8) |
+| Mise à jour 2022 : dégâts du Hell Knight revenus aux valeurs console, téléporteur à grande vitesse, blocages dans « Evil Sacrifice » et « Wretched Vats » | valeurs de RE (phase 3) ; nos fichiers Steam sont déjà à jour |

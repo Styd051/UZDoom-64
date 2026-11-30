@@ -1,0 +1,55 @@
+/*
+** d64_defs.h
+**
+** [UZDoom-64] Values of the DOOM 64 map format (see docs/doom64/specs.md).
+**
+**---------------------------------------------------------------------------
+**
+** Copyright 2026 UZDoom-64 Contributors
+**
+** SPDX-License-Identifier: GPL-3.0-or-later
+**
+**---------------------------------------------------------------------------
+**
+*/
+
+#pragma once
+
+#include <stdint.h>
+
+// Line flags of the DOOM 64 map format (32 bits). Bits 0x1 to 0x100 have
+// the same meaning as in Doom.
+enum : uint32_t
+{
+	D64_ML_DRAWMASKED			= 0x00000200,	// draws the middle texture of a two-sided line
+	D64_ML_DONTOCCLUDE			= 0x00000400,
+	D64_ML_BLOCKALL				= 0x00000800,	// blocks all movement: players, monsters and missiles
+	D64_ML_THINGTRIGGER			= 0x00001000,
+	D64_ML_SWITCHX02			= 0x00002000,
+	D64_ML_SWITCHX04			= 0x00004000,
+	D64_ML_SWITCHX08			= 0x00008000,
+	D64_ML_CHECKFLOORHEIGHT		= 0x00010000,
+	D64_ML_SCROLLRIGHT			= 0x00020000,
+	D64_ML_SCROLLLEFT			= 0x00040000,
+	D64_ML_SCROLLUP				= 0x00080000,
+	D64_ML_SCROLLDOWN			= 0x00100000,
+	D64_ML_BLENDFULLTOP			= 0x00200000,	// colour gradient over the upper section only
+	D64_ML_BLENDFULLBOTTOM		= 0x00400000,	// colour gradient over the lower section only
+	D64_ML_BLENDING				= 0x00800000,	// walls use the upper and lower wall colours
+	D64_ML_TRIGGERFRONT			= 0x01000000,
+	D64_ML_HIDEAUTOMAPTRIGGER	= 0x02000000,
+	D64_ML_INVERSEBLEND			= 0x04000000,	// with BLENDFULLTOP: inverted gradient on the upper section
+	D64_ML_HMIRROR				= 0x40000000,
+	D64_ML_VMIRROR				= 0x80000000,
+};
+
+// Sector colours: indices in the light table of the map.
+enum
+{
+	D64_LIGHT_FLOOR,
+	D64_LIGHT_CEILING,
+	D64_LIGHT_THING,		// things, and the walls of lines without BLENDING
+	D64_LIGHT_UPPERWALL,
+	D64_LIGHT_LOWERWALL,
+	D64_NUMSECTORLIGHTS
+};

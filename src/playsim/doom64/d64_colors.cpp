@@ -1,0 +1,199 @@
+/*
+** d64_colors.cpp
+**
+** [UZDoom-64] DOOM 64 sector and wall colours.
+**
+**---------------------------------------------------------------------------
+**
+** Copyright 2026 UZDoom-64 Contributors
+**
+** SPDX-License-Identifier: GPL-3.0-or-later
+**
+**---------------------------------------------------------------------------
+**
+** Behaviour reproduced from the DOOM 64 Kex engine (observed, see
+** docs/doom64/specs.md, section 12, and docs/doom64/kex/kex-notes.md) and
+** DOOM64-RE:
+**
+** - Light table: entries 0-255 are greys, the next ones the colours of the
+**   map's LIGHTS lump. The brightness setting scales them by
+**   (brightness + 100) / 100: greys directly, colours through their HSV
+**   value (capped at 1).
+** - Each sector has 5 entries: floor, ceiling, things, upper wall and lower
+**   wall. Walls of lines without BLENDING take the things colour; with
+**   BLENDING they go from the upper colour at the ceiling to the lower
+**   colour at the floor of the front sector, or only over their section
+**   with BLENDFULLTOP / BLENDFULLBOTTOM (INVERSEBLEND flips the upper one).
+**
+** These map onto UZDoom's sector colours (SpecialColors) and per-section
+** wall colours (side_t::part), which the hardware renderer multiplies with
+** the textures, as the Kex shader does.
+**
+*/
+
+#include "d64_colors.h"
+#include "d64_defs.h"
+#include "c_cvars.h"
+#include "g_levellocals.h"
+#include "g_mapinfo.h"
+
+// Same range and default as the Kex engine's g_brightness.
+CUSTOM_CVAR(Int, d64_brightness, 50, CVAR_ARCHIVE | CVAR_NOINITCALL)
+{
+	if (self < 0) self = 0;
+	else if (self > 100) self = 100;
+	else
+	{
+		for (auto Level : AllLevels())
+		{
+			if (Level->maptype == MAPTYPE_DOOM64) D64_UpdateColors(Level);
+		}
+	}
+}
+
+//==========================================================================
+//
+// D64_LightColor
+//
+// Scales a light table entry like the Kex engine: float HSV conversion,
+// truncation to integers.
+//
+//==========================================================================
+
+static PalEntry D64_LightColor(PalEntry base, unsigned index, float factor)
+{
+	if (index < 256)
+	{
+		const int v = min(255, int(index * factor));
+		return PalEntry(255, v, v, v);
+	}
+
+	const float r = base.r / 255.f, g = base.g / 255.f, b = base.b / 255.f;
+	const float mx = max(r, max(g, b));
+	const float mn = min(r, min(g, b));
+	const float eps = 1e-5f;
+
+	float h = 0, s = 0, v = mx;
+	if (mx >= eps)
+	{
+		s = (mx - mn) / mx;
+	}
+	else
+	{
+		v = 0;
+	}
+	if (s >= eps)
+	{
+		const float d = mx - mn;
+		if (r == mx) h = (g - b) / d;
+		else if (g == mx) h = 2 + (b - r) / d;
+		else h = 4 + (r - g) / d;
+		h /= 6;
+		if (h < 0) h += 1;
+	}
+
+	v = min(v * factor, 1.f);
+
+	float ro, go, bo;
+	if (s < eps)
+	{
+		ro = go = bo = v;
+	}
+	else
+	{
+		float hh = h * 360;
+		if (hh >= 360) hh -= 360;
+		hh /= 60;
+		const int i = int(hh);
+		const float f = hh - i;
+		const float p = (1 - s) * v;
+		const float q = (1 - f * s) * v;
+		const float t = (1 - (1 - f) * s) * v;
+		switch (i)
+		{
+		case 0:		ro = v; go = t; bo = p; break;
+		case 1:		ro = q; go = v; bo = p; break;
+		case 2:		ro = p; go = v; bo = t; break;
+		case 3:		ro = p; go = q; bo = v; break;
+		case 4:		ro = t; go = p; bo = v; break;
+		default:	ro = v; go = p; bo = q; break;
+		}
+	}
+	return PalEntry(255, uint8_t(int(ro * 255)), uint8_t(int(go * 255)), uint8_t(int(bo * 255)));
+}
+
+//==========================================================================
+//
+// D64_UpdateColors
+//
+//==========================================================================
+
+void D64_UpdateColors(FLevelLocals *Level)
+{
+	const float factor = (d64_brightness + 100) / 100.f;
+	const auto &base = Level->Doom64Lights;
+
+	TArray<PalEntry> table(base.Size(), true);
+	for (unsigned i = 0; i < base.Size(); i++)
+	{
+		table[i] = D64_LightColor(base[i], i, factor);
+	}
+
+	auto sectorColor = [&](const sector_t *sec, int which) -> PalEntry
+	{
+		const unsigned slot = sec->Index() * D64_NUMSECTORLIGHTS + which;
+		if (slot >= Level->Doom64SectorLights.Size()) return PalEntry(255, 255, 255, 255);
+		const unsigned index = Level->Doom64SectorLights[slot];
+		return index < table.Size() ? table[index] : PalEntry(255, 255, 255, 255);
+	};
+
+	for (auto &sec : Level->sectors)
+	{
+		sec.SpecialColors[sector_t::floor] = sectorColor(&sec, D64_LIGHT_FLOOR);
+		sec.SpecialColors[sector_t::ceiling] = sectorColor(&sec, D64_LIGHT_CEILING);
+		sec.SpecialColors[sector_t::sprites] = sectorColor(&sec, D64_LIGHT_THING);
+		sec.SpecialColors[sector_t::walltop] = sectorColor(&sec, D64_LIGHT_UPPERWALL);
+		sec.SpecialColors[sector_t::wallbottom] = sectorColor(&sec, D64_LIGHT_LOWERWALL);
+	}
+
+	const int partflags = side_t::part::UseOwnSpecialColors | side_t::part::ClampGradient | side_t::part::FlipGradient;
+	for (unsigned i = 0; i < Level->lines.Size(); i++)
+	{
+		const uint32_t flags = i < Level->Doom64LineFlags.Size() ? Level->Doom64LineFlags[i] : 0;
+		for (auto side : Level->lines[i].sidedef)
+		{
+			if (side == nullptr) continue;
+			const sector_t *sec = side->sector;
+			for (int tier = side_t::top; tier <= side_t::bottom; tier++) side->ChangeTextureFlags(tier, partflags, 0);
+
+			if (!(flags & D64_ML_BLENDING))
+			{
+				// One colour for the whole wall: the things colour.
+				const PalEntry thing = sectorColor(sec, D64_LIGHT_THING);
+				for (int tier = side_t::top; tier <= side_t::bottom; tier++)
+				{
+					side->SetSpecialColor(tier, 0, thing);
+					side->SetSpecialColor(tier, 1, thing);
+				}
+				continue;
+			}
+
+			// The sector gradient (walltop / wallbottom) unless the section has its own.
+			const PalEntry upper = sectorColor(sec, D64_LIGHT_UPPERWALL);
+			const PalEntry lower = sectorColor(sec, D64_LIGHT_LOWERWALL);
+			if (flags & D64_ML_BLENDFULLTOP)
+			{
+				side->SetSpecialColor(side_t::top, 0, upper);
+				side->SetSpecialColor(side_t::top, 1, lower);
+				side->ChangeTextureFlags(side_t::top, 0, side_t::part::ClampGradient | ((flags & D64_ML_INVERSEBLEND) ? side_t::part::FlipGradient : 0));
+			}
+			if (flags & D64_ML_BLENDFULLBOTTOM)
+			{
+				side->SetSpecialColor(side_t::bottom, 0, upper);
+				side->SetSpecialColor(side_t::bottom, 1, lower);
+				side->ChangeTextureFlags(side_t::bottom, 0, side_t::part::ClampGradient);
+			}
+			side->Flags |= WALLF_EXTCOLOR;
+		}
+	}
+}

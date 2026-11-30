@@ -161,10 +161,20 @@ GPL v2+, sont décrites dans [kex-shaders.md](kex-shaders.md).
 - THINGS : le type 1 mémorise le départ du joueur ; angle = `(angle / 45) × 45°` ; un objet dont le
   bit de difficulté manque n'est pas créé ; bit `0x20` : mis en réserve pour le special 224.
 
+## Luminosité (étape 2.4)
+
+- `g_brightness` (`140727e90`, 0-100, défaut « 50 ») : `140160a00` recalcule la table de lumières
+  avec le facteur `(max(g_brightness, amplificateur) + 100) / 100` (gris : `min(255, i × f)` tronqué ;
+  couleurs : HSV flottant `14006f460` / `14006f6a0`, valeur × f plafonnée à 1).
+- `r_brightness` (`140728e30`, 0-2, défaut « 1.0 ») : `14018a390` / `14018a490`, appelé après la scène
+  3D et avant l'interface (`14017f280`) : rectangle plein écran gris `min(r, 1) × 255`, mélange
+  source `DST_COLOR`, destination `ONE` (table `1400cd9b0`), puis une seconde passe avec `r − 1`.
+- `r_filtering` : défaut « 1 » (filtre 3 points).
+
 ## Restant à étudier (au moment d'implémenter, avec le projet Ghidra conservé)
 
 - Paramètres exacts des specials 6, 22, 30, 66 et 67 (RE et EX divergent) — phase 4.
-- Formules de luminosité (`g_brightness`, `r_brightness`) — phase 2 ; calcul de `uFogNear` et
+- Calcul de `uFogNear` et
   `uFogFar` (bloc `PostProcess_DoomFog`, structure enregistrée en `14018b0a0` / `14018b260`) à partir
   du `fogfactor` des SKYDEFS — phase 5.
 - Musique : traitement des événements de boucle MIDI (`FF 7F`) et usage de DOOMSND.DLS — phase 7.

@@ -640,3 +640,43 @@ toucher / à la mort (`0x40`, `0x80`, phase 4), aspect vert des objets nightmare
 - Lancement sans `-iwad` : sélecteur sans fenêtre d'assertion. Non-régression : Doom, Doom II,
   Heretic, Hexen, Strife et Strife Veteran Edition, sans erreur.
 - Test de l'utilisateur : validé (« Test OK »).
+
+### Article de Kaiser (30/11/2026)
+
+Avant l'étape 2.4, l'utilisateur a signalé l'article de Kaiser sur les différences entre Doom64EX
+2.5 et le remaster Kex. Lu en entier, avec les notes de la mise à jour Kex de 2022 ; résumé et
+conséquences dans [analyses.md](analyses.md), § 6. À retenir : Doom64EX n'est jamais une référence
+de comportement à lui seul (Kex a corrigé lumières, minutage des scripts, vitesses de plateformes,
+nuages) ; Kex a un second réglage de luminosité qui éclaircit tout l'écran.
+
+### Étape 2.4a — Couleurs des secteurs et des murs (30/11/2026)
+
+**But** : remplacer la pleine lumière provisoire par les couleurs de Doom 64.
+
+**Vérification dans Kex** : table de lumières (256 gris + LIGHTS) recalculée par `140160a00` avec le
+facteur `(g_brightness + 100) / 100`, **`g_brightness` valant 50 par défaut** (couleurs × 1,5, en
+valeur HSV pour les couleurs) ; dégradés des murs lus dans `1401854a0`. Second réglage
+`r_brightness` (1,0 par défaut) : couche qui **double** la clarté de l'image 3D, prévue en 2.4b.
+Détail : [specs.md](specs.md) § 12, [kex/kex-notes.md](kex/kex-notes.md).
+
+**Ce qui a changé**
+- Chargeur : table de lumières de la carte (`Doom64Lights`), 5 couleurs par secteur
+  (`Doom64SectorLights`) et drapeaux Doom 64 de chaque ligne (`Doom64LineFlags`), gardés dans le
+  niveau (`g_levellocals.h`) pour les effets de lumière à venir.
+- Nouveau module `src/playsim/doom64/` : `d64_defs.h` (drapeaux de ligne Doom 64) et
+  `d64_colors.cpp` : `D64_UpdateColors` calcule les couleurs (facteur de luminosité, conversion HSV
+  comme Kex) et les donne aux secteurs (`SpecialColors` : sol, plafond, objets, haut et bas des
+  murs) et aux murs (couleurs propres à chaque section d'UZDoom) : sans BLENDING, couleur des objets ;
+  avec BLENDING, dégradé du haut vers le bas du secteur, limité à la section avec
+  BLENDFULLTOP / BLENDFULLBOTTOM, inversé avec INVERSEBLEND. Rien n'a été changé dans le rendu :
+  il savait déjà faire tout cela.
+- Nouveau réglage `d64_brightness` (0 à 100, 50 par défaut comme Kex), appliqué immédiatement.
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement de compilation.
+- MAP01 : couleurs de Doom 64 (tons rouge-brun, grilles bleues) ; `d64_brightness 0` assombrit
+  l'image en direct. Image plus sombre que Kex : la couche de luminosité d'écran arrive en 2.4b.
+- Les 40 cartes se chargent sans nouveau message.
+- Lancement sans `-iwad` : sélecteur sans fenêtre d'assertion. Non-régression : Doom, Doom II,
+  Heretic, Hexen, Strife et Strife Veteran Edition, sans erreur.
+- Test de l'utilisateur : validé (« Test OK »).

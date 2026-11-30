@@ -284,6 +284,13 @@ Specials de secteur présents dans les cartes Kex : 1, 2, 3, 8, 9, 11, 13, 17, 1
 - **Sprites et arme** : couleur « objets », ou blanc s'ils sont en pleine lumière.
 - **Luminosité** : facteur = réglage du menu (0-100) + 100, ou 300 avec l'amplificateur de lumière
   (décroît de 4 par tic) ; gris `min(255, i × facteur / 100)`, couleurs ajustées en valeur (HSV).
+  **Kex** [Ghidra] : réglage `g_brightness`, **50 par défaut** (facteur 1,5), facteur
+  `(max(g_brightness, amplificateur) + 100) / 100` ; couleurs converties en HSV flottant, valeur
+  multipliée puis plafonnée à 1, retour en RVB par troncature. Kex ajoute un second réglage,
+  `r_brightness` (0 à 2, **1,0 par défaut**) : après l'image 3D et avant l'interface, un rectangle
+  gris `min(r, 1) × 255` couvre l'écran avec le mélange `couleur_écran × gris + couleur_écran`, soit
+  **× (1 + r)** (deux passes au-delà de 1) ; par défaut, l'image 3D est donc **deux fois plus
+  claire** (saturée à 255).
 - **Brouillard** : noir, « FogNear » 985 (ciel E : 975, couleur (48, 16, 8) ; ciel G : 995 ; ciel H :
   975, couleur (0, 64, 64)). Courbe N64 :
   `f = clamp(((1.004211 − 16.0337 / z) × 500 + 500 − FogNear) / (1000 − FogNear), 0, 1)`, plein à 3808.

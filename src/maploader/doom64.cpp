@@ -20,14 +20,17 @@
 ** Step 2.1 loads the geometry: vertices, sectors with their flat textures,
 ** lines with the flags shared with Doom and sides with their textures.
 ** Step 2.2 adds the wall drawing rules of the Kex engine (docs/doom64/
-** specs.md, section 12), step 2.3 the things. Colours, specials and the
-** other line flags follow in the next steps.
+** specs.md, section 12), step 2.3 the things, step 2.4 the sector colours
+** (applied by src/playsim/doom64/d64_colors.cpp). Specials and the other
+** line flags follow in the next steps.
 **
 */
 
 #include "maploader.h"
 #include "actor.h"
 #include "colorspace.h"
+#include "d64_colors.h"
+#include "d64_defs.h"
 #include "d64_textures.h"
 #include "engineerrors.h"
 #include "g_levellocals.h"
@@ -100,9 +103,6 @@ static_assert(sizeof(mapthing64_t) == 14, "DOOM 64 thing record must be 14 bytes
 static constexpr uint32_t D64_ML_DOOMFLAGS = ML_BLOCKING | ML_BLOCKMONSTERS | ML_TWOSIDED | ML_DONTPEGTOP |
 	ML_DONTPEGBOTTOM | ML_SECRET | ML_SOUNDBLOCK | ML_DONTDRAW | ML_MAPPED;
 
-static constexpr uint32_t D64_ML_DRAWMASKED = 0x200;	// draws the middle texture of a two-sided line
-static constexpr uint32_t D64_ML_BLOCKALL = 0x800;		// blocks all movement: players, monsters and missiles
-
 // Texture list entry 1 (BLANK) marks a wall section that is not drawn.
 static constexpr unsigned D64_TEX_BLANK = 1;
 
@@ -172,8 +172,10 @@ void MapLoader::LoadDoom64Vertexes(MapData *map)
 // MapLoader :: LoadDoom64Sectors
 //
 // Same initialisation as LoadSectors. DOOM 64 sectors have no light level:
-// their light comes from their colours (step 2.4), so they are full bright
-// until then.
+// their light comes from their 5 colours (light table entries, kept in
+// Level->Doom64SectorLights and applied by D64_UpdateColors). Their light
+// level stays at 255 so that UZDoom does not darken those colours; the
+// DOOM 64 light effects add to it (phase 4).
 //
 //===========================================================================
 
@@ -183,6 +185,7 @@ void MapLoader::LoadDoom64Sectors(MapData *map)
 	Level->sectors.Alloc(numsectors);
 	Level->extsectors.Alloc(numsectors);
 	memset(&Level->sectors[0], 0, numsectors * sizeof(sector_t));
+	Level->Doom64SectorLights.Resize(numsectors * D64_NUMSECTORLIGHTS);
 
 	const int defSeqType = (Level->flags & LEVEL_SNDSEQTOTALCTRL) ? 0 : -1;
 
@@ -202,6 +205,10 @@ void MapLoader::LoadDoom64Sectors(MapData *map)
 		ss->SetTexture(sector_t::floor, D64Texture(LittleShort(ms->floorpic)), false);
 		ss->SetTexture(sector_t::ceiling, D64Texture(LittleShort(ms->ceilingpic)), false);
 		ss->lightlevel = 255;
+		for (int c = 0; c < D64_NUMSECTORLIGHTS; c++)
+		{
+			Level->Doom64SectorLights[i * D64_NUMSECTORLIGHTS + c] = LittleShort(ms->colors[c]);
+		}
 		ss->special = 0;
 		Level->tagManager.AddSectorTag(i, LittleShort(ms->tag));
 		ss->thinglist = nullptr;
@@ -296,6 +303,7 @@ void MapLoader::LoadDoom64LineDefs(MapData *map)
 	memset(&Level->lines[0], 0, numlines * sizeof(line_t));
 
 	AllocateSideDefs(map, sidecount);
+	Level->Doom64LineFlags.Resize(numlines);
 
 	line_t *ld = &Level->lines[0];
 	maplinedef64_t *mld = mldf;
@@ -306,6 +314,7 @@ void MapLoader::LoadDoom64LineDefs(MapData *map)
 		ld->portaltransferred = UINT_MAX;
 
 		const uint32_t flags = LittleLong(mld->flags);
+		Level->Doom64LineFlags[i] = flags;
 		// Line flags. The wall rules follow the Kex engine (docs/doom64/specs.md, section 12):
 		// a masked middle texture repeats over the whole opening, and DONTPEGTOP without
 		// DONTPEGBOTTOM aligns the middle texture to height 0 instead of the ceiling.
@@ -510,6 +519,41 @@ int MapLoader::LoadDoom64Things(MapData *map)
 
 //===========================================================================
 //
+// MapLoader :: LoadDoom64Lights
+//
+// Light table of the map: entries 0-255 are greys, the next ones come from
+// the LIGHTS lump (6 bytes each: red, green, blue, unused, tag). The tags
+// are used by light specials (phase 4).
+//
+//===========================================================================
+
+struct maplight64_t
+{
+	uint8_t r, g, b, pad;
+	int16_t tag;
+};
+static_assert(sizeof(maplight64_t) == 6, "DOOM 64 light record must be 6 bytes");
+
+void MapLoader::LoadDoom64Lights(MapData *map)
+{
+	auto data = map->Read(ML_LIGHTS);
+	const unsigned numlights = data.Size() / sizeof(maplight64_t);
+	auto ml = (const maplight64_t *)data.Data();
+
+	auto &table = Level->Doom64Lights;
+	table.Resize(256 + numlights);
+	for (unsigned i = 0; i < 256; i++)
+	{
+		table[i] = PalEntry(255, i, i, i);
+	}
+	for (unsigned i = 0; i < numlights; i++)
+	{
+		table[256 + i] = PalEntry(255, ml[i].r, ml[i].g, ml[i].b);
+	}
+}
+
+//===========================================================================
+//
 // MapLoader :: LoadDoom64Map
 //
 // Called by LoadLevel instead of the Doom format loaders. The DOOM 64 nodes
@@ -526,6 +570,8 @@ void MapLoader::LoadDoom64Map(MapData *map)
 	LoadDoom64SideDefs(map);
 	FinishLoadingLineDefs();
 	FinishLoadingDoom64Sides();
+	LoadDoom64Lights(map);
+	D64_UpdateColors(Level);
 	const int retained = LoadDoom64Things(map);
 	ForceNodeBuild = true;
 
