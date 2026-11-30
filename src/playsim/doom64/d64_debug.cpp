@@ -169,3 +169,32 @@ CCMD(d64_viewline)
 	mo->Vel.Zero();
 	Printf("Line %u viewed from (%g, %g)\n", n, pos.X, pos.Y);
 }
+
+//==========================================================================
+//
+// d64_sector <sector number>
+//
+// Shows the floor and ceiling heights of a sector and its mover, if any.
+//
+//==========================================================================
+
+CCMD(d64_sector)
+{
+	auto Level = primaryLevel;
+	if (argv.argc() < 2 || Level == nullptr)
+	{
+		Printf("Usage: d64_sector <sector number>\n");
+		return;
+	}
+	const unsigned n = (unsigned)atoi(argv[1]);
+	if (n >= Level->sectors.Size())
+	{
+		Printf("Sector %u does not exist (%u sectors).\n", n, Level->sectors.Size());
+		return;
+	}
+	const sector_t &sec = Level->sectors[n];
+	const DObject *mover = sec.ceilingdata != nullptr ? (const DObject *)sec.ceilingdata.Get() : (const DObject *)sec.floordata.Get();
+	Printf("Sector %u: floor %g (%s), ceiling %g, special %d, mover %s\n", n, sec.CenterFloor(),
+		TexName(sec.GetTexture(sector_t::floor)).GetChars(), sec.CenterCeiling(), sec.special,
+		mover != nullptr ? mover->GetClass()->TypeName.GetChars() : "-");
+}

@@ -922,6 +922,7 @@ set (PCH_SOURCES
 	playsim/doom64/d64_colors.cpp
 	playsim/doom64/d64_debug.cpp
 	playsim/doom64/d64_doors.cpp
+	playsim/doom64/d64_movers.cpp
 	playsim/doom64/d64_specials.cpp
 	playsim/doom64/d64_switches.cpp
 	menu/doommenu.cpp

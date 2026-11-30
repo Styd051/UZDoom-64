@@ -914,3 +914,44 @@ décider) sons des mécanismes.
 - 40 cartes chargées ; Doom II : interrupteurs inchangés ; sélecteur sans fenêtre d'assertion ;
   non-régression : Doom, Doom II, Heretic, Hexen, Strife et Strife Veteran Edition, sans erreur.
 - Test de l'utilisateur : validé (captures des trois interrupteurs de MAP01, identiques à Kex).
+
+### Étape 2.5c — Sols, plafonds, escaliers, plateformes et écraseurs (30/11/2026)
+
+**Vérifications avant de coder** (Kex, Ghidra) : plafonds (`140154c40`) et sols (`14015d040`)
+identiques à RE, sauf le special 37, qui prend la texture et le special du voisin dont le sol est
+à la hauteur d'arrivée (règle de Doom ; RE prend le premier voisin). L'écraseur 141, lancé à 4,
+repart à 2 en bas et garde cette vitesse ; 25 et 44 passent à 0,25 quand quelque chose les bloque ;
+6 ne ralentit pas ; 44 ne blesse pas. Notes dans [kex/kex-notes.md](kex/kex-notes.md) et
+[specs.md](specs.md) § 10.
+
+**Choix** : les mécanismes d'UZDoom s'écartent de Doom 64 sur plusieurs points (ralentissement de
+l'écrasement à 1/8, vitesse du 141 après son premier cycle, sol écraseur qui avance dans ce qu'il
+écrase, plusieurs mécanismes par secteur, sons en boucle) et les macros de la phase 4 ont besoin
+de types qu'ils n'ont pas. Les mécanismes Doom 64 sont donc écrits dans nos fichiers, sur le
+modèle de la porte de la 2.5a, en suivant RE et Kex ; le code commun d'UZDoom n'est pas modifié.
+
+**Ce qui a changé**
+- `src/playsim/doom64/d64_movers.cpp` : base `DDoom64Mover` (un seul mécanisme par secteur, sol
+  et plafond ensemble ; plan bloqué ramené à sa place, comme `T_MovePlane`), sols
+  (`DDoom64Floor` : 5, 19, 30, 36, 37, 38, 56, 58, 59, 119), escaliers (8 : marches de 8 à 1,5 ;
+  100 : marches de 16 à 6), plafonds et écraseurs (`DDoom64Ceiling` : 6, 25, 43, 44, 141, arrêt
+  57 et reprise), plateformes (`DDoom64Plat` : 10, 22, 53, 66, 67, 121, 122, 123, arrêt 54 et
+  reprise), avec les sons de RE (noms Doom pour l'instant, muets en Doom 64 jusqu'aux sons) ; tous
+  sauvegardés avec la partie. La porte de la 2.5a utilise maintenant la même base.
+- Commande de test `d64_sector <n>` : hauteurs, texture du sol, special et mécanisme d'un secteur.
+- Différence connue : UZDoom arrête un sol qui monte au niveau du plafond ; Doom 64 le laisse
+  passer (cas sans objet dans les cartes testées).
+
+**Résultats** (hauteurs relevées tic par tic avec `d64_sector`)
+- Compilation : 0 erreur, 0 avertissement de compilation.
+- MAP01 : ascenseurs 853 (vitesse 8, attente 90, retour) et 119 (vitesse 16, sauvegarde et
+  chargement pendant le mouvement), sol 225 (38, vitesse 3) ; porte split inchangée (ouverte à
+  4 / 124, attente 120 tics). MAP22 : escalier 8 (12, 20 … 52). MAP12 : escalier 100 (144 … 192),
+  special 37 (texture CASFL20 → CASFL10 du voisin à −8). MAP05 : écraseur 6 (4 dans les deux
+  sens). MAP32 : écraseur 25 (2), arrêt par 57 puis reprise ; 141 (4 puis 2). MAP04 : plateforme
+  perpétuelle 53 (vitesse 2, attentes 90), arrêt 54 et reprise. MAP24 : 123 (16, attente,
+  retour). Specials des macros lancés à la console (`special Doom64_Special`) : 5, 22, 30, 43, 44,
+  56, 58, 59, 66, 67, 119 aux hauteurs attendues.
+- 40 cartes chargées ; sélecteur sans fenêtre d'assertion ; non-régression : Doom, Doom II,
+  Heretic, Hexen, Strife et Strife Veteran Edition, sans erreur.
+- Test de l'utilisateur : validé (ascenseurs de MAP01 et mécanismes essayés en jeu).

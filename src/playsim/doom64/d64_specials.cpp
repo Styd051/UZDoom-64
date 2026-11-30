@@ -35,6 +35,7 @@
 
 #include "d64_defs.h"
 #include "d64_doors.h"
+#include "d64_movers.h"
 #include "d64_specials.h"
 
 //==========================================================================
@@ -175,6 +176,41 @@ bool D64_ExecuteLineSpecial(FLevelLocals *Level, line_t *line, AActor *activator
 	case 108:	return D64_DoDoor(Level, tag, DDoom64Door::doorBlazeRaise);
 	case 109:	return D64_DoDoor(Level, tag, DDoom64Door::doorBlazeOpen);
 	case 110:	return D64_DoDoor(Level, tag, DDoom64Door::doorBlazeClose);
+
+	// Floors (speed 3 units per tic, turbo 12)
+	case 5:		return D64_DoFloor(Level, line, tag, DDoom64Floor::floorRaiseToLowestCeiling, 3);
+	case 19:	return D64_DoFloor(Level, line, tag, DDoom64Floor::floorLowerToHighest, 3);
+	case 30:	return D64_DoFloor(Level, line, tag, DDoom64Floor::floorRaiseToTexture, 3);
+	case 36:	return D64_DoFloor(Level, line, tag, DDoom64Floor::floorTurboLower, 12);
+	case 37:	return D64_DoFloor(Level, line, tag, DDoom64Floor::floorLowerAndChange, 3);
+	case 38:	return D64_DoFloor(Level, line, tag, DDoom64Floor::floorLowerToLowest, 3);
+	case 56:	return D64_DoFloor(Level, line, tag, DDoom64Floor::floorRaiseAndCrush, 3);
+	case 58:	return D64_DoFloor(Level, line, tag, DDoom64Floor::floorRaise24, 3);
+	case 59:	return D64_DoFloor(Level, line, tag, DDoom64Floor::floorRaise24AndChange, 3);
+	case 119:	return D64_DoFloor(Level, line, tag, DDoom64Floor::floorRaiseToNearest, 3);
+
+	// Stairs
+	case 8:		return D64_BuildStairs(Level, tag, 8, 1.5);
+	case 100:	return D64_BuildStairs(Level, tag, 16, 6);
+
+	// Ceilings and crushers (speed 2 units per tic, fast 4)
+	case 6:		return D64_DoCeiling(Level, tag, DDoom64Ceiling::ceilFastCrushAndRaise, 4);
+	case 25:	return D64_DoCeiling(Level, tag, DDoom64Ceiling::ceilCrushAndRaise, 2);
+	case 43:	return D64_DoCeiling(Level, tag, DDoom64Ceiling::ceilLowerToFloor, 2);
+	case 44:	return D64_DoCeiling(Level, tag, DDoom64Ceiling::ceilLowerAndCrush, 2);
+	case 57:	return D64_CeilingCrushStop(Level, tag);
+	case 141:	return D64_DoCeiling(Level, tag, DDoom64Ceiling::ceilSilentCrushAndRaise, 4);
+
+	// Platforms
+	case 10:	return D64_DoPlat(Level, line, tag, DDoom64Plat::platDownWaitUpStay, 0);
+	case 22:	return D64_DoPlat(Level, line, tag, DDoom64Plat::platRaiseToNearestAndChange, 0);
+	case 53:	return D64_DoPlat(Level, line, tag, DDoom64Plat::platPerpetualRaise, 0);
+	case 54:	return D64_StopPlat(Level, tag);
+	case 66:	return D64_DoPlat(Level, line, tag, DDoom64Plat::platRaiseAndChange, 24);
+	case 67:	return D64_DoPlat(Level, line, tag, DDoom64Plat::platRaiseAndChange, 32);
+	case 121:	return D64_DoPlat(Level, line, tag, DDoom64Plat::platBlazeDWUS, 0);
+	case 122:	return D64_DoPlat(Level, line, tag, DDoom64Plat::platUpWaitDownStay, 0);
+	case 123:	return D64_DoPlat(Level, line, tag, DDoom64Plat::platBlazeUWDS, 0);
 
 	default:
 		DPrintf(DMSG_NOTIFY, "DOOM 64 %s %d (line %d) is not supported yet\n",

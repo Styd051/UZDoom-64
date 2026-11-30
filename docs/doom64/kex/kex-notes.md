@@ -202,6 +202,15 @@ avec RE (`p_spec.c`, `p_doors.c`, `p_floor.c`, `p_ceilng.c`, `p_plats.c`, `p_tel
   plateforme à 1 / tic, + 24 / + 32, copie du sol (EX : descente-attente-montée) ; escaliers 1,5 et
   6 / tic, marches de 8 et 16 ; plateformes 2 (perpétuelle), 8, 16 (rapides), 1 (avec copie),
   attente 90 tics.
+- **Plafonds** (thinker `140154c40`, création `140154e50` et dans `14017a910`) : types 0 vers le
+  sol, 2 vers le sol + 8 sans dégâts (44), 3 écraseur (25), 4 rapide (6), 5 silencieux (141) ;
+  bloqué en descente : vitesse 0,25 pour les types 2 et 3 seulement ; en bas : types 3 et 5
+  repartent à **2** (le 141, lancé à 4, descend donc à 2 dès le deuxième cycle), type 4 garde 4 ;
+  en haut : les écraseurs redescendent. Son de mouvement tous les 8 tics, sauf le 141. Comme RE.
+- **Sols** (`14015d040`) : comme RE, sauf le **special 37** : texture et special pris au premier
+  voisin (lignes à double face) dont le sol est **à la hauteur d'arrivée**, comme Doom (RE prend
+  le premier voisin, quelle que soit sa hauteur) ; sans voisin trouvé, le special devient 0 à
+  l'arrivée. Son de mouvement tous les 4 tics.
 - **Sorties 52 / 124** : un thinker de délai lance la fin du niveau après `exitdelay` tics, lu dans
   le MAPINFO de la carte (15 pour 38 cartes, 120 pour 2) ; carte suivante = carte + 1 (52) ou
   `tag` (124).
@@ -225,8 +234,8 @@ avec RE (`p_spec.c`, `p_doors.c`, `p_floor.c`, `p_ceilng.c`, `p_plats.c`, `p_tel
 ## Restant à étudier (au moment d'implémenter, avec le projet Ghidra conservé)
 
 - Choix de la ligne à « utiliser » (`P_UseLines` : dans RE, une ligne à special devant le joueur
-  l'emporte sur un mur plus proche) et vitesse de l'écraseur 141 après son premier cycle (RE : 2) —
-  étape 2.5.
+  l'emporte sur un mur plus proche) — à voir avec les specials restants (la vitesse du 141 est
+  réglée : voir « Plafonds »).
 - Fondu d'entrée de niveau (RE : facteur de lumière 0 → luminosité + 100, + 2 par tic) — étape 2.5.
 - Calcul de `uFogNear` et
   `uFogFar` (bloc `PostProcess_DoomFog`, structure enregistrée en `14018b0a0` / `14018b260`) à partir

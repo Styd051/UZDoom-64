@@ -15,7 +15,7 @@
 
 #pragma once
 
-#include "dsectoreffect.h"
+#include "d64_movers.h"
 
 class AActor;
 struct FLevelLocals;
@@ -31,10 +31,9 @@ struct line_t;
 //
 //==========================================================================
 
-class DDoom64Door : public DMover
+class DDoom64Door : public DDoom64Mover
 {
-	DECLARE_CLASS(DDoom64Door, DMover)
-	HAS_OBJECT_POINTERS
+	DECLARE_CLASS(DDoom64Door, DDoom64Mover)
 public:
 	enum EDoorType
 	{
@@ -51,7 +50,6 @@ public:
 
 	void Serialize(FSerializer &arc);
 	void Tick();
-	void OnDestroy() override;
 
 	int GetDirection() const { return m_Direction; }
 	void SetDirection(int direction) { m_Direction = direction; }
@@ -67,8 +65,6 @@ protected:
 	int			m_Direction;		// 1 = opening, 0 = waiting, -1 = closing
 	int			m_TopWait;
 	int			m_TopCountdown;
-	TObjPtr<DInterpolation*> m_Interp_Ceiling;
-	TObjPtr<DInterpolation*> m_Interp_Floor;
 };
 
 bool D64_DoDoor(FLevelLocals *Level, int tag, DDoom64Door::EDoorType type);

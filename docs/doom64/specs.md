@@ -197,18 +197,18 @@ sol 3, plafond 2, porte 2 (rapide 8), plateforme 2 [RE].
 | 1 | porte manuelle « split » : ouvre au plafond voisin le plus bas − 4, attend 120 tics, referme ; abaisse aussi le sol au plus bas + 4 |
 | 2 / 3 / 4 | porte taggée : ouvrir / fermer / ouvrir-attendre-fermer |
 | 5 | sol jusqu'au plafond voisin le plus bas |
-| 6 | écraseur rapide (4/tic) jusqu'au sol + 8, répété |
+| 6 | écraseur rapide (4/tic dans les deux sens) jusqu'au sol + 8, répété, ne ralentit pas |
 | 8 | escalier, marches de 8, vitesse 1,5 |
 | 10 | plateforme descend-attend (90)-remonte, vitesse 8 |
 | 16 | ferme, attend 900 tics, rouvre |
 | 17 | stroboscope lent |
 | 19 | sol jusqu'au sol voisin le plus haut |
 | 22 | plateforme jusqu'au sol suivant + copie du sol (vitesse 1) |
-| 25 | écraseur 2/tic (0,25 pendant l'écrasement) |
+| 25 | écraseur 2/tic (0,25 pendant l'écrasement, 2 de nouveau en bas) |
 | 30 | Kex : déplacement de sol sans vitesse ni destination, le secteur reste occupé [Ghidra] (code absent de RE ; EX : sol jusqu'au suivant) ; utilisé par aucune carte |
 | 31 | porte manuelle : ouvrir |
 | 36 | sol turbo (12) jusqu'au plus haut + 8 |
-| 37 / 38 | sol jusqu'au plus bas (37 : + copie du sol et du special) |
+| 37 / 38 | sol jusqu'au plus bas (37 : + copie du sol et du special du voisin dont le sol est à la hauteur d'arrivée [Ghidra] ; RE : du premier voisin) |
 | 39 | téléport vers l'objet 14 de tid = tag (côté avant) |
 | 43 / 44 | plafond jusqu'au sol / jusqu'au sol + 8 |
 | 52 | sortie vers la carte suivante (15 tics) |
@@ -225,7 +225,7 @@ sol 3, plafond 2, porte 2 (rapide 8), plateforme 2 [RE].
 | 121 / 122 / 123 | plateformes rapides |
 | 124 | sortie secrète vers la carte `tag` (120 tics si `tag` ≥ 34 : finale) |
 | 125 | téléport pour monstres seulement |
-| 141 | écraseur silencieux 4/tic |
+| 141 | écraseur silencieux, 4/tic à la première descente puis 2/tic [Ghidra] |
 | 200 / 201 | caméra suiveuse / fixe (tid) |
 | 202 | fléchettes depuis les lanceurs (2050) de tid = tag |
 | 203 / 204 | attente de `tag` tics / `macrointeger = tag` |

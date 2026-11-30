@@ -41,12 +41,7 @@ static const char *const D64_SND_CLOSE = "doors/dr1_clos";
 static const char *const D64_SND_BLAZEOPEN = "doors/dr2_open";
 static const char *const D64_SND_BLAZECLOSE = "doors/dr2_clos";
 
-IMPLEMENT_CLASS(DDoom64Door, false, true)
-
-IMPLEMENT_POINTERS_START(DDoom64Door)
-	IMPLEMENT_POINTER(m_Interp_Ceiling)
-	IMPLEMENT_POINTER(m_Interp_Floor)
-IMPLEMENT_POINTERS_END
+IMPLEMENT_CLASS(DDoom64Door, false, false)
 
 //==========================================================================
 //
@@ -57,10 +52,6 @@ IMPLEMENT_POINTERS_END
 void DDoom64Door::Construct(sector_t *sector, EDoorType type, double speed, double topheight, double bottomheight, int direction)
 {
 	Super::Construct(sector);
-	sector->floordata = sector->ceilingdata = this;
-	m_Interp_Ceiling = sector->SetInterpolation(sector_t::CeilingMove, true);
-	m_Interp_Floor = sector->SetInterpolation(sector_t::FloorMove, true);
-
 	m_Type = type;
 	m_Speed = speed;
 	m_TopHeight = topheight;
@@ -69,21 +60,6 @@ void DDoom64Door::Construct(sector_t *sector, EDoorType type, double speed, doub
 	m_Direction = direction;
 	m_TopWait = D64_DOORWAIT;
 	m_TopCountdown = 0;
-}
-
-void DDoom64Door::OnDestroy()
-{
-	if (m_Interp_Ceiling != nullptr)
-	{
-		m_Interp_Ceiling->DelRef();
-		m_Interp_Ceiling = nullptr;
-	}
-	if (m_Interp_Floor != nullptr)
-	{
-		m_Interp_Floor->DelRef();
-		m_Interp_Floor = nullptr;
-	}
-	Super::OnDestroy();
 }
 
 void DDoom64Door::Serialize(FSerializer &arc)
@@ -96,9 +72,7 @@ void DDoom64Door::Serialize(FSerializer &arc)
 		("closedheight", m_ClosedHeight)
 		("direction", m_Direction)
 		("topwait", m_TopWait)
-		("topcountdown", m_TopCountdown)
-		("interp_ceiling", m_Interp_Ceiling)
-		("interp_floor", m_Interp_Floor);
+		("topcountdown", m_TopCountdown);
 }
 
 void DDoom64Door::PlayDoorSound(const char *sound) const
@@ -146,9 +120,9 @@ void DDoom64Door::Tick()
 
 	case -1:	// closing
 	{
-		const EMoveResult ceiling = sec->MoveCeiling(m_Speed, sec->ceilingplane.PointToDist(sec->centerspot, m_ClosedHeight), -1, -1, false);
+		const EMoveResult ceiling = MoveCeilingTo(m_Speed, m_ClosedHeight, false, -1);
 		const EMoveResult floor = sec->CenterFloor() == m_ClosedHeight ? EMoveResult::pastdest :
-			sec->MoveFloor(m_Speed, sec->floorplane.PointToDist(sec->centerspot, m_ClosedHeight), -1, 1, false);
+			MoveFloorTo(m_Speed, m_ClosedHeight, false, 1);
 
 		if (ceiling == EMoveResult::pastdest && floor == EMoveResult::pastdest)
 		{
@@ -189,9 +163,9 @@ void DDoom64Door::Tick()
 
 	case 1:		// opening
 	{
-		const EMoveResult ceiling = sec->MoveCeiling(m_Speed, sec->ceilingplane.PointToDist(sec->centerspot, m_TopHeight), -1, 1, false);
+		const EMoveResult ceiling = MoveCeilingTo(m_Speed, m_TopHeight, false, 1);
 		const EMoveResult floor = sec->CenterFloor() == m_BottomHeight ? EMoveResult::pastdest :
-			sec->MoveFloor(m_Speed, sec->floorplane.PointToDist(sec->centerspot, m_BottomHeight), -1, -1, false);
+			MoveFloorTo(m_Speed, m_BottomHeight, false, -1);
 
 		if (ceiling == EMoveResult::pastdest && floor == EMoveResult::pastdest)
 		{
@@ -214,18 +188,6 @@ void DDoom64Door::Tick()
 		break;
 	}
 	}
-}
-
-//==========================================================================
-//
-// A sector already moved by a thinker cannot start another one: DOOM 64
-// keeps a single mover per sector, for the floor and the ceiling together.
-//
-//==========================================================================
-
-static bool D64_SectorBusy(const sector_t *sec)
-{
-	return sec->floordata != nullptr || sec->ceilingdata != nullptr;
 }
 
 static void D64_StartDoorSound(sector_t *sec, const char *sound)
@@ -253,9 +215,8 @@ bool D64_DoDoor(FLevelLocals *Level, int tag, DDoom64Door::EDoorType type)
 		if (D64_SectorBusy(sec)) continue;
 		done = true;
 
-		vertex_t *spot;
 		const double ceiling = sec->CenterCeiling();
-		double top = FindLowestCeilingSurrounding(sec, &spot) - D64_DOORLIP;
+		double top = D64_LowestCeilingSurrounding(sec) - D64_DOORLIP;
 		double speed = D64_DOORSPEED;
 		int direction = 1;
 		const char *sound = nullptr;
@@ -341,10 +302,9 @@ bool D64_ManualDoor(FLevelLocals *Level, line_t *line, AActor *activator, int nu
 		line->special = 0;	// a door that stays open is used once
 	}
 
-	vertex_t *spot;
 	const double floor = sec->CenterFloor();
-	const double top = FindLowestCeilingSurrounding(sec, &spot) - D64_DOORLIP;
-	double bottom = FindLowestFloorSurrounding(sec, &spot);
+	const double top = D64_LowestCeilingSurrounding(sec) - D64_DOORLIP;
+	double bottom = D64_LowestFloorSurrounding(sec);
 	if (bottom != floor) bottom += D64_DOORLIP;
 
 	Level->CreateThinker<DDoom64Door>(sec, type, blaze ? D64_BLAZEDOORSPEED : D64_DOORSPEED, top, bottom, 1);
