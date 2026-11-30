@@ -732,3 +732,37 @@ MAPINFO Kex). L'écart restant de hauteur des yeux (41 contre 56) viendra avec l
 - Lancement sans `-iwad` : sélecteur sans fenêtre d'assertion. Non-régression : Doom, Doom II,
   Heretic, Hexen, Strife et Strife Veteran Edition, sans erreur.
 - Test de l'utilisateur : validé par comparaison de captures avec Kex (grilles, zombies derrière les barreaux, proportions).
+
+### Étape 2.4d — Taille et hauteur de vue du joueur (30/11/2026)
+
+**Origine** : sur de nouvelles captures comparées à Kex, l'utilisateur a remarqué que le joueur
+paraissait tout petit à côté des barils et des zombies, et que la vue n'était pas celle de Kex.
+
+**Vérification** : la classe joueur provisoire était celle de Doom (rayon 16, taille 56, yeux à 41).
+Doom 64 : **yeux à 56, rayon 19, taille 64** dans RE (`p_local.h`, `MT_PLAYER`), Doom64EX
+(`p_local.h`, `info.cc`) et Kex (`P_CalcHeight` et table des objets lus dans l'exécutable). Le
+moteur de DZDoom garde le joueur Doom ; ses valeurs Doom 64 étaient dans ses données de jeu
+séparées, absentes de nos sources. À noter pour la phase 3 : propriétés d'échelle des sprites
+d'arme de DZDoom (`Weapon.ResH` / `ResW`) et règle de réapparition « Jaguar » à vérifier dans RE.
+
+**Ce qui a changé**
+- Nouvelle classe `Doom64Player : DoomPlayer` (`wadsrc/static/zscript/actors/doom64/
+  doom64player.zs`) : `Radius 19`, `Height 64`, `Player.ViewHeight 56`, le reste comme Doom
+  jusqu'à la phase 3 ; choisie par `playerclasses` dans `mapinfo/doom64.txt` (Doom 64 seulement).
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement de compilation ; scripts compilés sans erreur.
+- MAP01 : la vue du départ correspond à la capture Kex (verrière à la même place, sol bleuté de la
+  verrière visible au pied du mur du fond). Les 40 cartes se chargent sans nouveau message.
+- Lancement sans `-iwad` : sélecteur sans fenêtre d'assertion. Non-régression : Doom, Doom II,
+  Heretic, Hexen, Strife et Strife Veteran Edition, sans erreur.
+- Reste différent : l'arme, plus grande et plus basse dans Kex (sprites d'arme Doom 64, phase 3).
+- Test de l'utilisateur : validé par comparaison de captures avec Kex (baril, cage et panneau de l'ordinateur à la même taille et à la même place).
+
+### Distribution jouable de DZDoom (30/11/2026)
+
+L'utilisateur a ajouté la version compilée de DZDoom avec ses données (`Master Edition [GEC]_V2`).
+Analyse en lecture seule résumée dans [analyses.md](analyses.md), § 4 : elle confirme les étapes
+2.4c (pixels carrés) et 2.4d (joueur à rayon 19, taille 64, yeux à 56) et donne des pistes pour les
+phases 3 à 7. Rappel confirmé avec l'utilisateur : UZDoom-64 doit se lancer comme Kex avec
+DOOM64.WAD, Doom64.kpf et DOOMSND.DLS de la version achetée du jeu (étape 1.7 prévue).

@@ -14,6 +14,8 @@ gameinfo
 	// The DOOM 64 maps mark the sky with the textures F_SKYA to F_SKYK; the map loader gives all of
 	// them this sky flat (provisional: the sky definitions of SKYDEFS follow in phase 5).
 	skyflatname = "F_SKYA"
+	// Provisional DOOM 64 player: the Doom player with the DOOM 64 size and view height (phase 3 completes it).
+	playerclasses = "Doom64Player"
 }
 
 // Map defaults (they also apply to the maps of the Kex MAPINFO). DOOM 64 has square pixels: no 1.2

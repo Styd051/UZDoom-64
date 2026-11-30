@@ -107,6 +107,32 @@ commit `b93aef4` (base de la branche `doom64`) et peuvent bouger avec les mises 
 - **Licence** : mélange hérité de GZDoom 1.9.1 ; voir [legal/provenance.md](legal/provenance.md)
   pour ce qui est réutilisable.
 
+### Distribution jouable « Master Edition [GEC] V2 » (analysée le 30/11/2026)
+
+Version compilée de DZDoom avec ses données (dossier local de l'utilisateur, hors dépôt) :
+- `SourcePort/` : `gzdoom.exe` (DZDoom), `gzdoom.pk3` (paquet moteur), lumières, brightmaps,
+  bibliothèques (FMOD Ex, FluidSynth, OpenAL), `licenses.zip` (licences de GZDoom 1.9.1).
+- `Doom64.Bat` lance `gzdoom.exe -config ../doom64/doom64.ini -file ../doom64/DOOM64.pk3` ; même
+  principe pour PSX Doom et Final Doom.
+- `Doom64/DOOM64.pk3` : le jeu **converti depuis la cartouche N64** (2018, sans Lost Levels) :
+  33 cartes UDMF (espace `zdoom` + clés GEC : couleurs `color_*`, dégradés `use_multicolors` /
+  `peg_upper_wall_color` / `peg_lower_wall_color`, `dont_peg_middle`, miroirs `uv_wrap_*`,
+  interrupteurs `switchx*` / `checkfloorhgt`, défilements, `sky_hack_console`, `no_rendermidtex`…),
+  acteurs DECORATE, macros réécrites dans `ACS/DOOM64.acs` (32 scripts), graphismes, sons, musiques,
+  et les définitions MAPINFO, GAMEINFO, GLDEFS (ciels), PAGEDEFS (intro), D64CAST (finale),
+  SBARINFO (HUD 320×240), MENUDEF, SNDINFO, REVERBS, LOCKDEFS. `DOOMSND.SF2` : banque d'instruments
+  de la musique (147 programmes).
+- **Confirme nos choix** : joueur `D64DoomPlayer` à rayon 19, taille 64, yeux à 56 (étape 2.4d) ;
+  `PixelRatio = 1.0` (2.4c) ; `dont_peg_middle` = milieu ancré à la hauteur 0 comme notre 2.2 (DZDoom
+  : murs à une face seulement, sans le décalage vertical ; nous suivons Kex) ; `TicRate30`,
+  `scalefriction = 0.90518` (`0xD200 / 0xE800`).
+- **Servira plus tard** (valeurs à revérifier dans RE et Kex) : déplacements du joueur
+  (`ForwardMove`, `SideMove`, `MoveBob`, `AttackZOffset 12`, pas de déplacement en l'air), sprites
+  d'arme dessinés dans un écran virtuel 320×240 (`Weapon.ResW 320`, `ResH 241`), formule de dégâts
+  `FBF_D64FORMULA`, scripts ACS (macros), ciels `skyconsole`, HUD, intro, finale, échos, volumes.
+- **Licence** : ces données GEC n'ont pas de licence (idées et valeurs seulement) ; le contenu
+  issu de la cartouche (cartes, images, sons, banque SF2) n'entre jamais dans le dépôt.
+
 ## 5. Données Kex
 
 **DOOM64.WAD** (IWAD, 1668 lumps) :

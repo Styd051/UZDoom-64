@@ -125,6 +125,8 @@ version "5.0.0"
 #include "zscript/actors/doom/weaponbfg.zs"
 #include "zscript/actors/doom/dehacked.zs"
 
+#include "zscript/actors/doom64/doom64player.zs"
+
 #include "zscript/actors/doom/id24/id24gore.zs"
 #include "zscript/actors/doom/id24/id24nature.zs"
 #include "zscript/actors/doom/id24/id24tech.zs"
