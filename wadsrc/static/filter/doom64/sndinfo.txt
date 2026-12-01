@@ -1,0 +1,65 @@
+/****************************************************************************/
+/*																			*/
+/* DOOM 64 SOUNDS (UZDoom-64)												*/
+/*																			*/
+/****************************************************************************/
+
+// Read after the Doom SNDINFO (filter game-doomchex), so the names below
+// replace the Doom sounds, which DOOM64.WAD does not have.
+//
+// The sounds are the WAV lumps of the DOOM 64 Kex remaster (DOOM64.WAD,
+// DS_START to DS_END). The Kex engine plays its sound n from the n-th lump
+// after DS_START: NOSOUND is sound 0, SFX_033 sound 1, so sound n is lump
+// SFX_<n + 32> (sound 92 is SFX_0124). Its numbers are not those of the sound
+// lists of DOOM64-RE and Doom64EX: the mechanisms below were read where the
+// Kex engine plays them (see docs/doom64/kex/kex-notes.md, "Sons").
+//
+// Volume: the Kex engine scales each sound by its own factor,
+// 2 - 10^(t / 120) capped at 1, t read from a table of the executable.
+// Distance: full volume up to 200 units, silent from 1700, cubic in between;
+// the engine builds this curve itself (sound/d64_sound.cpp).
+
+$rolloff * custom 200 1700
+
+//===========================================================================
+//
+// Player
+//
+//===========================================================================
+
+// Locked door, or a switch out of reach (Kex sound 92, same audio as
+// SFX_057, the landing "oof").
+$playersound	player	male	*usefail	SFX_0124
+$playersound	player	female	*usefail	SFX_0124
+$playersound	player	other	*usefail	SFX_0124
+$volume	*usefail	0.741
+
+//===========================================================================
+//
+// Doors, platforms, floors and ceilings
+//
+//===========================================================================
+
+doors/dr1_open		SFX_047		// Kex sound 15
+doors/dr1_clos		SFX_048		// 16
+doors/dr2_open		SFX_108		// 76, fast doors
+doors/dr2_clos		SFX_109		// 77
+$volume	doors/dr2_open	0.901
+$volume	doors/dr2_clos	0.901
+
+plats/pt1_strt		SFX_045		// 13
+plats/pt1_stop		SFX_046		// 14
+plats/pt1_mid		SFX_049		// 17, every 8 tics while a floor or ceiling moves
+$volume	plats/pt1_strt	0.741
+$volume	plats/pt1_stop	0.741
+$volume	plats/pt1_mid	0.557
+
+//===========================================================================
+//
+// Switches and teleporters
+//
+//===========================================================================
+
+switches/normbutn	SFX_050		// 18
+switches/exitbutn	SFX_051		// 19, exits 52 and 124
+misc/teleport		SFX_058		// 26, both teleport fogs

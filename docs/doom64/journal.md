@@ -284,7 +284,8 @@ Doom64EX et DZDoom ; détail dans `specs.md` § 5, `kex/kex-notes.md` § 8 et `a
   Doom E1M1, Heretic E1M1 et Hexen MAP01 se chargent, sans erreur.
 - Constat pour plus tard : la règle des marqueurs doublés d'UZDoom prend aussi `DS_START`/`DS_END`
   (sons de Doom 64) pour des marqueurs de sprites (`S_START`) ; à corriger avec les sons (les WAV
-  doivent être trouvés par SNDINFO).
+  doivent être trouvés par SNDINFO). *Corrigé à l'étape 2.5f : ce constat était faux.
+  `IsMarker` ne confond pas `DS_START` avec `S_START`, et SNDINFO trouve bien les lumps `SFX_…`.*
 - Test de l'utilisateur : validé (« Test OK »).
 
 ### Étape 1.3b — ANIMDEFS au format Kex (29/11/2026)
@@ -812,8 +813,8 @@ téléport pour les joueurs rapides, messages de clé de `Doom64.kpf`. Dans les 
 560 lignes de portes manuelles ouvrent des portes « split » (le bas de la porte descend), 9 lignes
 « tir » sont à double face, et la ligne 999 (MAP20, MAP33) ne lance que des macros (reportée en
 phase 4). Découpage retenu : 2.5a déclenchement et portes, 2.5b interrupteurs et tirs, 2.5c sols,
-plafonds, escaliers et plateformes, 2.5d téléports et sorties, 2.5e fondu d'entrée, 2.5f (à
-décider) sons des mécanismes.
+plafonds, escaliers et plateformes, 2.5d téléports et sorties, 2.5e fondu d'entrée, 2.5f sons des
+mécanismes.
 
 ### Étape 2.5a — Déclenchement des specials et portes (30/11/2026)
 
@@ -1026,3 +1027,59 @@ d'entrée »).
 - 40 cartes chargées ; sélecteur sans fenêtre d'assertion ; non-régression : Doom, Doom II,
   Heretic, Hexen, Strife et Strife Veteran Edition, sans erreur.
 - Test de l'utilisateur : validé (fondu au début des cartes, pas de fondu au chargement d'une sauvegarde).
+
+### Étape 2.5f — Sons des mécanismes (01/12/2026)
+
+**Questions de l'utilisateur avant de commencer** : UZDoom sait-il lire les sons WAV de
+DOOM64.WAD ? (Kex utilise FMOD ; la musique est en MIDI avec DOOMSND.DLS.) Réponse : oui, ce sont
+des WAV PCM 16 bits mono à 22 050 Hz, le format le plus simple ; UZDoom les décode avec
+**libsndfile** (`sndfile.dll`, chargée à l'exécution), livrée avec les versions officielles
+d'UZDoom mais absente de notre compilation locale. FMOD est propriétaire : UZDoom utilise OpenAL
+Soft (sortie 3D), libsndfile (décodage) et ZMusic (musique). La musique avec DOOMSND.DLS reste pour
+la phase 7.
+
+**Vérifications avant de coder** (Kex, Ghidra ; RE, EX, DZDoom)
+- Kex joue son son n depuis le n-ième lump après `DS_START` (`SFX_<n + 32>`), mais **ses numéros
+  ne sont pas ceux de l'énumération de RE et Doom64EX** : la porte est le son 15 dans Kex
+  (`SFX_047`), `sfx_doorup` = 17 dans RE (ce qui donnerait `SFX_049`, le bruit de mouvement de
+  0,26 s). Correspondance relevée à chaque appel de son des mécanismes dans Kex, puis recoupée
+  avec DZDoom : les durées des lumps choisis par Kex sont exactement celles des sons nommés de
+  DZDoom (`SNDDORUP`, `SNDPSTRT`, `SNDSWCH1`, `SNDTELPT`…). Doom64EX joue les sons par la banque
+  SF2 avec l'énumération de RE : sans rapport avec les lumps de Kex.
+- Kex : volume plein sous 200 unités, rien au-delà de 1700, **courbe cubique** entre les deux
+  (RE : linéaire) ; volume propre à chaque son (table de l'exécutable). Détails dans
+  [kex/kex-notes.md](kex/kex-notes.md), « Sons ».
+- La note de l'étape 1.3 sur `DS_START` était fausse (voir plus haut) : aucun correctif de
+  marqueur n'est nécessaire.
+
+**Ce qui a changé**
+- `wadsrc/static/filter/doom64/sndinfo.txt` (lu seulement avec DOOM64.WAD, après le SNDINFO de
+  Doom) : portes `doors/dr1_open` `SFX_047`, `doors/dr1_clos` `SFX_048`, portes rapides
+  `doors/dr2_open` `SFX_108` et `doors/dr2_clos` `SFX_109` ; plateformes `plats/pt1_strt`
+  `SFX_045`, `plats/pt1_stop` `SFX_046`, mouvement `plats/pt1_mid` `SFX_049` ; interrupteurs
+  `switches/normbutn` `SFX_050` et `switches/exitbutn` `SFX_051` ; téléport `misc/teleport`
+  `SFX_058` ; `*usefail` du joueur (clé manquante, plaque hors de portée) `SFX_0124`. Volumes de
+  Kex (`$volume` 0,741 / 0,557 / 0,901) et atténuation `$rolloff * custom 200 1700`.
+- `src/sound/d64_sound.cpp` : courbe d'atténuation de Kex, construite par le moteur en mode
+  Doom 64 si aucun lump `SNDCURVE` n'est chargé (accroche dans `S_Init`, `s_doomsound.cpp`).
+- `d64_sound <son> [distance]` (`d64_debug.cpp`) : lump joué, volume et atténuation d'un son.
+- Compilation locale : `sndfile.dll` (libsndfile 1.2.2 win64, archive officielle, même SHA-256
+  que la CI d'UZDoom) copiée dans `build\` (hors du dépôt), comme `soft_oal.dll`.
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement de compilation.
+- `d64_sound` : chaque nom pointe sur le lump attendu, avec son volume ; atténuation 1 jusqu'à
+  200, 0,976 à 201, 0,496 à 500, 0,118 à 950, 0 à partir de 1400 (arrondis de Kex) ; les 11 sons
+  se chargent (`developer 3`). Sans `sndfile.dll`, aucun ne se charge : c'est bien libsndfile qui
+  les décode.
+- MAP01 : porte 55 (ouverture puis fermeture), interrupteur 762 (bouton + porte rapide), ascenseur
+  119 et sol 853 (départ, arrêt), sol 225 (mouvement), téléport 257, sortie 1166 : chacun charge
+  son son.
+- Doom II : sons et atténuation inchangés (`DSDOROPN`, atténuation Doom 200–1200).
+- 40 cartes chargées ; sélecteur sans fenêtre d'assertion ; non-régression : Doom, Doom II,
+  Heretic, Hexen, Strife et Strife Veteran Edition, sans erreur.
+- Restent pour plus tard : son des corps écrasés (`SFX_055`) et de l'atterrissage (`SFX_057`) avec
+  les acteurs (phase 3) ; origine des sons de secteur (Kex : centre du secteur, UZDoom : point le
+  plus proche) et réverbération par secteur (phase 7) ; la distance d'UZDoom est en 3D, celle de
+  Kex en 2D.
+- Test de l'utilisateur : validé (« Test OK », sons des mécanismes écoutés sur MAP01).

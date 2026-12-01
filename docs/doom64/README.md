@@ -24,6 +24,12 @@ de mettre les trois fichiers dans un des dossiers de recherche d'UZDoom (par exe
 `uzdoom.exe`) ou d'ajouter leur dossier sous `[IWADSearch.Directories]` dans `uzdoom.ini`, puis de
 choisir « DOOM 64 » dans le sélecteur (ou de lancer `uzdoom -iwad <dossier>/DOOM64.WAD`).
 
+**Sons** : les sons de `DOOM64.WAD` sont des fichiers WAV, décodés par la bibliothèque libsndfile
+(`sndfile.dll` sous Windows), livrée avec les versions officielles d'UZDoom. Pour une compilation
+locale, copier `bin/sndfile.dll` de l'archive `libsndfile-1.2.2-win64.zip` (publication officielle
+de libsndfile, celle de la CI d'UZDoom) à côté de `uzdoom.exe`, comme `soft_oal.dll` (OpenAL Soft).
+Sans elle, le jeu tourne mais reste muet.
+
 ## Documents
 
 | Document | Contenu |

@@ -419,11 +419,18 @@ Specials de secteur présents dans les cartes Kex : 1, 2, 3, 8, 9, 11, 13, 17, 1
   double à cause des blocs de plateforme. Les noms de cartes restent en anglais dans les cinq
   langues (sauf un en allemand). Codes `/u`, `/d`… = pictogrammes des menus Kex.
 
-## 15. Audio [données] [RE] [EX]
+## 15. Audio [données] [RE] [EX] [Kex]
 
-- Son n = lump WAV `SFX_%03d` avec n + 32 (n = 92 → `SFX_0124` ; 0 = `NOSOUND`), 22 050 Hz [données].
-- Volume plein sous 200 unités, puis `127 × (1700 − d) / 1500` ; envoi de réverbération 16 / 32
-  selon les flags du secteur [RE].
+- Son n **de Kex** = lump WAV `SFX_%03d` avec n + 32 (n = 92 → `SFX_0124` ; 0 = `NOSOUND`),
+  PCM 16 bits mono 22 050 Hz [données] [Kex]. Les numéros de Kex ne sont **pas** ceux de
+  l'énumération de RE / EX (`sfx_doorup` = 17 dans RE, porte = 15 dans Kex → `SFX_047`) : table des
+  mécanismes dans [kex/kex-notes.md](kex/kex-notes.md), « Sons ». UZDoom-64 : SNDINFO
+  `filter/doom64/sndinfo.txt` (étape 2.5f) ; lecture des WAV par libsndfile.
+- Distance : RE : volume plein sous 200 unités, puis `127 × (1700 − d) / 1500` (linéaire) ; Kex :
+  mêmes bornes, mais `v × (v / 127)²` (cubique) [Kex] ; UZDoom-64 suit Kex (`$rolloff * custom 200
+  1700`, courbe construite par `sound/d64_sound.cpp`). Volume propre à chaque son (Kex,
+  `2 − 10^(t / 120)`) → `$volume` du SNDINFO. Envoi de réverbération 16 / 32 selon les flags du
+  secteur [RE] (phase 7).
 - Musique : 24 fichiers MIDI ; les numéros de programme sont des **instruments Doom 64 (non General
   MIDI)**, joués avec `DOOMSND.DLS` ; chaque piste boucle avec les méta-événements `FF 7F 02 00 23`
   (point de boucle) et `FF 7F 04 00 20 xx xx` (saut) [données] [EX].

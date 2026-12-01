@@ -47,6 +47,7 @@ relevés ci-dessous priment sur EX.
 | `14017dfb0` | `P_AddSectorSpecial` |
 | `140155910` / `1401565c0` / `140157c80` | parseurs SKYDEFS / MAPINFO / ANIMDEFS |
 | `1401933e0` / `140193cf0` / `140193180` | DOOMSND.DLS / musique (`DM_START`) / sons (`DS_START`) |
+| `1401953d0` / `140194a50` / `140195480` / `140193960` | sons : jouer depuis une origine / démarrer un son / volume et panoramique selon la distance / volume du canal |
 | `140031050` | variable `p_fixlineskips` (« compat_collision ») |
 | `14002bd00`, `140030740`, `140032820` | variables de luminosité (`g_brightness`, `r_brightness`) |
 
@@ -245,6 +246,54 @@ avec RE (`p_spec.c`, `p_doors.c`, `p_floor.c`, `p_ceilng.c`, `p_plats.c`, `p_tel
   (`P_Start` après `G_DoLoadGame`) ; DZDoom refait le fondu (compteur remis à 0 par
   `P_SpawnSpecials`, non sauvegardé).
 - Constantes lues dans l'exécutable : pas 2,0 (`140423268`), 100,0 (`140423380`).
+
+## Sons (étape 2.5f)
+
+- Moteur audio : **FMOD** (`s_seq.cpp`), propriétaire ; UZDoom-64 utilise OpenAL Soft, libsndfile
+  (décodage des WAV) et ZMusic. Les 93 lumps entre `DS_START` et `DS_END` sont des WAV PCM 16 bits
+  mono à 22 050 Hz (`NOSOUND` : vide, 44 100 Hz), blocs `fmt ` et `data` seulement.
+- **Numérotation** : `140194a50` joue le son n depuis le lump d'indice « `DS_START` + 1 + n »
+  (nom + « .wav ») ; `140193180` les précharge dans cet ordre. Donc `NOSOUND` = 0, `SFX_033` = 1…
+  son n = `SFX_<n + 32>`, de 0 à 92 (`SFX_0124`). Les vibrations des manettes
+  (`tactile/SFX_0xx.bnvib`) portent le nom du lump joué au même endroit (pistolet : son 5 et
+  `SFX_037`).
+- **Ces numéros ne sont pas ceux de l'énumération de RE et Doom64EX** (`sounds.h`, `sfx_None` = 0
+  à `sfx_rectsit` = 92) : mêmes numéros pour les premiers sons d'armes, puis des décalages (portes :
+  15 / 16 dans Kex, 17 / 18 pour `sfx_doorup` / `sfx_doordown` ; portes rapides : 76 / 77 contre 79
+  / 80) et des sons placés ailleurs (« oof » de clé ou d'utilisation impossible : 92, copie exacte
+  de `SFX_057`). La règle « numéro RE + 32 » ne vaut pas pour les lumps de Kex. Recoupement : les
+  durées des lumps choisis par Kex sont celles des sons nommés de DZDoom (`SNDDORUP` 1,312 s,
+  `SNDSWCH1` 0,650 s, `SNDTELPT` 1,631 s…, extraits de la ROM à 11 025 Hz).
+- Sons des mécanismes (numéros passés à `1401953d0`) :
+
+  | Mécanisme | RE | Kex | Lump | Durée | Où (Kex) |
+  |---|---|---|---|---|---|
+  | porte : ouverture / fermeture | `sfx_doorup` / `sfx_doordown` | 15 / 16 | `SFX_047` / `SFX_048` | 1,312 / 1,579 s | `140159e60`, `140159b80`, `14015a1d0` |
+  | porte rapide : ouverture / fermeture | `sfx_door2up` / `sfx_door2dwn` | 76 / 77 | `SFX_108` / `SFX_109` | 0,499 / 0,459 s | idem |
+  | plateforme : départ / arrêt | `sfx_pstart` / `sfx_pstop` | 13 / 14 | `SFX_045` / `SFX_046` | 1,176 / 0,546 s | `140165890`, `1401656c0` |
+  | sol ou plafond en mouvement (tous les 8 tics) | `sfx_secmove` | 17 | `SFX_049` | 0,258 s | `140154c40`, `1401656c0` |
+  | interrupteur / interrupteur de sortie (52, 124) | `sfx_switch1` / `sfx_switch2` | 18 / 19 | `SFX_050` / `SFX_051` | 0,650 / 0,419 s | `14017a910` |
+  | téléport (au départ et à l'arrivée) | `sfx_telept` | 26 | `SFX_058` | 1,631 s | `14017e880` |
+  | clé manquante, plaque hors de portée | `sfx_oof`, `sfx_noway` | 92 | `SFX_0124` | 0,372 s | `14017a910`, `140160f30` |
+  | atterrissage (phase 3) | `sfx_oof` | 25 | `SFX_057` | 0,372 s | `14017ff70` |
+  | corps écrasé (phase 3) | `sfx_slop` | 23 | `SFX_055` | 1,007 s | `1401555f0` |
+  | apparition par le special 224 (phase 4) | `sfx_spawn` | 10 | `SFX_042` | 0,508 s | `14017a910` |
+
+- **Distance** (`140195480`, origine et auditeur en 2D) : distance approchée
+  `max(|dx|, |dy|) + min(|dx|, |dy|) / 2` ; au-delà de 1700, le son n'est pas joué ; sous 200,
+  volume 127 ; entre les deux, `v = (1700 − d) × 127 / 1500` (entier) puis `v × (v / 127)²` en
+  virgule fixe 16.16 : **courbe cubique** (RE : linéaire). Volume 0 → son non joué. Le panoramique
+  vient de l'angle vers la source (128 au centre). Les sons du joueur lui-même ou sans origine sont
+  à 127, au centre.
+- **Volume propre à chaque son** : table de 93 entrées de 16 octets en `1403ec9f0` (flottant `t`,
+  drapeau de boucle, début et fin de boucle) ; à l'initialisation (`1401933e0`), facteur
+  `2 − 10^(t / 120)` borné à [0, 1] (constantes `140423268` = 2, `140423300` = 10, `14042338c` =
+  120). Volume du canal (`140193960`) = volume de distance / 128 × 0,85 × facteur. Exemples :
+  `t` = 12 → 0,741 (plateformes, « oof ») ; 19,1 → 0,557 (mouvement) ; 4,9 → 0,901 (portes
+  rapides) ; 0 → 1 (portes, interrupteurs, téléport). Deux sons bouclent : 80 (`SFX_112`, échantillons
+  6852 à 94720) et 83 (`SFX_115`, 8100 à 68940).
+- Au plus 5 copies d'un même son démarrées au même tic, et un son ne prend pas plus de la moitié
+  des canaux. Réverbération : drapeaux 1 / 2 du secteur de l'origine (phase 7).
 
 ## Luminosité (étape 2.4)
 

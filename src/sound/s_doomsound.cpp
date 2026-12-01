@@ -55,6 +55,7 @@
 #include "v_draw.h"
 #include "v_font.h"
 #include "vm.h"
+#include "d64_sound.h"
 
 // EXTERNAL DATA DEFINITIONS -------------------------------------------------
 
@@ -210,6 +211,10 @@ void S_Init()
 	{
 		curve.Resize(fileSystem.FileLength(curvelump));
 		fileSystem.ReadFile(curvelump, curve.Data());
+	}
+	else if (gameinfo.flags & GI_DOOM64)
+	{
+		D64_MakeSoundCurve(curve);	// [UZDoom-64] DOOM 64 has one too, built from the Kex engine's formula.
 	}
 	soundEngine->Init(curve);
 }

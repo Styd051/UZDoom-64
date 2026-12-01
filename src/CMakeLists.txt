@@ -834,6 +834,7 @@ set (PCH_SOURCES
 	sound/s_advsound.cpp
 	sound/s_sndseq.cpp
 	sound/s_doomsound.cpp
+	sound/d64_sound.cpp
 	serializer_doom.cpp
 	scriptutil.cpp
 	st_stuff.cpp

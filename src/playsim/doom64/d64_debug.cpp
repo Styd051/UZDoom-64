@@ -23,6 +23,8 @@
 #include "p_spec.h"
 #include "p_local.h"
 #include "actor.h"
+#include "filesystem.h"
+#include "s_sound.h"
 
 static FString TexName(FTextureID id)
 {
@@ -198,4 +200,43 @@ CCMD(d64_sector)
 	Printf("Sector %u: floor %g (%s), ceiling %g, special %d, mover %s, floor colour %06x\n", n, sec.CenterFloor(),
 		TexName(sec.GetTexture(sector_t::floor)).GetChars(), sec.CenterCeiling(), sec.special,
 		mover != nullptr ? mover->GetClass()->TypeName.GetChars() : "-", (uint32_t)sec.SpecialColors[sector_t::floor] & 0xffffff);
+}
+
+//==========================================================================
+//
+// d64_sound <sound name> [distance]
+//
+// Shows the lump a sound plays (for the player, a player sound such as
+// *usefail), its SNDINFO volume and its distance attenuation.
+//
+//==========================================================================
+
+CCMD(d64_sound)
+{
+	if (argv.argc() < 2 || soundEngine == nullptr)
+	{
+		Printf("Usage: d64_sound <sound name> [distance]\n");
+		return;
+	}
+	const FSoundID id = S_FindSound(argv[1]);
+	if (!id.isvalid())
+	{
+		Printf("Sound %s does not exist.\n", argv[1]);
+		return;
+	}
+	const sfxinfo_t *sfx = soundEngine->GetSfx(id);
+	FSoundID played = id;
+	AActor *mo = players[consoleplayer].mo;
+	if (sfx->UserData.Size() > 0 && (sfx->UserData[0] & SND_PlayerReserve) && mo != nullptr) played = S_FindSkinnedSound(mo, id);
+	const sfxinfo_t *playedsfx = soundEngine->GetSfx(played);
+	const int lump = playedsfx != nullptr ? playedsfx->lumpnum : -1;
+
+	const FRolloffInfo *rolloff = &sfx->Rolloff;
+	if (rolloff->MinDistance == 0 && playedsfx != nullptr) rolloff = &playedsfx->Rolloff;
+	if (rolloff->MinDistance == 0) rolloff = &soundEngine->GlobalRolloff();
+	const float distance = argv.argc() > 2 ? (float)atof(argv[2]) : 0.f;
+
+	Printf("Sound %s: lump %s, volume %g, rolloff type %d from %g to %g, distance %g -> %.4f\n", argv[1],
+		lump >= 0 ? fileSystem.GetFileShortName(lump) : "-", sfx->Volume, rolloff->RolloffType, rolloff->MinDistance,
+		rolloff->MaxDistance, distance, soundEngine->GetRolloff(rolloff, distance));
 }
