@@ -1166,3 +1166,34 @@ dans des pages de 1024 × 1024 ; la N64 le fait en matériel, Doom64EX et DZDoom
 - Test de l'utilisateur : validé. Captures aux mêmes endroits dans les deux moteurs : porte de
   départ de MAP01 (motif en Z), porte bleue de MAP01 (X et cadre), porte à interrupteur de MAP02
   (motif octogonal, plaque à flèche vers le bas non retournée) ; même sens de répétition que Kex.
+
+---
+
+## Mise à jour depuis UZDoom après la phase 2 (02/12/2026)
+
+- `trunk` avancé en rapide sur `UZDoom/UZDoom:trunk` (`4b3f20bda`), puis **fusionné** (sans rebase)
+  dans `doom64`. Dix commits amont (heiko123abc, 27-30/11/2026) : nouveaux réglages de
+  compatibilité `compat_nosoulceilbounce`, `compat_hitscanswitches`, `compat_monsterprojlines`,
+  `compat_infinitemelee`, `compat_boomuseblocking`, `compat_boomscrollstrict`,
+  `compat_nocountlost` (désactivés par défaut, activés par les préréglages de compatibilité Doom,
+  Boom et MBF et par le lump `COMPLVL`), lecture du
+  lump `COMPLVL` corrigée, poussée du vent corrigée (mode MBF seulement), Mikoportals. Sans effet
+  sur Doom 64 : le mode Doom 64 n'active aucun de ces réglages.
+- **Un conflit** (`src/doomdata.h`) : UZDoom a ajouté `ML2_PASSUSE` (`0x4`) et
+  `ML2_STATIC_SPECIAL` (`0x8`), les valeurs de nos drapeaux de la 2.2. Nos drapeaux passent en haut
+  du mot : `ML2_MIDTEX_WORLDALIGN` = `0x20000000`, `ML2_NOMISSINGTEXFILL` = `0x40000000`, loin des
+  drapeaux qu'UZDoom ajoute par le bas. Sans ce changement, toutes les lignes Doom 64 auraient
+  été vues comme « avec special » par la nouvelle règle d'utilisation de Boom. Sauvegardes non
+  touchées : ces drapeaux sont posés au chargement et jamais modifiés, donc pas écrits.
+- Compilation : 0 erreur, 0 avertissement de compilation.
+- Tests (Vulkan) : captures de la 2.6b refaites et comparées pixel par pixel. MAP01 (lignes 54,
+  131, 32, 31, 87) et MAP02 (1288) sont identiques, hors texte de la console. MAP03 varie d'un
+  lancement à l'autre : deux lancements du nouveau moteur diffèrent autant entre eux qu'avec la
+  capture de la 2.6b ; images semblables à l'œil. Plaque de MAP02 (GLES) identique. `d64_line 1288` affiche
+  `flags2 40000000`. 40 cartes chargées sans erreur ; sélecteur sans fenêtre d'assertion ;
+  non-régression : Doom, Doom II (même image que la 2.6b), Heretic, Hexen, Strife et Strife
+  Veteran Edition, sans erreur.
+- Note sur les tests : le test GLES de la 2.6b avait enregistré `vid_preferbackend=2` dans la
+  configuration de test ; les 40 cartes et la non-régression de la 2.6b ont donc tourné en GLES.
+  Vulkan est remis par défaut dans la configuration de test.
+- Test de l'utilisateur : validé.
