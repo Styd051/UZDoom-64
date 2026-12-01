@@ -59,6 +59,27 @@ enum : uint16_t
 	D64_SPECIAL_REPEAT			= 0x8000,	// can be activated again
 };
 
+// Sector flags of the DOOM 64 map format (16 bits).
+enum : uint16_t
+{
+	D64_MS_REVERB				= 0x0001,
+	D64_MS_REVERBHEAVY			= 0x0002,
+	D64_MS_LIQUIDFLOOR			= 0x0004,
+	D64_MS_SYNCSPECIALS			= 0x0008,
+	D64_MS_SCROLLFAST			= 0x0010,	// floor or ceiling scrolls 3 times faster
+	D64_MS_SECRET				= 0x0020,
+	D64_MS_DAMAGEX5				= 0x0040,
+	D64_MS_DAMAGEX10			= 0x0080,
+	D64_MS_DAMAGEX20			= 0x0100,
+	D64_MS_HIDESSECTOR			= 0x0200,
+	D64_MS_SCROLLCEILING		= 0x0400,
+	D64_MS_SCROLLFLOOR			= 0x0800,	// the floor scrolls and pushes the player
+	D64_MS_SCROLLLEFT			= 0x1000,	// towards the west
+	D64_MS_SCROLLRIGHT			= 0x2000,	// towards the east
+	D64_MS_SCROLLUP				= 0x4000,	// towards the north
+	D64_MS_SCROLLDOWN			= 0x8000,	// towards the south
+};
+
 // Sector colours: indices in the light table of the map.
 enum
 {

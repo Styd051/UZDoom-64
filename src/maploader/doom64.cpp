@@ -31,6 +31,7 @@
 #include "colorspace.h"
 #include "d64_colors.h"
 #include "d64_defs.h"
+#include "d64_scroll.h"
 #include "d64_specials.h"
 #include "d64_textures.h"
 #include "engineerrors.h"
@@ -187,6 +188,7 @@ void MapLoader::LoadDoom64Sectors(MapData *map)
 	Level->extsectors.Alloc(numsectors);
 	memset(&Level->sectors[0], 0, numsectors * sizeof(sector_t));
 	Level->Doom64SectorLights.Resize(numsectors * D64_NUMSECTORLIGHTS);
+	Level->Doom64SectorFlags.Resize(numsectors);
 
 	const int defSeqType = (Level->flags & LEVEL_SNDSEQTOTALCTRL) ? 0 : -1;
 
@@ -210,6 +212,7 @@ void MapLoader::LoadDoom64Sectors(MapData *map)
 		{
 			Level->Doom64SectorLights[i * D64_NUMSECTORLIGHTS + c] = LittleShort(ms->colors[c]);
 		}
+		Level->Doom64SectorFlags[i] = (uint16_t)LittleShort(ms->flags);
 		ss->special = 0;
 		Level->tagManager.AddSectorTag(i, LittleShort(ms->tag));
 		ss->thinglist = nullptr;
@@ -571,6 +574,7 @@ void MapLoader::LoadDoom64Map(MapData *map)
 	FinishLoadingDoom64Sides();
 	LoadDoom64Lights(map);
 	D64_StartFadeIn(Level);		// the light comes up from black (replaced by the saved state when loading a game)
+	D64_SpawnScrollers(Level);	// scrolling walls, floors and ceilings (idem)
 	const int retained = LoadDoom64Things(map);
 	ForceNodeBuild = true;
 

@@ -53,7 +53,7 @@ Les cartes Kex n'utilisent que les bits `0x1`-`0x200` [données].
 | `0x1000` | THINGTRIGGER | les monstres peuvent activer le special |
 | `0x2000` / `0x4000` | SWITCHX02 / X04 | étage de la texture d'interrupteur (`0x2000` haut, `0x4000` bas, `0x6000` milieu) |
 | `0x8000` / `0x10000` | SWITCHX08 / CHECKFLOORHEIGHT | position de la plaque d'interrupteur |
-| `0x20000`…`0x100000` | SCROLL RIGHT / LEFT / UP / DOWN | défilement de la texture |
+| `0x20000`…`0x100000` | SCROLL RIGHT / LEFT / UP / DOWN | défilement du côté avant : décalage X + 1 / − 1, Y + 1 / − 1 par tic [Ghidra] |
 | `0x200000` / `0x400000` | BLENDFULLTOP / BLENDFULLBOTTOM | dégradé de couleur non interpolé |
 | `0x800000` | BLENDING | dégradé de couleur sur les murs |
 | `0x1000000` | TRIGGERFRONT | ne se déclenche que de l'avant vers l'arrière |
@@ -126,7 +126,7 @@ Les cartes Kex utilisent les flags jusqu'à `0xC7FFFFFF` [données].
 | `0x40` / `0x80` / `0x100` | dégâts de 5 / 10 / 20 PV tous les 32 tics |
 | `0x200` | caché sur l'automap texturée |
 | `0x400` / `0x800` | défilement du plafond / du sol |
-| `0x1000` / `0x2000` / `0x4000` / `0x8000` | défilement gauche / droite / haut / bas (pousse le joueur de `0x1000` par tic) |
+| `0x1000` / `0x2000` / `0x4000` / `0x8000` | défilement vers l'ouest / l'est / le nord / le sud, 1 unité par tic (3 si rapide) ; un sol défilant pousse le joueur au sol de 0,125 unité par tic de vitesse (0,375 si rapide) [Ghidra] ; UZDoom-64 : étape 2.6a |
 
 ## 7. Géométrie [données] [RE]
 
@@ -322,7 +322,8 @@ Specials de secteur présents dans les cartes Kex : 1, 2, 3, 8, 9, 11, 13, 17, 1
   (`r_filtering` = 1), sinon texel le plus proche (décalé de −0,25 texel). HUD sans filtrage par
   défaut (`st_hudlinearfilter` = 0). Détail : [kex/kex-shaders.md](kex/kex-shaders.md).
 - **Miroirs** (HMIRROR / VMIRROR) [données] : répétition en miroir de la coordonnée de texture,
-  `uv += ((1 − |fract(uv / 2) × 2 − 1|) − uv) × flip`.
+  `uv += ((1 − |fract(uv / 2) × 2 − 1|) − uv) × flip`. En miroir vertical, Kex ajoute une hauteur
+  de texture au décalage Y de la section haute et du milieu ancré en bas [Ghidra].
 - **Projection** : 90°, 4:3, sans Z-buffer (tri de l'arrière vers l'avant).
 - **Alignement** [RE] [Ghidra] : comme Doom pour le haut et le bas (les hauteurs de texture divisent
   128). Milieu : avec DONTPEGBOTTOM, ancré en bas ; sinon avec DONTPEGTOP, **ancré à la hauteur 0 du
@@ -354,8 +355,9 @@ Specials de secteur présents dans les cartes Kex : 1, 2, 3, 8, 9, 11, 13, 17, 1
   dégradé. RE la place 2 unités devant le mur, Kex sans décalage (pas de tampon de profondeur).
   Dans les cartes [données] : 348 lignes à plaque (209 milieu, 129 basses, 9 hautes, 1 milieu
   double face). Doom64EX et DZDoom placent la plaque autrement (d'après `SWITCHMASK`).
-- **Sols liquides** : texture + 1 défilant à + 0,5 par tic, puis le sol à alpha 160 avec les
-  décalages inversés.
+- **Sols liquides** : Kex [Ghidra] : la texture du sol, opaque, décalée en X d'un compteur
+  (+ 0,5 par tic), puis la texture + 1 à l'alpha 160 décalée en Y du même compteur en sens inverse.
+  RE : couches inversées (texture + 1 opaque, puis le sol à l'alpha 160).
 - **Ciels** (SKYDEFS) : nuages 64×64 `couleur × texture + dégradé`, avec tonnerre ; images 256 de
   large répétées 4 fois par tour ; feu 64×64 mis à jour un tic sur deux ; vide = couleur unie ;
   fondu du logo EVIL pour MAP33.

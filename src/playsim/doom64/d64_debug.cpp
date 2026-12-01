@@ -71,9 +71,10 @@ CCMD(d64_line)
 	{
 		const side_t *side = line.sidedef[i];
 		if (side == nullptr) continue;
-		Printf("  side %d (#%d): sector %d, top %s, mid %s, bottom %s, flags %04x\n", i, side->Index(), side->sector->Index(),
+		Printf("  side %d (#%d): sector %d, top %s, mid %s, bottom %s, flags %04x, offsets %g %g\n", i, side->Index(), side->sector->Index(),
 			TexName(side->GetTexture(side_t::top)).GetChars(), TexName(side->GetTexture(side_t::mid)).GetChars(),
-			TexName(side->GetTexture(side_t::bottom)).GetChars(), side->Flags);
+			TexName(side->GetTexture(side_t::bottom)).GetChars(), side->Flags, side->GetTextureXOffset(side_t::mid),
+			side->GetTextureYOffset(side_t::mid));
 	}
 
 	int count = 0;
@@ -200,6 +201,28 @@ CCMD(d64_sector)
 	Printf("Sector %u: floor %g (%s), ceiling %g, special %d, mover %s, floor colour %06x\n", n, sec.CenterFloor(),
 		TexName(sec.GetTexture(sector_t::floor)).GetChars(), sec.CenterCeiling(), sec.special,
 		mover != nullptr ? mover->GetClass()->TypeName.GetChars() : "-", (uint32_t)sec.SpecialColors[sector_t::floor] & 0xffffff);
+	Printf("  DOOM 64 flags %04x, floor offsets %g %g, ceiling offsets %g %g\n",
+		n < Level->Doom64SectorFlags.Size() ? Level->Doom64SectorFlags[n] : 0,
+		sec.GetXOffset(sector_t::floor), sec.GetYOffset(sector_t::floor), sec.GetXOffset(sector_t::ceiling),
+		sec.GetYOffset(sector_t::ceiling));
+}
+
+//==========================================================================
+//
+// d64_player
+//
+// Shows where the player is, the speed and whether the player stands on the
+// floor of the sector (as the DOOM 64 sector effects require).
+//
+//==========================================================================
+
+CCMD(d64_player)
+{
+	AActor *mo = players[consoleplayer].mo;
+	if (mo == nullptr) return;
+	const sector_t *sec = mo->Sector;
+	Printf("Player at (%g, %g, %g), speed (%g, %g, %g), sector %d%s\n", mo->X(), mo->Y(), mo->Z(), mo->Vel.X, mo->Vel.Y,
+		mo->Vel.Z, sec->Index(), mo->isAtZ(sec->floorplane.ZatPoint(mo)) ? ", on its floor" : "");
 }
 
 //==========================================================================

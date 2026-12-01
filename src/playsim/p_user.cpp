@@ -62,6 +62,7 @@
 #include "serialize_obj.h" // IWYU pragma: keep
 #include "serializer_doom.h"
 #include "vm.h"
+#include "d64_scroll.h"
 
 extern int paused;
 
@@ -1688,6 +1689,8 @@ void P_PlayerThink (player_t *player)
 		VMValue param = player->mo;
 		VMCall(func, &param, 1, nullptr, 0);
 	}
+
+	D64_PlayerInSpecialSector(player);	// [UZDoom-64] scrolling floors push the player
 
 	if (BobType == PSPB_2D)
 		P_BobWeapon(player);

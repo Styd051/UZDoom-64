@@ -545,6 +545,7 @@ public:
 	TArray<PalEntry> Doom64Lights;			// light table: 256 greys, then the colours of the LIGHTS lump
 	TArray<uint16_t> Doom64SectorLights;	// 5 light table entries per sector (D64_LIGHT_FLOOR...)
 	TArray<uint32_t> Doom64LineFlags;		// DOOM 64 flags of each line
+	TArray<uint16_t> Doom64SectorFlags;		// DOOM 64 flags of each sector (D64_MS_...)
 
 	// Maintain single and multi player starting spots.
 	TArray<FPlayerStart> deathmatchstarts;

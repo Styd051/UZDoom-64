@@ -1083,3 +1083,49 @@ la phase 7.
   plus proche) et réverbération par secteur (phase 7) ; la distance d'UZDoom est en 3D, celle de
   Kex en 2D.
 - Test de l'utilisateur : validé (« Test OK », sons des mécanismes écoutés sur MAP01).
+
+### Étape 2.6 — Défilements et miroirs : analyse (01/12/2026)
+
+Comparaison de Kex (Ghidra), RE, Doom64EX et DZDoom ; notes dans
+[kex/kex-notes.md](kex/kex-notes.md), « Défilements, miroirs et sols liquides ».
+- Murs défilants : côté avant, 1 unité par tic dans les quatre moteurs (RE masque le décalage dans
+  0-127, sans effet visible sur les données ; Kex le replie à ± 1024).
+- Sols et plafonds défilants : 1 unité par tic, 3 si rapide ; poussée du **joueur seul**, au sol,
+  de 0,125 unité par tic de vitesse (0,375 si rapide) dans Kex, RE et EX ; DZDoom pousse tous les
+  objets avec le « carry » de Boom (non retenu).
+- Miroirs : shader dans Kex, miroir matériel sur N64, `GL_MIRRORED_REPEAT` dans EX et DZDoom ; Kex
+  et EX ajoutent une hauteur de texture au décalage Y de certaines sections en miroir vertical.
+- Données : 511 lignes défilantes (22 cartes), 103 secteurs défilants, 5 485 lignes en miroir (37
+  cartes), 283 sols liquides (25 cartes, dès MAP07) ; aucune sidedef partagée.
+- Découpage : 2.6a défilements et poussée ; 2.6b miroirs ; sols liquides en phase 5.
+
+### Étape 2.6a — Murs, sols et plafonds défilants, poussée du joueur (01/12/2026)
+
+**Ce qui a changé**
+- Le chargeur garde les flags de secteur Doom 64 (`Level->Doom64SectorFlags`, constantes
+  `D64_MS_…` dans `d64_defs.h`).
+- `src/playsim/doom64/d64_scroll.cpp` : au chargement d'une carte Doom 64, un scroller d'UZDoom
+  (`DScroller`, interpolé et sauvegardé) pour le côté avant de chaque ligne défilante (toutes ses
+  sections) et pour chaque sol ou plafond défilant, avec les pas de Kex. UZDoom applique les
+  décalages des sols comme Kex (`u = x + décalage X`, `v = −y + décalage Y`) : mêmes sens.
+- Poussée du joueur : à chaque tic, un joueur exactement au sol d'un secteur à sol défilant prend
+  0,125 unité par tic de vitesse (0,375 si rapide) dans le sens du défilement (accroche dans
+  `P_PlayerThink`). Monstres et objets ne sont pas poussés.
+- Commandes de test : `d64_line` affiche les décalages du côté, `d64_sector` les flags Doom 64 et
+  les décalages du sol et du plafond, nouvelle commande `d64_player` (position, vitesse, au sol).
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement de compilation.
+- MAP01 : murs 449 (haut), 450 (gauche), 452 (droite), 456 (bas) : décalage de + 30 / − 30 en 30
+  tics dans le bon sens ; tapis 49 (est) et 50 (nord) : sol décalé de − 30 en X / + 30 en Y. Joueur
+  posé sur le tapis 49 : vitesse vers l'est + 0,113, 0,216, 0,309, 0,393… puis environ 1,1 unité par
+  tic (la friction est encore celle de Doom ; physique du joueur Doom 64 : phase 3). MAP02 : mur
+  480 et secteur 70 vers l'ouest.
+- Sauvegarde puis chargement : les décalages reprennent au même pas (1 par tic, pas de scroller en
+  double).
+- 40 cartes chargées ; sélecteur sans fenêtre d'assertion ; non-régression : Doom, Doom II,
+  Heretic, Hexen, Strife et Strife Veteran Edition, sans erreur.
+- Pour la phase 4 : les macros qui copient les flags d'une ligne ou d'un secteur (218, 220)
+  devront créer ou retirer les scrollers ; les flags de secret et de dégâts des secteurs viendront
+  avec les specials de secteur.
+- Test de l'utilisateur : validé (« Test OK », défilements et tapis de MAP01 essayés en jeu).

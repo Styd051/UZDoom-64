@@ -295,6 +295,42 @@ avec RE (`p_spec.c`, `p_doors.c`, `p_floor.c`, `p_ceilng.c`, `p_plats.c`, `p_tel
 - Au plus 5 copies d'un même son démarrées au même tic, et un son ne prend pas plus de la moitié
   des canaux. Réverbération : drapeaux 1 / 2 du secteur de l'origine (phase 7).
 
+## Défilements, miroirs et sols liquides (analyse de l'étape 2.6)
+
+- `14017d950` = `P_UpdateSpecials` (chaque tic) : animations de textures, puis défilements,
+  retour des boutons, compteur des liquides. La liste des lignes défilantes est faite au début de
+  la carte (`14017e3c0`, lignes avec un flag `0x1e0000`) et sauvegardée avec la partie.
+- **Murs** : côté avant seulement (`sidenum[0]`, donc toutes ses sections) ; `0x20000` (droite) :
+  décalage X + 1 ; `0x40000` (gauche) : − 1 ; `0x80000` (haut) : décalage Y + 1 ; `0x100000`
+  (bas) : − 1 ; 1 unité par tic (30 par seconde), les flags opposés s'annulent. Le décalage est
+  replié dans ± 1024 unités. RE (`P_UpdateSpecials`) : mêmes pas, mais `else if` entre directions
+  opposées et décalage masqué dans 0-127 (saut visible au premier tic si le décalage de départ en
+  sort ; aucune texture défilante de Kex n'est plus large que 128) ; Doom64EX : comme Kex, sans
+  repli.
+- **Sols et plafonds** : tous les secteurs ayant `0x800` (sol) ou `0x400` (plafond) ; vitesse 1,
+  ou 3 avec `0x10` (rapide) ; `0x1000` (gauche) : décalage X + v ; `0x2000` (droite) : − v ;
+  `0x4000` (haut) : décalage Y + v ; `0x8000` (bas) : − v ; repli dans ± 64. Rendu des sols
+  (`140186e40`) : `u = x + décalage X`, `v = −y + décalage Y` si le secteur a `0x800` (le plafond
+  utilise `0x400`). RE inverse le signe de Y à la fois dans la mise à jour et dans le rendu : même
+  mouvement à l'écran (gauche = vers l'ouest, haut = vers le nord). Doom64EX : comme Kex.
+- **Poussée du joueur** (`14017dd30`, `P_PlayerInSpecialSector`, seulement si le joueur est
+  exactement au sol) : sol défilant `0x800` → vitesse + `0x2000` (0,125 unité par tic), ou
+  `0x6000` si rapide, dans la direction des flags (gauche = ouest, droite = est, haut = nord, bas =
+  sud). RE : `P_Thrust` de `0x1000` multiplié par les 2 vblanks d'une image à 30 Hz, soit la même
+  valeur ; Doom64EX : `0x1000 × 2`. Seul le joueur est poussé (pas les monstres ni les objets).
+  DZDoom utilise à la place un défilement « carry » de Boom (vitesse 0,75, tous les objets).
+- **Miroirs** (`1401854a0`) : bit 0 des options de sommet = `0x80000000` (miroir vertical), bit 1
+  = `0x40000000` (horizontal) ; le shader de Kex replie les coordonnées en dents de scie (voir
+  [kex-shaders.md](kex-shaders.md)), comme `G_TX_MIRROR` de la N64 (RE `R_RenderWall`) et
+  `GL_MIRRORED_REPEAT` de Doom64EX. En miroir vertical, Kex ajoute une hauteur de texture au
+  décalage Y de la section haute et de la section du milieu ancrée en bas (`DONTPEGBOTTOM`), comme
+  Doom64EX (`r_bsp.cc`) : la première répétition visible y est donc retournée.
+- **Sols liquides** (`0x4` ; dessin `140186e40`) : deux couches : la texture du sol, opaque,
+  décalée en X du compteur des liquides (`DAT_1406690d4`, + 0,5 par tic, repli à 64), puis la
+  texture suivante (+ 1) à l'alpha 160 / 255, décalée en Y du même compteur en sens inverse ; avec
+  `0x800`, les décalages du secteur s'ajoutent. RE : couches inversées (texture + 1 opaque, puis la
+  texture du sol à l'alpha 160). Prévu en phase 5.
+
 ## Luminosité (étape 2.4)
 
 - `g_brightness` (`140727e90`, 0-100, défaut « 50 ») : `140160a00` recalcule la table de lumières

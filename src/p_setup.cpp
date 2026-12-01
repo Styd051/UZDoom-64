@@ -352,6 +352,7 @@ void FLevelLocals::ClearLevelData(bool fullgc)
 	Doom64Lights.Clear();
 	Doom64SectorLights.Clear();
 	Doom64LineFlags.Clear();
+	Doom64SectorFlags.Clear();
 	vertexes.Clear();
 	nodes.Clear();
 	gamenodes.Reset();
