@@ -989,3 +989,40 @@ si bien qu'une ligne 125 non répétable s'efface au premier monstre téléport�
 - 40 cartes chargées ; sélecteur sans fenêtre d'assertion ; non-régression : Doom, Doom II,
   Heretic, Hexen, Strife et Strife Veteran Edition, sans erreur.
 - Test de l'utilisateur : validé (MAP01 jouée jusqu'à l'intermission, puis passage à MAP02).
+
+### Étape 2.5e — Fondu d'entrée (01/12/2026)
+
+**Vérifications avant de coder** : au début d'une carte, la lumière monte du noir : facteur de
+lumière + **2** par tic jusqu'à la luminosité + **100** (constantes lues dans l'exécutable de Kex).
+Sur demande de l'utilisateur, comparaison des quatre moteurs :
+
+| Moteur | Fin du fondu | Après chargement d'une sauvegarde |
+|---|---|---|
+| RE | applique la valeur finale (+ 100) | — (pas de sauvegardes sur N64) |
+| Kex | s'arrête au dernier pas (+ 98) sans appliquer la valeur finale | pas de fondu, pas de ligne 999 |
+| Doom64EX | comme Kex | refait le fondu et la ligne 999 |
+| DZDoom | comme Kex | refait le fondu |
+
+**Choix de l'utilisateur** : comme Kex (et EX, DZDoom) : la lumière reste au dernier pas (1,3 %
+plus sombre) jusqu'au prochain changement de luminosité, qui applique la pleine valeur. Pas de
+fondu à la reprise d'une sauvegarde. Notes dans [kex/kex-notes.md](kex/kex-notes.md) (« Fondu
+d'entrée »).
+
+**Ce qui a changé**
+- `src/playsim/doom64/d64_colors.cpp` : thinker `DDoom64FadeIn` (sauvegardé avec la partie) ;
+  `D64_UpdateColors` accepte un facteur de lumière ; le chargeur lance le fondu à la place du
+  calcul à pleine lumière (couleurs à 0 dès la première image). À la reprise d'une sauvegarde, les
+  couleurs enregistrées remplacent celles du fondu, qui ne rejoue pas.
+- `d64_sector` affiche aussi la couleur du sol.
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement de compilation.
+- MAP01, réglage 50 : couleur du sol du secteur 0 de 040303 (presque noir) à 4c483c (facteur
+  148) en 75 tics, puis stable ; changer le réglage applique la pleine valeur 4e493d (facteur
+  150). Captures : noir, mi-lumière, pleine lumière. Reprise d'une sauvegarde : couleurs
+  enregistrées tout de suite, sans fondu. Le ciel (phase 5) et l'interface ne sont pas concernés.
+  (Une configuration de test restée au réglage 0 depuis la 2.4 avait d'abord donné 323028 /
+  343129, facteurs 98 / 100 : cohérent.)
+- 40 cartes chargées ; sélecteur sans fenêtre d'assertion ; non-régression : Doom, Doom II,
+  Heretic, Hexen, Strife et Strife Veteran Edition, sans erreur.
+- Test de l'utilisateur : validé (fondu au début des cartes, pas de fondu au chargement d'une sauvegarde).

@@ -44,6 +44,8 @@
 #include "gi.h"
 #include "renderstyle.h"
 #include "v_2ddrawer.h"
+#include "serializer.h"
+#include "dthinker.h"
 
 // Same range and default as the Kex engine's g_brightness.
 CUSTOM_CVAR(Int, d64_brightness, 50, CVAR_ARCHIVE | CVAR_NOINITCALL)
@@ -139,9 +141,9 @@ static PalEntry D64_LightColor(PalEntry base, unsigned index, float factor)
 //
 //==========================================================================
 
-void D64_UpdateColors(FLevelLocals *Level)
+void D64_UpdateColors(FLevelLocals *Level, float percent)
 {
-	const float factor = (d64_brightness + 100) / 100.f;
+	const float factor = (percent < 0 ? d64_brightness + 100 : percent) / 100.f;
 	const auto &base = Level->Doom64Lights;
 
 	TArray<PalEntry> table(base.Size(), true);
@@ -207,6 +209,57 @@ void D64_UpdateColors(FLevelLocals *Level)
 			side->Flags |= WALLF_EXTCOLOR;
 		}
 	}
+}
+
+//==========================================================================
+//
+// Fade-in at the beginning of a map
+//
+// The light factor starts from 0 and grows by 2 each tic up to the
+// brightness setting + 100: about 2.5 seconds with the default setting.
+// Kex engine (thinker 140160990, started with the map by 14017eb30, not
+// when a saved game is loaded). Like the Kex engine, Doom64EX and DZDoom,
+// the fade stops at its last step below the setting's factor (2 lower)
+// without applying it; changing the brightness setting applies it.
+// DOOM64-RE applies the final factor.
+//
+//==========================================================================
+
+class DDoom64FadeIn : public DThinker
+{
+	DECLARE_CLASS(DDoom64FadeIn, DThinker)
+public:
+	void Construct()
+	{
+		m_Factor = 0;
+	}
+
+	void Serialize(FSerializer &arc)
+	{
+		Super::Serialize(arc);
+		arc("factor", m_Factor);
+	}
+
+	void Tick()
+	{
+		m_Factor += 2;
+		if (m_Factor < d64_brightness + 100)
+		{
+			D64_UpdateColors(Level, m_Factor);
+			return;
+		}
+		Destroy();
+	}
+
+	float m_Factor;
+};
+
+IMPLEMENT_CLASS(DDoom64FadeIn, false, false)
+
+void D64_StartFadeIn(FLevelLocals *Level)
+{
+	Level->CreateThinker<DDoom64FadeIn>();
+	D64_UpdateColors(Level, 0);
 }
 
 //==========================================================================

@@ -195,7 +195,7 @@ CCMD(d64_sector)
 	}
 	const sector_t &sec = Level->sectors[n];
 	const DObject *mover = sec.ceilingdata != nullptr ? (const DObject *)sec.ceilingdata.Get() : (const DObject *)sec.floordata.Get();
-	Printf("Sector %u: floor %g (%s), ceiling %g, special %d, mover %s\n", n, sec.CenterFloor(),
+	Printf("Sector %u: floor %g (%s), ceiling %g, special %d, mover %s, floor colour %06x\n", n, sec.CenterFloor(),
 		TexName(sec.GetTexture(sector_t::floor)).GetChars(), sec.CenterCeiling(), sec.special,
-		mover != nullptr ? mover->GetClass()->TypeName.GetChars() : "-");
+		mover != nullptr ? mover->GetClass()->TypeName.GetChars() : "-", (uint32_t)sec.SpecialColors[sector_t::floor] & 0xffffff);
 }

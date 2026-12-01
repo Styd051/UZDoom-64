@@ -570,7 +570,7 @@ void MapLoader::LoadDoom64Map(MapData *map)
 	FinishLoadingLineDefs();
 	FinishLoadingDoom64Sides();
 	LoadDoom64Lights(map);
-	D64_UpdateColors(Level);
+	D64_StartFadeIn(Level);		// the light comes up from black (replaced by the saved state when loading a game)
 	const int retained = LoadDoom64Things(map);
 	ForceNodeBuild = true;
 

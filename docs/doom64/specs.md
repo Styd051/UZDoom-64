@@ -144,7 +144,10 @@ Les cartes Kex utilisent les flags jusqu'à `0xC7FFFFFF` [données].
 - Textures spéciales [données] [EX] : `BLANK` est entièrement transparente (section non dessinée) ;
   `?` est une image visible (« I SUCK AT MAKING MAPS »), utilisée surtout sur des sections
   invisibles (34 hauts, 1 bas et 78 milieux visibles au départ : rendu Kex à vérifier).
-- Au chargement : fondu d'entrée de la luminosité et activation automatique de la **ligne taggée 999**.
+- Au chargement (pas à la reprise d'une sauvegarde) : fondu d'entrée de la luminosité (facteur de
+  lumière 0 → luminosité + 100, + 2 par tic, soit 75 tics avec le réglage par défaut ; Kex, EX et
+  DZDoom s'arrêtent au dernier pas, + 98, RE applique + 100) [RE] [Ghidra] [EX]
+  et activation automatique de la **ligne taggée 999**.
 
 ## 8. MACROS [données] [RE]
 

@@ -228,6 +228,24 @@ avec RE (`p_spec.c`, `p_doors.c`, `p_floor.c`, `p_ceilng.c`, `p_plats.c`, `p_tel
   (intermission), ou une autre action si la carte a un drapeau de son MAPINFO (fin d'épisode) ;
   succès Steam au passage.
 
+## Fondu d'entrée (étape 2.5e)
+
+- Début de carte (`14017eb30`) : si la carte n'est pas chargée d'une sauvegarde, création du
+  thinker `kexDoomThinkerFadeBright` (facteur 0), puis activation de la première ligne de tag 999
+  par le joueur. Au chargement de la carte, la table des lumières est calculée avec le facteur 0
+  (tout noir).
+- Tic (`140160990`) : facteur + **2,0** ; s'il reste sous `g_brightness` + **100**, la table est
+  recalculée avec ce facteur (`140160a00`) ; sinon le thinker s'arrête **sans** appliquer la
+  valeur finale : la lumière reste au dernier pas (+ 98 avec le réglage par défaut, 1,3 % plus
+  sombre) jusqu'au prochain changement de luminosité (`14017f4c0`) ou de l'amplificateur.
+  RE (`T_FadeInBrightness`) applique la valeur finale ; Doom64EX (`p_lights.cc`) et DZDoom
+  (`p_tick.cpp`, `p_lights.cpp`) s'arrêtent comme Kex. UZDoom-64 suit Kex (choix de
+  l'utilisateur).
+- Reprise d'une sauvegarde : Kex ne refait ni le fondu ni la ligne 999 ; Doom64EX refait les deux
+  (`P_Start` après `G_DoLoadGame`) ; DZDoom refait le fondu (compteur remis à 0 par
+  `P_SpawnSpecials`, non sauvegardé).
+- Constantes lues dans l'exécutable : pas 2,0 (`140423268`), 100,0 (`140423380`).
+
 ## Luminosité (étape 2.4)
 
 - `g_brightness` (`140727e90`, 0-100, défaut « 50 ») : `140160a00` recalcule la table de lumières
@@ -243,7 +261,6 @@ avec RE (`p_spec.c`, `p_doors.c`, `p_floor.c`, `p_ceilng.c`, `p_plats.c`, `p_tel
 - Choix de la ligne à « utiliser » (`P_UseLines` : dans RE, une ligne à special devant le joueur
   l'emporte sur un mur plus proche) — à voir avec les specials restants (la vitesse du 141 est
   réglée : voir « Plafonds »).
-- Fondu d'entrée de niveau (RE : facteur de lumière 0 → luminosité + 100, + 2 par tic) — étape 2.5.
 - Calcul de `uFogNear` et
   `uFogFar` (bloc `PostProcess_DoomFog`, structure enregistrée en `14018b0a0` / `14018b260`) à partir
   du `fogfactor` des SKYDEFS — phase 5.
