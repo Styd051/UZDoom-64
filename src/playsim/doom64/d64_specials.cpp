@@ -32,6 +32,10 @@
 #include "g_levellocals.h"
 #include "gstrings.h"
 #include "printf.h"
+#include "p_maputl.h"
+#include "actorinlines.h"
+#include "serializer_doom.h"
+#include "g_mapinfo.h"
 
 #include "d64_defs.h"
 #include "d64_doors.h"
@@ -133,6 +137,113 @@ static bool D64_CheckKeys(AActor *player, int word)
 	return true;
 }
 
+//==========================================================================
+//
+// Teleport (specials 39 and 125)
+//
+// To the TeleportDest (type 14) whose tid is the tag of the line, only for
+// a thing that crossed the line from the front to the back. Fog at both
+// ends, half-way up the thing (20 units in front of the destination); a
+// player is frozen for 9 tics and telefrags. Kex engine (14017e880) and
+// DOOM64-RE (EV_Teleport). The Kex engine checks again with half the speed
+// for fast players (p_fixlineskips): UZDoom already finds every line
+// crossed during a move, so this is not needed here.
+//
+//==========================================================================
+
+static bool D64_Teleport(FLevelLocals *Level, line_t *line, AActor *thing, int tag)
+{
+	if (thing == nullptr || (thing->flags & MF_MISSILE)) return false;
+	if (line != nullptr && P_PointOnLineSide(thing->Pos().XY(), line) == 0) return false;	// still in front
+
+	AActor *dest;
+	auto it = Level->GetActorIterator(tag);
+	while ((dest = it.Next()) != nullptr)
+	{
+		if (dest->IsKindOf(NAME_TeleportDest)) break;
+	}
+	if (dest == nullptr) return false;
+
+	const DVector3 oldpos = thing->Pos();
+	const double halfheight = thing->GetDefault()->Height / 2;
+	const DVector2 destpos = dest->Pos().XY();
+	const sector_t *destsec = Level->PointInSector(destpos);
+	if (!P_TeleportMove(thing, DVector3(destpos, destsec->floorplane.ZatPoint(destpos)), thing->player != nullptr)) return false;
+	thing->SetZ(thing->floorz);
+
+	Spawn(Level, "TeleportFog", DVector3(oldpos.XY(), oldpos.Z + halfheight), ALLOW_REPLACE);
+	Spawn(Level, "TeleportFog", DVector3(destpos + dest->Angles.Yaw.ToVector(20), thing->Z() + halfheight), ALLOW_REPLACE);
+
+	thing->Angles.Yaw = dest->Angles.Yaw;
+	thing->Vel.Zero();
+	thing->ClearInterpolation();
+	if (thing->player != nullptr)
+	{
+		thing->reactiontime = 9;
+		thing->player->viewz = thing->Z() + thing->player->viewheight;
+	}
+	return true;
+}
+
+//==========================================================================
+//
+// Exits (specials 52 and 124)
+//
+// The level ends after the exitdelay of its MAPINFO entry (15 tics, 120
+// for two maps), on the next map (52) or on the map whose number is the tag
+// (124). Kex engine: delay thinker and 14017f330.
+//
+//==========================================================================
+
+class DDoom64ExitDelay : public DThinker
+{
+	DECLARE_CLASS(DDoom64ExitDelay, DThinker)
+public:
+	void Construct(int tics, int map, bool secret)
+	{
+		m_Tics = tics;
+		m_Map = map;
+		m_Secret = secret;
+	}
+
+	void Serialize(FSerializer &arc)
+	{
+		Super::Serialize(arc);
+		arc("tics", m_Tics)
+			("map", m_Map)
+			("secret", m_Secret);
+	}
+
+	void Tick()
+	{
+		if (--m_Tics > 0) return;
+		const level_info_t *info = FindLevelByNum(m_Map);
+		if (info == nullptr)
+		{
+			Printf("DOOM 64: no map number %d to go to.\n", m_Map);
+		}
+		else
+		{
+			DPrintf(DMSG_NOTIFY, "DOOM 64 %s exit to %s\n", m_Secret ? "secret" : "normal", info->MapName.GetChars());
+			Level->flags3 |= m_Secret ? LEVEL3_EXITSECRETUSED : LEVEL3_EXITNORMALUSED;
+			Level->ChangeLevel(info->MapName.GetChars(), 0, 0);
+		}
+		Destroy();
+	}
+
+	int m_Tics;
+	int m_Map;
+	bool m_Secret;
+};
+
+IMPLEMENT_CLASS(DDoom64ExitDelay, false, false)
+
+static bool D64_Exit(FLevelLocals *Level, int map, bool secret)
+{
+	Level->CreateThinker<DDoom64ExitDelay>(Level->info->d64.ExitDelay, map, secret);
+	return true;
+}
+
 static uint32_t D64_LineFlags(FLevelLocals *Level, const line_t *line)
 {
 	if (line == nullptr) return 0;
@@ -176,6 +287,17 @@ bool D64_ExecuteLineSpecial(FLevelLocals *Level, line_t *line, AActor *activator
 	case 108:	return D64_DoDoor(Level, tag, DDoom64Door::doorBlazeRaise);
 	case 109:	return D64_DoDoor(Level, tag, DDoom64Door::doorBlazeOpen);
 	case 110:	return D64_DoDoor(Level, tag, DDoom64Door::doorBlazeClose);
+
+	// Teleports: 39 never counts as done (never cleared, no switch), 125 is for monsters only.
+	case 39:
+		D64_Teleport(Level, line, activator, tag);
+		return false;
+	case 125:
+		return activator != nullptr && activator->player == nullptr && D64_Teleport(Level, line, activator, tag);
+
+	// Exits
+	case 52:	return D64_Exit(Level, Level->levelnum + 1, false);
+	case 124:	return D64_Exit(Level, tag, true);
 
 	// Floors (speed 3 units per tic, turbo 12)
 	case 5:		return D64_DoFloor(Level, line, tag, DDoom64Floor::floorRaiseToLowestCeiling, 3);

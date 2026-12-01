@@ -122,7 +122,8 @@ CCMD(d64_activate)
 	line_t &line = Level->lines[n];
 	const int special = line.special;
 	P_ActivateLine(&line, mo, 0, type);
-	Printf("Line %u: special %d -> %d\n", n, special, line.special);
+	Printf("Line %u: special %d -> %d, player at (%g, %g, %g) angle %g\n", n, special, line.special,
+		mo->X(), mo->Y(), mo->Z(), mo->Angles.Yaw.Degrees());
 	if (line.backsector != nullptr)
 	{
 		const sector_t *sec = line.backsector;

@@ -209,9 +209,9 @@ sol 3, plafond 2, porte 2 (rapide 8), plateforme 2 [RE].
 | 31 | porte manuelle : ouvrir |
 | 36 | sol turbo (12) jusqu'au plus haut + 8 |
 | 37 / 38 | sol jusqu'au plus bas (37 : + copie du sol et du special du voisin dont le sol est à la hauteur d'arrivée [Ghidra] ; RE : du premier voisin) |
-| 39 | téléport vers l'objet 14 de tid = tag (côté avant) |
+| 39 | téléport vers l'objet 14 de tid = tag, en passant du côté avant au côté arrière ; joueur immobilisé 9 tics |
 | 43 / 44 | plafond jusqu'au sol / jusqu'au sol + 8 |
-| 52 | sortie vers la carte suivante (15 tics) |
+| 52 | sortie vers la carte suivante (numéro + 1) après `exitdelay` tics du MAPINFO (15 ; 120 pour deux cartes) [Ghidra] |
 | 53 / 54 | plateforme perpétuelle / arrêt |
 | 56 / 57 | sol écrasant jusqu'au plafond − 8 / arrêt des écraseurs |
 | 58 / 59 | sol + 24 (59 : + copie) |
@@ -223,8 +223,8 @@ sol 3, plafond 2, porte 2 (rapide 8), plateforme 2 [RE].
 | 117 / 118 | porte manuelle rapide |
 | 119 | sol jusqu'au sol suivant |
 | 121 / 122 / 123 | plateformes rapides |
-| 124 | sortie secrète vers la carte `tag` (120 tics si `tag` ≥ 34 : finale) |
-| 125 | téléport pour monstres seulement |
+| 124 | sortie secrète vers la carte `tag`, après `exitdelay` [Ghidra] (RE : 120 tics si `tag` ≥ 34 : finale) |
+| 125 | téléport pour monstres seulement (Kex : réussi si le monstre est téléporté) |
 | 141 | écraseur silencieux, 4/tic à la première descente puis 2/tic [Ghidra] |
 | 200 / 201 | caméra suiveuse / fixe (tid) |
 | 202 | fléchettes depuis les lanceurs (2050) de tid = tag |

@@ -955,3 +955,37 @@ modèle de la porte de la 2.5a, en suivant RE et Kex ; le code commun d'UZDoom n
 - 40 cartes chargées ; sélecteur sans fenêtre d'assertion ; non-régression : Doom, Doom II,
   Heretic, Hexen, Strife et Strife Veteran Edition, sans erreur.
 - Test de l'utilisateur : validé (ascenseurs de MAP01 et mécanismes essayés en jeu).
+
+### Étape 2.5d — Téléports et sorties (01/12/2026)
+
+**Vérifications avant de coder** (Kex, Ghidra `14017e880`, `14017f330`) : téléport et sortie
+conformes à l'analyse de la 2.5 ; le second test du téléport pour les joueurs rapides dépend de la
+variable `p_fixlineskips` de Kex. UZDoom n'en a pas besoin : il trouve toutes les lignes
+traversées pendant un déplacement. Pour le 125, Kex compte le téléport comme réussi (RE : jamais),
+si bien qu'une ligne 125 non répétable s'efface au premier monstre téléporté.
+
+**Ce qui a changé** (`src/playsim/doom64/d64_specials.cpp`)
+- Téléports 39 (joueurs et monstres) et 125 (monstres seulement) : destination = objet de type 14
+  (`TeleportDest`) dont le tid vaut le tag ; seulement pour un objet passé de l'avant à l'arrière
+  de la ligne ; jamais un projectile ; brouillard au départ et à l'arrivée (20 unités devant, à
+  mi-hauteur de l'objet), télé-écrasement pour les joueurs, joueur immobilisé 9 tics, vitesse
+  remise à 0, angle de la destination.
+- Sorties 52 (carte suivante = numéro + 1 du MAPINFO) et 124 (carte = tag, sortie secrète) : un
+  thinker attend l'`exitdelay` de la carte (15 tics ; 120 pour deux cartes), sauvegardé avec la
+  partie, puis termine le niveau. L'écran d'intermission est pour l'instant celui d'UZDoom
+  (intermission Doom 64 : phase 6).
+- `d64_activate` affiche aussi la position du joueur.
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement de compilation.
+- MAP01 : téléport 257 sans effet depuis l'avant ; depuis l'arrière, le joueur arrive en
+  (256, −1344), tourné à 180°. Sortie 1166 (interrupteur) : fin du niveau après 15 tics vers
+  MAP02, écran d'intermission affiché ; sortie secrète 1160 : vers MAP32. MAP25 : le téléport 125
+  n'emmène pas le joueur. **MAP01 a maintenant tout ce qu'il faut pour être finie** (portes,
+  ascenseurs, interrupteurs, clés, téléport, sortie).
+- Remarque d'outil : dans les tests automatiques, l'intermission ne réagit pas aux touches
+  simulées depuis la console ; le passage à MAP02 est vérifié par le message de développement de
+  la sortie (`developer 3`).
+- 40 cartes chargées ; sélecteur sans fenêtre d'assertion ; non-régression : Doom, Doom II,
+  Heretic, Hexen, Strife et Strife Veteran Edition, sans erreur.
+- Test de l'utilisateur : validé (MAP01 jouée jusqu'à l'intermission, puis passage à MAP02).

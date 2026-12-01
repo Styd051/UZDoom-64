@@ -217,9 +217,16 @@ avec RE (`p_spec.c`, `p_doors.c`, `p_floor.c`, `p_ceilng.c`, `p_plats.c`, `p_tel
 - **Téléport 39 / 125** (`14017e880`) : jamais un projectile ; destination = objet de type 14 dont
   le tid vaut le tag ; ne téléporte que si l'objet est passé du côté arrière de la ligne. **Ajout
   Kex** (mise à jour de 2022) : pour un joueur, si le test échoue, il est refait avec la position
-  + la moitié de la vitesse (téléporteurs traversés à grande vitesse), sous le contrôle d'une
-  variable de compatibilité. Brouillard au départ (z + moitié de la taille) et à l'arrivée
-  (20 unités devant la destination), joueur immobilisé 9 tics, vitesse remise à 0.
+  + la moitié de la vitesse (téléporteurs traversés à grande vitesse), sous le contrôle de la
+  variable `p_fixlineskips` (« If 1, avoid skipping linedefs when player is moving fast »).
+  Brouillard au départ (z + moitié de la taille) et à l'arrivée (20 unités devant la
+  destination), joueur immobilisé 9 tics, vitesse remise à 0. Le 39 compte toujours comme non
+  réussi (jamais effacé, pas d'interrupteur) ; pour le 125, Kex garde le résultat du téléport
+  (RE : toujours non réussi), donc une ligne 125 non répétable s'efface au premier monstre
+  téléporté.
+- **Fin de niveau** (`14017f330`, appelé par le thinker de délai) : action « niveau terminé »
+  (intermission), ou une autre action si la carte a un drapeau de son MAPINFO (fin d'épisode) ;
+  succès Steam au passage.
 
 ## Luminosité (étape 2.4)
 
