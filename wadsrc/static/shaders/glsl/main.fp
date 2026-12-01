@@ -65,6 +65,23 @@ const int TEXF_Brightmap = 0x10000;
 const int TEXF_Detailmap = 0x20000;
 const int TEXF_Glowmap = 0x40000;
 const int TEXF_ClampY = 0x80000;
+const int TEXF_MirrorS = 0x100000;	// [UZDoom-64] DOOM 64 mirrored repeat (HMIRROR)
+const int TEXF_MirrorT = 0x200000;	// [UZDoom-64] DOOM 64 mirrored repeat (VMIRROR)
+
+//===========================================================================
+//
+// [UZDoom-64] Mirrored repeat of the DOOM 64 Kex engine: every other repeat
+// of the texture is flipped. Formula of progs/doomSceneMain.shader of the
+// Kex engine (Doom64.kpf), Copyright (C) 2015-2019 Samuel Villarreal,
+// GNU GPL version 2 or later.
+//
+//===========================================================================
+
+vec2 mirrorTexCoord(vec2 st)
+{
+	vec2 flip = vec2((uTextureMode & TEXF_MirrorS) != 0 ? 1.0 : 0.0, (uTextureMode & TEXF_MirrorT) != 0 ? 1.0 : 0.0);
+	return st + ((vec2(1.0) - abs(fract(st * 0.5) * 2.0 - vec2(1.0))) - st) * flip;
+}
 
 //===========================================================================
 //
@@ -198,7 +215,7 @@ const int Tex_Blend_Hardlight = 4;
 
 vec4 getTexel(vec2 st)
 {
-	vec4 texel = texture(tex, st);
+	vec4 texel = texture(tex, (uTextureMode & (TEXF_MirrorS | TEXF_MirrorT)) != 0 ? mirrorTexCoord(st) : st);
 
 	//
 	// Apply texture modes

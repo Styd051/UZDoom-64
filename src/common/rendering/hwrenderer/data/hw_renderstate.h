@@ -239,6 +239,7 @@ protected:
 	int mTextureMode;
 	int mTextureClamp;
 	int mTextureModeFlags;
+	int mTextureMirror;		// [UZDoom-64] TEXF_MirrorS / TEXF_MirrorT
 	int mSoftLight;
 	float mLightParms[4];
 
@@ -280,6 +281,7 @@ public:
 		mTextureMode = -1;
 		mTextureClamp = 0;
 		mTextureModeFlags = 0;
+		mTextureMirror = 0;
 		mStreamData.uDesaturationFactor = 0.0f;
 		mAlphaThreshold = 0.5f;
 		mModelMatrixEnabled = false;
@@ -371,6 +373,12 @@ public:
 		else mTextureClamp = 0;
 	}
 
+	// [UZDoom-64] Mirrored repeat of the texture (DOOM 64 walls).
+	void SetTextureMirror(bool s, bool t)
+	{
+		mTextureMirror = (s ? TEXF_MirrorS : 0) | (t ? TEXF_MirrorT : 0);
+	}
+
 	void SetTextureMode(int mode)
 	{
 		mTextureMode = mode;
@@ -402,6 +410,7 @@ public:
 		int f = mTextureModeFlags;
 		if (!mBrightmapEnabled) f &= ~(TEXF_Brightmap | TEXF_Glowmap);
 		if (mTextureClamp) f |= TEXF_ClampY;
+		f |= mTextureMirror;
 		return (mTextureMode == TM_NORMAL && tempTM == TM_OPAQUE ? TM_OPAQUE : mTextureMode) | f;
 	}
 

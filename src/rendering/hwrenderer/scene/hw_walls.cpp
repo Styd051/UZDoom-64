@@ -203,6 +203,20 @@ static const uint8_t renderwalltotier[] =
 CVAR(Bool, hw_npottest, false, 0)
 #endif
 
+//==========================================================================
+//
+// [UZDoom-64] Whether the line of a seg is a DOOM 64 line with the vertical
+// mirror flag (VMIRROR).
+//
+//==========================================================================
+
+static bool D64_VerticalMirror(HWWallDispatcher *di, const seg_t *seg)
+{
+	if (seg == nullptr || seg->linedef == nullptr) return false;
+	const unsigned index = seg->linedef->Index();
+	return index < di->Level->Doom64LineFlags.Size() && (di->Level->Doom64LineFlags[index] & D64_ML_VMIRROR);
+}
+
 void HWWall::RenderTexturedWall(HWWallDispatcher*di, FRenderState &state, int rflags)
 {
 	int tmode = state.GetTextureMode();
@@ -240,6 +254,14 @@ void HWWall::RenderTexturedWall(HWWallDispatcher*di, FRenderState &state, int rf
 	if (type == RENDERWALL_M2SNF)
 	{
 		SetFog(state, di->Level, di->lightmode, 255, 0, di->isFullbrightScene(), nullptr, false);
+	}
+	if (!(flags & HWWall::HWF_D64SWITCHPLATE) && seg != nullptr && seg->linedef != nullptr &&
+		unsigned(seg->linedef->Index()) < di->Level->Doom64LineFlags.Size())
+	{
+		// [UZDoom-64] DOOM 64 mirrored repeat. The Kex engine applies it to the walls only,
+		// never to the switch plates.
+		const uint32_t d64flags = di->Level->Doom64LineFlags[seg->linedef->Index()];
+		state.SetTextureMirror(!!(d64flags & D64_ML_HMIRROR), !!(d64flags & D64_ML_VMIRROR));
 	}
 	if (flags & HWWall::HWF_D64SWITCHPLATE)
 	{
@@ -331,6 +353,7 @@ void HWWall::RenderTexturedWall(HWWallDispatcher*di, FRenderState &state, int rf
 	state.SetAddColor(0);
 	state.SetTextureMode(tmode);
 	state.SetTextureClamp(false);
+	state.SetTextureMirror(false, false);
 	state.EnableGlow(false);
 	state.EnableGradient(false);
 	state.ApplyTextureManipulation(nullptr);
@@ -1370,6 +1393,9 @@ void HWWall::DoTexture(HWWallDispatcher *di, int _type,seg_t * seg, int peg,
 
 	float floatceilingref = ceilingrefheight + tci.RowOffset(seg->sidedef->GetTextureYOffset(texpos));
 	if (peg) floatceilingref += tci.mRenderHeight - flh - v_offset;
+	// [UZDoom-64] DOOM 64 vertical mirror: one more texture height for these sections, so that
+	// the flipped repeats fall where the Kex engine puts them (docs/doom64/kex/kex-notes.md).
+	if (peg && D64_VerticalMirror(di, seg)) floatceilingref += tci.mRenderHeight;
 
 	if (!SetWallCoordinates(seg, &tci, floatceilingref, topleft, topright, bottomleft, bottomright,
 							seg->sidedef->GetTextureXOffset(texpos), skew)) return;
@@ -1436,6 +1462,7 @@ void HWWall::DoMidTexture(HWWallDispatcher *di, seg_t * seg, bool drawfogboundar
 		if ((seg->linedef->flags & ML_DONTPEGBOTTOM) >0)
 		{
 			texturebottom = max(realfront->GetPlaneTexZ(sector_t::floor), realback->GetPlaneTexZ(sector_t::floor) + zalign) + rowoffset;
+			if (D64_VerticalMirror(di, seg)) texturebottom += tci.mRenderHeight;	// [UZDoom-64] as in DoTexture
 			texturetop = texturebottom + tci.mRenderHeight;
 		}
 		else if (seg->linedef->flags2 & ML2_MIDTEX_WORLDALIGN)

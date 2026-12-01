@@ -1129,3 +1129,40 @@ Comparaison de Kex (Ghidra), RE, Doom64EX et DZDoom ; notes dans
   devront créer ou retirer les scrollers ; les flags de secret et de dégâts des secteurs viendront
   avec les specials de secteur.
 - Test de l'utilisateur : validé (« Test OK », défilements et tapis de MAP01 essayés en jeu).
+
+### Étape 2.6b — Textures en miroir (01/12/2026)
+
+**Question de l'utilisateur avant de commencer** : le miroir de Kex est-il seulement dans les
+shaders de `Doom64.kpf` ? Réponse vérifiée : non, le travail est partagé. L'exécutable lit les
+flags de ligne `0x40000000` / `0x80000000`, les passe au shader dans les options de chaque sommet,
+**pour les murs seulement** (ni plaques d'interrupteur, ni sols, ni sprites), et décale d'une
+hauteur de texture certaines sections en miroir vertical ; le shader (`doomSceneMain.shader`)
+replie les coordonnées de texture. Kex le fait dans le shader parce que ses textures sont rangées
+dans des pages de 1024 × 1024 ; la N64 le fait en matériel, Doom64EX et DZDoom avec
+`GL_MIRRORED_REPEAT`. Détails dans [kex/kex-notes.md](kex/kex-notes.md).
+
+**Ce qui a changé** (les deux parties, comme Kex)
+- Shaders : `mirrorTexCoord` dans `wadsrc/static/shaders/glsl/main.fp` (OpenGL et Vulkan) et le
+  même repli dans `wadsrc/static/shaders_gles/glsl/main.fp`, avec la formule du shader de Kex
+  (GPL v2+, Samuel Villarreal) ; nouveaux bits `TEXF_MirrorS` / `TEXF_MirrorT` de `uTextureMode`
+  (`textures.h`), réglage `FRenderState::SetTextureMirror`, deux bits de plus dans la clé des
+  variantes GLES.
+- `hw_walls.cpp` : les murs des lignes Doom 64 passent leurs flags miroir (pas les plaques) ; en
+  miroir vertical, une hauteur de texture de plus pour les sections qu'UZDoom place « depuis le
+  bas » et pour le milieu à deux faces ancré en bas, afin que les répétitions retournées tombent où
+  Kex les met (comparaison des coordonnées section par section dans les notes Kex).
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement de compilation.
+- Captures (Vulkan) : MAP01 porte de départ 54 (chevrons symétriques), porte bleue 131 (miroir
+  horizontal et vertical : cadre sur les bords, X au centre), grands murs `SPACECH` 31 / 32
+  (grille continue), panneau 87 ; MAP02 porte 1288 (`SDOORC`, milieu ancré en bas : motif centré,
+  plaque d'interrupteur non retournée, flèche vers le bas) ; MAP03 section basse 65.
+- Même image de la porte 131 en OpenGL, en GLES et en GLES avec `gles_force_glsl_v100` (le
+  journal ne dit pas si ce dernier mode a été pris ; le code n'utilise que du GLSL ES 1.00).
+- 40 cartes chargées ; sélecteur sans fenêtre d'assertion ; non-régression : Doom, Doom II
+  (capture inchangée), Heretic, Hexen, Strife et Strife Veteran Edition, sans erreur.
+- Limite : les brightmaps et autres couches de matériau ne sont pas repliées (Doom 64 n'en a pas).
+- Test de l'utilisateur : validé. Captures aux mêmes endroits dans les deux moteurs : porte de
+  départ de MAP01 (motif en Z), porte bleue de MAP01 (X et cadre), porte à interrupteur de MAP02
+  (motif octogonal, plaque à flèche vers le bas non retournée) ; même sens de répétition que Kex.

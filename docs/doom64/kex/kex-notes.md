@@ -325,6 +325,22 @@ avec RE (`p_spec.c`, `p_doors.c`, `p_floor.c`, `p_ceilng.c`, `p_plats.c`, `p_tel
   `GL_MIRRORED_REPEAT` de Doom64EX. En miroir vertical, Kex ajoute une hauteur de texture au
   décalage Y de la section haute et de la section du milieu ancrée en bas (`DONTPEGBOTTOM`), comme
   Doom64EX (`r_bsp.cc`) : la première répétition visible y est donc retournée.
+  Seuls les murs reçoivent les bits miroir : les plaques d'interrupteur (`140184e10`), les sols
+  (`140186e40`) et les sprites ne passent que la luminosité du secteur. Le shader
+  (`doomSceneMain.shader`, lignes 141-187) replie la coordonnée une fois sans filtre et pour chacun
+  des trois texels du filtre 3 points ; Kex le fait dans le shader parce que ses textures sont
+  rangées dans des pages 1024 × 1024 lues texel par texel.
+- **Coordonnée verticale `v` des sections** (`1401854a0`, en hauteurs de texture, `row` =
+  décalage Y, `+1` en miroir vertical là où c'est indiqué) : haute calée en bas
+  `1 + row/h (+1) + (plafond arrière − z)/h`, haute `DONTPEGTOP` `1 + row/h (+1) + (plafond avant
+  − z)/h` ; milieu calé en haut `row/h + (haut − z)/h`, milieu `DONTPEGTOP` seul `(row − z)/h`
+  (ancré au monde), milieu `DONTPEGBOTTOM` `1 + row/h (+1) + (bas − z)/h` ; basse
+  `row/h + (sol arrière − z)/h`, basse `DONTPEGBOTTOM` `row/h + (plafond avant − z)/h`. Comparée à
+  UZDoom (`DoTexture`, `DoMidTexture`) : mêmes valeurs, sauf la haute `DONTPEGTOP` (UZDoom − 1) et
+  la basse `DONTPEGBOTTOM` (UZDoom + 1), sans effet hors miroir vertical. Pour retrouver la même
+  parité en miroir vertical, UZDoom-64 ajoute une hauteur de texture aux sections qu'UZDoom place
+  « depuis le bas » (`peg` : haute sans `DONTPEGTOP`, milieu à une face et basse avec
+  `DONTPEGBOTTOM`) et au milieu à deux faces avec `DONTPEGBOTTOM` (étape 2.6b).
 - **Sols liquides** (`0x4` ; dessin `140186e40`) : deux couches : la texture du sol, opaque,
   décalée en X du compteur des liquides (`DAT_1406690d4`, + 0,5 par tic, repli à 64), puis la
   texture suivante (+ 1) à l'alpha 160 / 255, décalée en Y du même compteur en sens inverse ; avec

@@ -176,7 +176,21 @@ const int Tex_Blend_Hardlight = 4;
 
 vec4 getTexel(vec2 st)
 {
+#if (DEF_TEXTURE_FLAGS & 0x30)
+	// [UZDoom-64] Mirrored repeat of the DOOM 64 Kex engine (TEXF_MirrorS 0x10, TEXF_MirrorT 0x20
+	// once shifted): every other repeat is flipped. Formula of progs/doomSceneMain.shader of the
+	// Kex engine (Doom64.kpf), Copyright (C) 2015-2019 Samuel Villarreal, GNU GPL version 2 or later.
+	vec2 flip = vec2(0.0);
+	#if (DEF_TEXTURE_FLAGS & 0x10)
+	flip.x = 1.0;
+	#endif
+	#if (DEF_TEXTURE_FLAGS & 0x20)
+	flip.y = 1.0;
+	#endif
+	vec4 texel = texture2D(tex, st + ((vec2(1.0) - abs(fract(st * 0.5) * 2.0 - vec2(1.0))) - st) * flip);
+#else
 	vec4 texel = texture2D(tex, st);
+#endif
 
 #if (DEF_TEXTURE_MODE == 1)
 

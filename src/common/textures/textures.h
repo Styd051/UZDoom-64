@@ -112,6 +112,8 @@ enum texflags
 	TEXF_Detailmap = 0x20000,
 	TEXF_Glowmap = 0x40000,
 	TEXF_ClampY = 0x80000,
+	TEXF_MirrorS = 0x100000,	// [UZDoom-64] every other horizontal repeat is flipped (DOOM 64 HMIRROR)
+	TEXF_MirrorT = 0x200000,	// [UZDoom-64] every other vertical repeat is flipped (DOOM 64 VMIRROR)
 };
 
 class FBitmap;

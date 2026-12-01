@@ -141,7 +141,7 @@ nécessaire.
 | Couleur (étapes 1-2) | déjà présente dans `getTexel()` : `texel.rgb += uAddColor.rgb`, puis `× uObjectColor` ou dégradé vers `uObjectColor2` | réglages Doom 64 seulement (2.4) |
 | Flash additif (étape 3) | absent : les flashs d'UZDoom sont un voile sur tout l'écran | nouvelle variable du shader (5) |
 | Brouillard Kex | brouillard exponentiel seulement (`exp2(uFogDensity × distance)`) ; profondeur plane déjà disponible (`pixelpos.w`) | mode Doom 64 : `smoothstep` de Kex par défaut, courbe N64 de RE en option (5) |
-| Miroirs | aucun échantillonneur en miroir | formule de Kex sur les coordonnées de texture (2.6) |
+| Miroirs | aucun échantillonneur en miroir | **fait (2.6b)** : formule de Kex dans `getTexel` (`mirrorTexCoord`, bits `TEXF_MirrorS` / `TEXF_MirrorT` de `uTextureMode`, variantes GLES par `DEF_TEXTURE_FLAGS`), murs Doom 64 seulement |
 | Filtre 3 points | filtres classiques (net, bilinéaire, trilinéaire…) | lecture des quatre texels avec `texelFetch` et `textureSize` au niveau 0, répétition ou miroir calculés à la main, sans mise à l'échelle des textures ; en GLES 2, lecture des quatre texels au plus proche avec `texture2D` (5) |
 
 ## Comparaison avec DZDoom
