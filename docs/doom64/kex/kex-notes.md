@@ -426,6 +426,56 @@ nouvelle action tout de suite, sans enchaîner les états à 0 tic. Le joueur fa
 - **Ramassage** (`14015de30`, début) : écart de hauteur objet − joueur compris entre −8 et la
   taille du joueur (comme RE et Doom64EX).
 
+### Joueur (vérifié à l'étape 3.3)
+- **Commandes** (`1401801e0`) : avancer et pas de côté valent `0xE000` en marchant, `0x16000` en
+  courant (tables `1403ec7a8` / `1403ec718`, identiques à RE et EX) ; la manette ajoute
+  `table × axe`, bornée.
+- **Rotation au clavier** :
+  - table `1403ec7c0` = celle de RE (50, 50, 83, 83, 100, 116, 133, 150, 150, 166 en marchant ;
+    133 … 233 en courant) ;
+  - le palier avance tant que la touche est enfoncée deux tics de suite (au plus le dixième) ;
+  - angle = valeur << 17, doublé par `1401806e0`.
+  - Pendant la lecture d'une démo, la table de course ne sert que si l'on n'avance ni ne recule.
+- **Réflexion** (`1401806e0`) : mouvement et états (`14017ff70`), puis commandes, puis secteur
+  spécial. Ensuite, si le joueur n'est pas mort et n'est pas immobilisé (`reactiontime`) :
+  - angle + rotation × 2 ;
+  - poussée `commande × 2` le long de l'angle, **au sol seulement** (avant, puis de côté à
+    angle − 90°) ;
+  - puis hauteur de vue, utilisation, armes et compteurs : recul de visée `× 3 / 4` par tic,
+    éclair du BFG − 6.
+- **Mouvement** (`14017ff70`) :
+  - `P_TryMove` vers position + vitesse, sinon glissement ;
+  - au sol (et, pour un cadavre, sur le sol de son secteur) : arrêt si les deux vitesses sont
+    sous `0x1000`, sinon `(vitesse >> 8) × 0xD2` ;
+  - la poussée du tic est donc appliquée au mouvement du tic suivant : même vitesse de croisière
+    que l'ordre d'UZDoom (poussée, mouvement, friction), avec un tic d'écart au démarrage ;
+  - montée d'une marche : vue abaissée de la hauteur gagnée, retour `(56 − vue) >> 2` ;
+  - atterrissage sous −8 : vue tassée `vitesse >> 3`, son 25 ;
+  - au plafond : vitesse montante annulée.
+- **Hauteur de vue** (`1401803f0`) :
+  - balancement = `(vx² + vy²) / 4` sur la vitesse de l'objet (pas une vitesse séparée), plafonné
+    à 16 ;
+  - en l'air : vue = z + hauteur de vue (comme Doom64EX ; RE : z + 56 bornée au plafond) ;
+  - au sol : angle `temps du niveau × 409` (période de 20 tics), vue = z + hauteur + sinus × bal. / 2,
+    bornée au **plafond du secteur** − 4 ;
+  - vivant : hauteur + delta, bornée à 56 (delta remis à 0) et à 28 (delta au moins 1) ; puis
+    delta + 0,5 par tic (Doom : 0,25).
+- **Mort** (`140180510`) :
+  - vue qui descend de 1 par tic jusqu'à 8, delta à 0 ;
+  - au sol se calcule à l'envers (vrai quand le joueur est en l'air), d'où une vue sans
+    balancement au sol ;
+  - se tourne de 5° par tic vers l'attaquant (et décompte le flash rouge en le regardant) ;
+  - phrase `$p_mock_00` … `11` toutes les 1 800 tics (le compteur part de la mort,
+    `14015ea20`) ;
+  - renaissance seulement quand la vue est à 8 et qu'on tire ou utilise (RE pareil ; Doom64EX :
+    « utiliser » à tout moment) ;
+  - recul : `− recul / 4` par tic tant qu'il dépasse `0x80000`, sinon 0.
+- **Vue** (`140188d70`) : inclinaison = celle de l'objet + recul (vers le haut, comme le
+  `pitch += recoilpitch` de Doom64EX).
+- Doom64EX : mêmes valeurs, sauf gravité −1 / −1, friction `FixedMul`, renaissance immédiate,
+  13 phrases. DZDoom (licence DOOM, idées) : vitesses par `ForwardMove` / `SideMove` × `Speed 2`,
+  drapeau « pas de poussée en l'air », renaissance sous 8, table de rotation × 4 (133 noté 525).
+
 ### Où RE et Doom64EX divergent : ce que fait Kex
 
 | Point | RE | EX | Kex |

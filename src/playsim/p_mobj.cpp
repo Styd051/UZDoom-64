@@ -2934,6 +2934,14 @@ static double P_XYMovement (AActor *mo, DVector2 scroll)
 
 		double friction = P_GetFriction (mo, NULL);
 
+		// [UZDoom-64] DOOM 64 things slow down faster on the floor: their speed is multiplied by
+		// 0xD200 every tic instead of Doom's 0xE800 (Kex engine 14017ff70 for the player, DOOM64-RE).
+		// Not done with the actor property Friction, which would also cut the player's thrust.
+		if (mo->flags9 & MF9_D64PHYSICS)
+		{
+			friction *= double(0xD200) / 0xE800;
+		}
+
 		mo->Vel.X *= friction;
 		mo->Vel.Y *= friction;
 

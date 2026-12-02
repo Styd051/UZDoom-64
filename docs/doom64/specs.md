@@ -392,10 +392,13 @@ Specials de secteur présents dans les cartes Kex : 1, 2, 3, 8, 9, 11, 13, 17, 1
   exception.
 - **Collisions entre objets** [RE] : distance octogonale (`max + min / 2`), objets de hauteur
   infinie (décorations hautes de 16).
-- Joueur [RE] [Ghidra] : poussée × 2 au sol seulement (pas de contrôle en l'air), friction `0xD200`,
-  vitesse max 16, marche 24, vue 56, portée « utiliser » **64** (Kex ; RE 70), corps à corps 80,
+- Joueur [RE] [Ghidra] : commandes `0xE000` (marche) / `0x16000` (course), en avant comme de côté,
+  poussée × 2 au sol seulement (pas de contrôle en l'air), friction `0xD200` au sol (soit 9,74
+  unités par tic en marchant, 15,30 en courant), rotation au clavier en dix paliers, ni saut ni vue
+  haut / bas, marche 24, vue 56, portée « utiliser » **64** (Kex ; RE 70), corps à corps 80,
   recul de visée décroissant de ¾ par tic, téléport qui gèle 9 tics, atterrissage sous −8 : vue
-  tassée et son.
+  tassée et son. La limite de ±16 ne vaut que pour la poussée des dégâts. Détails : notes Kex,
+  « Joueur ».
 - Monstres [Ghidra] : sur les points où RE et Doom64EX divergent, Kex suit RE pour la gravité, le
   modèle de tic, les attaques sans visée verticale et le corps à corps Baron / Hell Knight (11-88),
   et Doom64EX pour le Pain Elemental (plus de 17 âmes, recul 136), la Mother Demon (bras à vitesse

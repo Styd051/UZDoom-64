@@ -1303,3 +1303,67 @@ Kex, RE, Doom64EX et DZDoom gèrent les acteurs, avant d'écrire du code.
 - 40 cartes sans erreur ; sélecteur sans fenêtre d'assertion ; non-régression : Doom, Doom II,
   Heretic, Hexen, Strife et Strife Veteran Edition, sans erreur.
 - Test de l'utilisateur : validé (« Test OK »).
+
+### Étape 3.3 — Joueur : vérification dans les quatre moteurs (02/12/2026)
+
+Lu avant de coder : Kex (`14017ff70` mouvement, `1401801e0` commandes, `1401806e0` réflexion,
+`1401803f0` hauteur de vue, `140180510` mort, `140188d70` vue ; tables lues dans l'exécutable),
+RE (`p_user.c`, `r_main.c`), Doom64EX (`p_user.cc`, `g_game.cc`, `r_main.cc`), DZDoom
+(`p_user.cpp`, `g_game.cpp`, sous licence DOOM : idées seulement). Détail dans
+`kex/kex-notes.md`, « Joueur (vérifié à l'étape 3.3) ». En bref, **Kex suit RE** :
+- commandes 0xE000 en marchant, 0x16000 en courant, vers l'avant comme de côté (mêmes tables
+  que RE et EX), poussée doublée et seulement au sol ; friction `(vitesse >> 8) × 0xD2` au sol,
+  arrêt sous 0x1000 ;
+- rotation au clavier en dix paliers (table de RE, décalée de 17 bits puis doublée) ;
+- ni saut ni vue haut / bas (Kex lit les clés MAPINFO `allowjump` / `allowfreelook` sans s'en
+  servir) ;
+- portée « utiliser » 64 ;
+- vue, balancement, atterrissage, mort et recul : voir l'étape 3.3b.
+
+L'étape est découpée en deux : **3.3a** déplacements, **3.3b** vue.
+
+### Étape 3.3a — Déplacements du joueur (02/12/2026)
+
+**Ce qui a changé**
+- `mapinfo/doom64.txt` : `normforwardmove` / `normsidemove` = `0x1C, 0x2C` (soit 0xE000 et
+  0x16000, les commandes de Kex) ; `gamedefaults` : `nojump`, `nocrouch`, `nofreelook` (les
+  réglages d'UZDoom, dmflags, peuvent les rétablir).
+- `Doom64Player` : `Player.ForwardMove 2, 2` et `Player.SideMove 2, 2` (poussée doublée comme
+  Kex), `Player.UseRange 64` (corrige le 70 de l'étape 2.5a), `ApplyAirControl` : aucune
+  poussée en l'air (le `aircontrol` du MAPINFO ne s'applique pas).
+- `P_XYMovement` (`p_mobj.cpp`) : avec `D64PHYSICS`, friction au sol × `0xD200 / 0xE800`, soit
+  0,8203 par tic au lieu de 0,90625. La propriété d'acteur `Friction` prévue par l'analyse n'a
+  pas été retenue : UZDoom en tire aussi le facteur de poussée (formule des sols boueux de Boom),
+  qui tomberait presque à 0.
+- `G_BuildTiccmd` (`g_game.cpp`) : en mode Doom 64, rotation au clavier par la table de Kex
+  (200 … 664 en marchant, 532 … 932 en courant, en 1/65 536 de tour), un palier par tic tant que
+  la touche reste enfoncée.
+- `d64_player` affiche aussi l'angle et l'inclinaison de la vue.
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement.
+- MAP01, `d64_player` à chaque tic :
+  - en marchant, première poussée 1,75, puis vitesse × 0,8203 par tic, vers 9,74 unités par tic ;
+  - en courant, première poussée 2,75, vers 15,30 unités par tic ;
+  - touche relâchée : vitesse × 0,8203 par tic ;
+  - Doom II inchangé (poussée 0,781, × 0,906).
+- Rotation : paliers 1,824°, 2,197°, 2,549°, 2,922°, 3,296°, 3,296°, puis 3,647° en marchant ;
+  4,394° … 5,120° en courant.
+  - Les trois premiers paliers ne se voient pas dans ce test : les commandes lancées depuis la
+    console perdent leurs trois premiers tics, et Doom II perd de même ses tics de rotation lente.
+- Chute depuis z = 192 en maintenant « avancer » : aucune vitesse horizontale pendant la chute
+  (−2, −3, −4… par tic), la poussée reprend au contact du sol.
+- Saut, accroupissement et regard vers le haut sans effet (z et inclinaison inchangés).
+- Porte de départ (ligne 54, special 1) : ouverte à 62 unités, rien à 66 (elle s'ouvrait encore à
+  70 avant l'étape).
+- 40 cartes sans erreur ; sélecteur sans fenêtre d'assertion (le script de test restaure
+  désormais la fenêtre si elle s'ouvre réduite) ; non-régression : Doom, Doom II, Heretic, Hexen,
+  Strife et Strife Veteran Edition, sans erreur.
+- Test de l'utilisateur : validé (« tout semble fonctionner correctement »).
+- Question de l'utilisateur sur les trois premiers paliers de rotation non mesurés : ce n'est
+  pas un défaut du jeu.
+  - Une vraie touche est lue juste avant que le moteur prépare la commande de chaque tic
+    (`D_ProcessEvents` puis `G_BuildTiccmd`, `d_net.cpp`).
+  - Les touches du test, écrites dans la console, sont jouées pendant le tic de jeu
+    (`C_RunDelayedCommands`, `g_game.cpp`), donc en décalage.
+  - Doom II, dont le code n'a pas changé, perd de même ses tics de rotation lente.

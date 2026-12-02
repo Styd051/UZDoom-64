@@ -87,8 +87,10 @@ gameinfo
 	messageboxclass = "MessageBoxMenu"
 	helpmenuclass = "ReadThisMenu"
 	menudelegateclass = "DoomMenuDelegate"
-	normforwardmove = 0x19, 0x32
-	normsidemove = 0x18, 0x28
+	// Movement of the player command, walking and running, forward and sideways alike (Kex engine
+	// 1401801e0, DOOM64-RE and Doom64EX: 0xE000 and 0x16000); Doom64Player doubles it on the floor.
+	normforwardmove = 0x1C, 0x2C
+	normsidemove = 0x1C, 0x2C
 }
 
 // Map defaults (they also apply to the maps of the Kex MAPINFO).
@@ -99,12 +101,18 @@ gameinfo
 //   (PIT_CheckThing) and Doom64EX, only missiles compare heights with things.
 // - Dropped items appear on the floor without being tossed, like the Kex engine's P_KillMobj
 //   (14015ea20).
+// - The player cannot jump, crouch or look up and down (Kex engine, DOOM64-RE; Kex reads the
+//   MAPINFO keys allowjump and allowfreelook but uses neither). UZDoom's options (dmflags) can
+//   allow them again.
 gamedefaults
 {
 	enableskyboxao
 	pixelratio = 1.0
 	compat_nopassover
 	compat_notossdrops
+	nojump
+	nocrouch
+	nofreelook
 }
 
 // The names come from the localization files of Doom64.kpf.

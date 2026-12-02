@@ -324,6 +324,15 @@ int             lookspeed[2] = {450, 512};
 
 int             turnheld; // for accelerative turning
 
+// [UZDoom-64] DOOM 64 keyboard turning (Kex engine 1401801e0 and 1401806e0, same table as DOOM64-RE
+// and Doom64EX): the turn grows in ten steps while the key stays held, walking or running. In
+// 1/65536 of a full turn: the table value times 4 (Kex shifts it by 17 bits, then doubles it).
+static const int d64angleturn[2][10] =
+{
+	{ 200, 200, 332, 332, 400, 464, 532, 600, 600, 664 },
+	{ 532, 532, 600, 664, 664, 800, 800, 864, 864, 932 },
+};
+
 FString         shotfile; // [RH] Name of screenshot file to generate (usually NULL)
 
 FString         savename;
@@ -770,6 +779,16 @@ void G_BuildTiccmd (usercmd_t *cmd)
 		turnheld += TicDup;
 		if (HELD(BT_RIGHT)) side += sidemove[speed];
 		if (HELD(BT_LEFT))  side -= sidemove[speed];
+	}
+	else if (gameinfo.flags & GI_DOOM64)
+	{
+		// [UZDoom-64] DOOM 64: first step on the first tic, last one from the tenth
+		const int step = min(turnheld, 9);
+		turnheld += TicDup;
+		const int turn = d64angleturn[speed][step];
+
+		if (HELD(BT_RIGHT)) G_AddViewAngle(turn);
+		if (HELD(BT_LEFT))  G_AddViewAngle(-turn);
 	}
 	else
 	{
