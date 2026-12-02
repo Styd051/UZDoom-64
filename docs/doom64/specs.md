@@ -173,7 +173,8 @@ et 164 actions par macro.
 - **Traverser** : lignes double face ; déclenche quand le centre change de côté (TRIGGERFRONT :
   avant → arrière seulement). Les lignes traversées sont collectées pendant le déplacement
   (64 au maximum) [Ghidra].
-- **Utiliser** : portée 70, ligne la plus proche ; pour une plaque d'interrupteur, la hauteur du
+- **Utiliser** : portée **64** dans Kex [Ghidra, `140160f30`] (70 dans RE ; la 2.5a avait retenu
+  70, corrigé à la phase 3), ligne la plus proche ; pour une plaque d'interrupteur, la hauteur du
   joueur est vérifiée (`P_CheckUseHeight`, RE et Kex) : le centre de la plaque (plafond arrière +
   Y + 32, sol arrière + Y − 32, ou sol avant + Y + 32 selon les drapeaux `0x18000`, côté avant)
   doit être entre les pieds du joueur et 64 unités au-dessus, sinon « oof ». 21 interrupteurs ne
@@ -362,7 +363,9 @@ Specials de secteur présents dans les cartes Kex : 1, 2, 3, 8, 9, 11, 13, 17, 1
   large répétées 4 fois par tour ; feu 64×64 mis à jour un tic sur deux ; vide = couleur unie ;
   fondu du logo EVIL pour MAP33.
 - **Transition** : « melt » teinté de rouge sur 40 px, puis fondu de 248 à 0 par pas de 8.
-- **Objets nightmare** : couleur (64, 255, 0), mélange `SRC_COLOR / ONE_MINUS_SRC_COLOR`.
+- **Objets nightmare** [Ghidra] : silhouette verte calculée pixel par pixel (HSV : teinte 0,35556,
+  saturation 1, valeur `V^0,816`, alpha = valeur) ; Doom64EX : couleur (64, 255, 0) et mélange
+  `SRC_COLOR / ONE_MINUS_SRC_COLOR`.
 
 ## 13. Objets et physique [RE] [Ghidra]
 
@@ -376,12 +379,35 @@ Specials de secteur présents dans les cartes Kex : 1, 2, 3, 8, 9, 11, 13, 17, 1
   invisible, 90 marqueur laser.
 - Objets : 1042-1044 artefacts (bits 1, 2, 4), 84 Unmaker, 82 super fusil à pompe, 83 megasphere,
   2045 visière, clés 5 / 13 / 6 et crânes 40 / 38 / 39 ; munitions et armes de Doom.
-- `MF_GRAVITY` inversé : seuls les objets qui l'ont tombent [RE].
-- Joueur [RE] : poussée × 2, friction `0xD200`, vitesse max 16, chute −2 puis −1 par tic
-  (monstres 0,75), marche 24, vue 56, portée « utiliser » 70, corps à corps 80, recul de visée
-  décroissant de ¾ par tic, téléport qui gèle 9 tics.
-- Armes [RE] : Unmaker tir instantané (portée 4096, 10-80 par rayon ; 1 / 2 / 3 artefacts = cadence /
-  2 rayons / 3 rayons) ; BFG 40 cellules ; visée automatique ±0,75 à 1024 unités.
+- **Tables** [Ghidra] : 131 objets, 797 états, 128 sprites ; celles de Kex sont **identiques à RE
+  et à Doom64EX** champ par champ (seuls les numéros de sons suivent l'ordre de Kex). Chaque objet
+  a une **palette** (0-2) et un **alpha** (Lost Soul 192, Nightmare Imp 180, invisibilité 176,
+  feux 140 / 192…). Détails, adresses et sons : [kex/kex-notes.md](kex/kex-notes.md), « Acteurs ».
+- `MF_GRAVITY` inversé : seuls les objets qui l'ont tombent [RE] [Ghidra] ; les autres restent à
+  « sol + z de la carte ». Gravité [Ghidra, comme RE] : monstres −2 puis −0,75 par tic, joueur −2
+  puis −1. Friction `0xD200` au sol pour tous les objets. À la mort : hauteur ÷ 4 et gravité
+  ajoutée (sauf Lost Soul).
+- **Déroulement d'un tic** [Ghidra, comme RE] : au plus un changement d'état par tic, action jouée
+  après les mouvements de tous les objets ; un état à 0 tic dure 1 tic ; le joueur fait
+  exception.
+- **Collisions entre objets** [RE] : distance octogonale (`max + min / 2`), objets de hauteur
+  infinie (décorations hautes de 16).
+- Joueur [RE] [Ghidra] : poussée × 2 au sol seulement (pas de contrôle en l'air), friction `0xD200`,
+  vitesse max 16, marche 24, vue 56, portée « utiliser » **64** (Kex ; RE 70), corps à corps 80,
+  recul de visée décroissant de ¾ par tic, téléport qui gèle 9 tics, atterrissage sous −8 : vue
+  tassée et son.
+- Monstres [Ghidra] : sur les points où RE et Doom64EX divergent, Kex suit RE pour la gravité, le
+  modèle de tic, les attaques sans visée verticale et le corps à corps Baron / Hell Knight (11-88),
+  et Doom64EX pour le Pain Elemental (plus de 17 âmes, recul 136), la Mother Demon (bras à vitesse
+  18, ±90°) et les fondus du Spectre (sans condition). Tableau complet dans les notes Kex.
+- Objets « nightmare » (option `0x1000`) [Ghidra] : santé × 2, missiles × 2 en vitesse, silhouette
+  verte (§ 12).
+- Armes [RE] [Ghidra] : Unmaker tir instantané par `P_LineAttack` (portée 4096, 10-80 par rayon ;
+  1 / 2 / 3 artefacts = cadence / 2 rayons / 3 rayons, 1 cellule par rayon) ; BFG 40 cellules ;
+  coordonnées 1 / 32 / 128, montée et descente 7 par tic ; visée automatique toujours active, portée
+  1024, cône ±0,75.
+- Ramassage [Ghidra] : messages `$p_got_*` de `Doom64.kpf` ; clés déjà possédées ramassées sans
+  message ; munitions × 2 en difficultés 0 et 4.
 - Hasard : table `rndtable` vanilla [Ghidra], réinitialisée au chargement d'un niveau [RE].
 
 ## 14. Déroulement du jeu [RE] [données]

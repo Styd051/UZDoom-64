@@ -255,8 +255,9 @@ avec RE (`p_spec.c`, `p_doors.c`, `p_floor.c`, `p_ceilng.c`, `p_plats.c`, `p_tel
 - **Numérotation** : `140194a50` joue le son n depuis le lump d'indice « `DS_START` + 1 + n »
   (nom + « .wav ») ; `140193180` les précharge dans cet ordre. Donc `NOSOUND` = 0, `SFX_033` = 1…
   son n = `SFX_<n + 32>`, de 0 à 92 (`SFX_0124`). Les vibrations des manettes
-  (`tactile/SFX_0xx.bnvib`) portent le nom du lump joué au même endroit (pistolet : son 5 et
-  `SFX_037`).
+  (`tactile/SFX_0xx.bnvib`) portent le nom du lump joué au même endroit (pistolet : son 1 et
+  `SFX_033` ; montée de la tronçonneuse : son 5 et `SFX_037`. Correction de la phase 3 : cette note
+  attribuait le son 5 au pistolet).
 - **Ces numéros ne sont pas ceux de l'énumération de RE et Doom64EX** (`sounds.h`, `sfx_None` = 0
   à `sfx_rectsit` = 92) : mêmes numéros pour les premiers sons d'armes, puis des décalages (portes :
   15 / 16 dans Kex, 17 / 18 pour `sfx_doorup` / `sfx_doordown` ; portes rapides : 76 / 77 contre 79
@@ -356,6 +357,174 @@ avec RE (`p_spec.c`, `p_doors.c`, `p_floor.c`, `p_ceilng.c`, `p_plats.c`, `p_tel
   3D et avant l'interface (`14017f280`) : rectangle plein écran gris `min(r, 1) × 255`, mélange
   source `DST_COLOR`, destination `ONE` (table `1400cd9b0`), puis une seconde passe avec `r − 1`.
 - `r_filtering` : défaut « 1 » (filtre 3 points).
+
+## Acteurs (analyse de la phase 3)
+
+Analyse du 02/12/2026, comparée point par point à DOOM64-RE et Doom64EX (voir aussi
+[analyses.md](../analyses.md) § 2 et § 4, et [specs.md](../specs.md) § 13). « FU » = 1,0 en
+virgule fixe 16.16.
+
+### Tables
+
+| Table | Adresse | Forme |
+|---|---|---|
+| états | `1403e31a0` | 797 × `0x20` : sprite, image (`0x8000` = pleine lumière), tics, action, état suivant |
+| objets (`mobjinfo`) | `1403e9540` | 131 × `0x60`, 24 entiers (ordre de RE : n° d'éditeur, états, santé, sons, réaction, douleur, vitesse, rayon et hauteur en FU, masse, dégâts, flags, **palette**, **alpha**) |
+| noms de sprites | `1404af100` | 128 entrées : celles d'EX (127, jusqu'à `RBLD` / `GBLD`) plus `BOLT`, utilisé par aucun état |
+| armes | `1404af520` | 10 × `0x18` : munition, états montée / descente / prêt / tir / éclair |
+| munitions | `1403ec798` / `1403ec7b0` | chargeurs {10, 4, 20, 1} ; maximum {200, 50, 300, 50} |
+| déplacements | `1403ec7a8` / `1403ec718` / `1403ec7c0` | avant et côté {`0xE000`, `0x16000`} ; table de rotation de RE |
+| hasard | `1403e2fa0` | `rndtable` de Doom, 256 octets |
+
+- **Les 131 objets et les 797 états sont identiques à RE et à Doom64EX**, champ par champ ; seuls
+  les numéros de sons suivent l'ordre de Kex (tableau des sons plus bas). Toutes les différences
+  sont dans le code. Exemple : la correction des dégâts du Hell Knight (mise à jour de 2022) est
+  dans `A_BruisAttack`, pas dans la table.
+- Flags d'objet : disposition de RE (`0x200` = gravité, `0x2000` = déclencheur à la mort,
+  `0x40000` = déclencheur au toucher, `0x4000000` = cible visible, `0x8000000` = secret,
+  `0x10000000` = laser, `0x20000000` = nightmare, `0x40000000` = ombre, `0x80000000` = pas de
+  combats entre monstres). Doom64EX échange `0x2000` et `0x20000000` (aucune entrée de la table
+  n'utilise ces deux bits).
+- Actions (une par adresse, retrouvées par les états) : `14015ac60` `A_Fall`, `14015ac70`
+  `A_Look`, `14015ada0` `A_Chase`, `14015b070` `A_FaceTarget`, `14015b0f0` `A_Tracer`,
+  `14015b2d0` `A_OnDeathTrigger`, `14015b3a0`-`14015ca50` attaques et effets des monstres
+  (`A_PosAttack` … `A_TargetCamera`), `140166830`-`140168b00` armes (`A_WeaponReady` …
+  `A_FireLaser`). Fonctions utiles : `14015dc30` / `14015ddb0` / `14015de30` dons de munition,
+  d'arme et ramassage ; `14015ea20` / `14015ec10` mort et dégâts ; `140162e70` / `1401639d0` /
+  `140163c20` création d'objet, de missile, de missile du joueur ; `140164140` fondu ;
+  `1401645c0` explosions des boss ; `1401538f0` / `140153bb0` mouvements XY et Z des objets ;
+  `14017ff70` / `1401803f0` / `140180510` / `1401806e0` joueur (mouvement, hauteur de vue, mort,
+  réflexion) ; `14017f4c0` boucle de jeu ; `14018fe90` / `1401825d0` dessin et chargement des
+  sprites ; `140197240` flashs d'écran.
+
+### Déroulement d'un tic (`14017f4c0`) : modèle de RE
+1. Les autres thinkers tournent (portes, sols, lumières…).
+2. Vue des monstres : pour les objets qui comptent comme ennemis, vivants, dont l'état en est à
+   son dernier tic, le flag « cible visible » est effacé puis remis si `P_CheckSight` réussit.
+3. Pour chaque objet (hors joueurs) : mouvement XY s'il a une vitesse, mouvement Z s'il n'est pas
+   au sol ou a une vitesse verticale, puis décompte des tics ; à 0, **un seul** passage à l'état
+   suivant, sans jouer l'action : elle est mise de côté (« latecall »).
+4. Une dernière passe joue toutes les actions mises de côté.
+
+Conséquences : au plus un changement d'état par tic ; un état à 0 tic dure 1 tic ; les actions
+jouent après que tous les objets ont bougé. Un changement d'état demandé par une action joue la
+nouvelle action tout de suite, sans enchaîner les états à 0 tic. Le joueur fait exception : ses
+états s'enchaînent et ses actions jouent aussitôt (`14017ff70`). Les mouvements sont ceux de RE
+(pas de 16 au plus, vitesse arrondie à `~7`, friction `0xD200` au sol seulement, arrêt sous
+`0x1000`).
+
+### Où RE et Doom64EX divergent : ce que fait Kex
+
+| Point | RE | EX | Kex |
+|---|---|---|---|
+| Gravité des monstres | −2 puis −0,75 / tic | −1 / −1 | **RE** (seulement au-dessus du sol, avec le flag gravité) |
+| Gravité du joueur | −2 puis −1 | −1 / −1 | **RE** ; atterrissage sous −8 : vue tassée (`vitesse >> 3`) et son 25 |
+| Corps à corps Baron / Hell Knight | 11-88 | 11-32 | **RE** (valeurs console) |
+| Pain Elemental : limite d'âmes | toujours, à 17 | option, au-delà de 17 | toujours active, au-delà de 17 |
+| Pain Elemental : recul de l'âme | 92 | 136 | **EX** (136, hauteur + 16) ; âme bloquée : 10 000 de dégâts + explosion de 128 |
+| `A_FadeOut` / `A_FadeIn` | conditionnels | sans condition | **EX** (−8 jusqu'à 48, +8 jusqu'à 255) ; mort du Pain Elemental −0x3F |
+| Mother Demon : missiles des bras | vitesse 9, dans l'axe | vitesse 18, ±90° | **EX** (4 missiles, pas de tir s'il y en a plus de 8) |
+| Poussée des dégâts limitée à ±16 | joueurs | tous | **RE** (joueurs) |
+| Portée « utiliser » | 70 | 64 | **EX : 64** (`140160f30`, point visé à `finesine × 64`) |
+| Missile contre un plafond de ciel | explose | supprimé | **EX** (supprimé) |
+| Missile contre un mur de ciel | supprimé | supprimé | supprimé seulement si le plafond arrière est plus bas que le missile (règle d'origine en lecture de démo) |
+| Laser de l'Unmaker | dégâts directs à la cible | `P_LineAttack` | **EX** (`P_LineAttack`, portée 4096, 10-80) |
+| Attaques des monstres | pente maximale, sans visée | visée | **RE** (sauf `A_PlayAttack` des bots, visée) |
+| Lance-roquettes et BFG maintenus | tir répété | relâcher | **RE** (tir répété) |
+| Coordonnées des armes | 0 / 0 / 96 | 1 / 32 / 128 | **EX** ; montée et descente 7 par tic |
+| Tir allié | permis | option | **toujours impossible** |
+| Clé déjà possédée | ramassée | refusée | **RE** (ramassée sans message) |
+| Message du medikit « dont vous aviez besoin » | santé après ramassage < 25 (bogue) | idem | **corrigé** (santé avant < 25) |
+| Flashs d'écran | rouge ≤ 144, bonus +7 | rouge ≤ 160, bonus +8 | **EX** |
+| Mode rapide | (ajout de GEC) | large | `-fast` seulement : tics du Demon / Spectre (états 46-58) ÷ 2, projectiles Imp 20, Baron / Hell Knight 20, Cacodemon 25 ; jamais lié à la difficulté |
+
+### Objets « nightmare » (option de carte `0x1000`)
+- `P_SpawnMapThing` : santé × 2 et flag `0x20000000`. `P_SpawnMissile` : le missile hérite du flag
+  et sa vitesse double (sans le bonus du mode rapide).
+- Rendu : palette 16, calculée au chargement de l'image (`1401825d0`) : pour chaque couleur,
+  passage en HSV, teinte fixée à 0,35556 (vert, `1404231c8`), saturation 1, valeur `V^0,816`
+  (`1404231b4`), alpha = valeur × 255. **Silhouette verte, les pixels sombres deviennent
+  transparents.** (Doom64EX : couleur de sommet (64, 255, 0) et mélange `SRC_COLOR`.)
+
+### Palettes des sprites (`1401825d0`, dessin `14018fe90`)
+- PNG avec bloc `grAb` (décalages). Palette p = celle du type d'objet (16 pour un nightmare).
+  Image 4 bits : ligne p de son PLTE (16 couleurs). Image 8 bits avec p < 16 : lump
+  `PAL<sprite><p>` s'il existe, sinon les 16 premières couleurs remplacées par la ligne p.
+- Variantes utilisées : sergent, Spectre, Nightmare Imp, **Baron** (palette 1 ; le Hell Knight
+  garde la 0), bot 1 (1), bot 2 (2). `DOOM64.WAD` : `PALPOSS1`, `PALSARG1`, `PALTROO1`,
+  `PALBOSS1`, `PALPLAY1-3` ; les PNG portent tous la palette 0.
+- Couleur de sommet blanche si l'image est en pleine lumière, sinon couleur « objets » du secteur ;
+  alpha = alpha de l'objet. `r_greenblood` remplace `BLUD` par `GBLD`.
+
+### Armes
+- Coordonnées 1 / 32 / 128, montée et descente 7 par tic ; balancement `1 + bob·cos(128·t)`,
+  `32 + bob·sin` sur une demi-amplitude ; alpha des éclairs 100 (sauf BFG), 160 mitrailleuse, 170
+  éclair du BFG ; recul de visée `0x2AA8000` (fusils, mitrailleuse, roquettes), × 3/4 par tic ;
+  mitrailleuse : x ± 1, y 35 ou 31 selon la parité des munitions (EX : 34 / 30).
+- Dégâts : poing 3-24 (× 10 en furie, portée 80) ; tronçonneuse 3-24 (portée 81) ; balle 4-16
+  (première balle du pistolet précise) ; fusil 7 plombs ; super fusil 20 × 5-15, 2 cartouches,
+  recul de 2 au sol ; roquette z 42, 30 devant, recul de 2 ; plasma et BFG z 32 (40 / 30 devant) ;
+  BFG 40 cellules, 40 rayons sur 90°, 15 + 15 × somme des tirages.
+- Unmaker : 0 artefact 1 rayon (tics de l'état), 1 artefact 1 rayon en 5 tics, 2 artefacts
+  2 rayons en 4 tics (départ −1°, pas 2°), 3 artefacts 3 rayons en 4 tics, écart
+  `((refire & 3) + 1) × 3°` ; 1 cellule par rayon ; l'angle n'avance qu'après un rayon manqué.
+- Visée automatique : octet par joueur recopié d'une variable globale (`14054342c`, défaut 1,
+  forcé à 1 en démo), **sans cvar** ; portée 1024, essais au centre puis ±5,6°.
+
+### Ramassage (`14015de30`) : messages de `Doom64.kpf`
+- `$p_got_armor` (100, type 1, si < 100), `$p_got_megaarmor` (200, type 2), `$p_got_health_bonus`
+  / `$p_got_armor_bonus` (+2, plafond 200), clés `$p_got_keycard_*` / `$p_got_skull_*` (message
+  seulement si nouvelle), `$p_got_stimpack` (+10), `$p_got_medikit` / `$p_got_medineed` (+25),
+  `$p_got_supercharge` (+100, plafond 200), `$p_got_invulnerability` (900 tics),
+  `$p_got_berserk` (santé 100, furie 90 → 1), `$p_got_invisibility` (1800 tics),
+  `$p_got_radiation_shield` (1800), `$p_got_computer_map`, `$p_got_light_amp` (3600 tics,
+  facteur 300), `$p_got_megasphere` (santé 200, armure 200 type 2), munitions `$p_got_clip` (10,
+  5 si lâché) … `$p_got_cell_pack` (100), `$p_got_shells_4` (`_8` en difficultés 0 et 4),
+  `$p_got_backpack`, armes `$p_got_chainsaw` … `$p_got_unmaker`, objet secret
+  `$p_got_secret_item` (ajout de Kex). Artefacts : `ART1` → `$p_got_artifact1`, **`ART2` →
+  `$p_got_artifact3`, `ART3` → `$p_got_artifact2`** (bits 1 / 2 / 4).
+- Munitions × 2 en difficultés 0 et 4 ; changement automatique d'arme quand la munition était à 0.
+- Sons : objets 24, bonus 78, armes 90. Déclencheur au toucher (ou objet 89) : ligne de tag = tid,
+  sinon macro ; l'objet 89 n'est jamais retiré.
+
+### Dégâts, mort, joueur
+- Dégâts (`14015ec10`) : joueur ÷ 2 en difficulté 0 ; armure 1/3 ou 1/2 ; invulnérable = aucun
+  dégât ; flash rouge `+ 2 × dégâts` (≤ 100) ; poussée `dégâts × 25 / masse` (tronquée), chute en
+  avant sous certaines conditions, aucune poussée venant d'un joueur à la tronçonneuse ; douleur si
+  tirage < chance de douleur ; seuil 90 au changement de cible.
+- Mort (`14015ea20`) : hauteur ÷ 4, gravité ajoutée (sauf Lost Soul) ; Zombieman → chargeur,
+  sergent → fusil (lâchés) ; gibs seulement si santé < −santé de départ.
+- Joueur : poussée × 2 au sol seulement, friction `(vitesse >> 8) × 0xD2`, vue 56 (minimum 28),
+  balancement plafonné à 16, mort : vue qui descend de 1 par tic jusqu'à 8 et tourne de 5° vers
+  l'attaquant, phrase moqueuse `$p_mock_*` toutes les 1800 tics. Pouvoirs : invulnérabilité 900,
+  furie 90, invisibilité 1800 (alpha 127), combinaison 1800, amplificateur 3600.
+- Hasard : `P_Random` sur la table de Doom (index `140668124`) ; `M_Random` (index `140668134`)
+  seulement pour le feu du ciel et les éclairs ; remis à zéro en nouvelle partie, démo et
+  chargement, sauvegardés.
+
+### Numéros des sons des acteurs (son n = lump `SFX_<n + 32>`)
+1 pistolet · 2 fusil · 3 plasma · 4 BFG · 5-8 tronçonneuse (montée, ralenti, dans le vide,
+touche) · 9 roquette · 10 apparition · 11 explosion BFG · 12 impact · 20 douleur du joueur ·
+21 / 22 douleur des monstres · 23 gibs · 24 objet · 25 atterrissage · 27-29 Zombieman (vue) ·
+30-31 Imp (vue) · 32 Demon · 33 Cacodemon · 34 Baron · 35 Cyberdemon · 36 Lost Soul ·
+37 morsure · 38 griffe · 39 mort du joueur · 40-42 morts des Zombiemen · 43-44 morts des Imps ·
+45-48 morts (Demon, Cacodemon, Baron, Cyberdemon) · 49-51 sons d'activité · 52 explosion ·
+53 coup de poing · 54 sabot · 55 métal · 56-58 super fusil · 59-60 Hell Knight · 61-63 Pain
+Elemental · 64-67 Arachnotron · 68-71 Mancubus · 73 traceur · 74 fléchette · 78 bonus ·
+79 laser · 80 bourdonnement du plasma (boucle) · 84 fléchette contre un mur · 85-89 Mother Demon ·
+90 arme ramassée · 91 boule de feu · 92 « oof ». Numéros 72, 75 et 83 déduits de l'ordre des
+lumps, sans usage trouvé. Sons sans origine (pleine puissance) : vue du Cyberdemon et de la
+Mother Demon, douleur de la Mother Demon.
+
+### Questions restées ouvertes
+- Placement et échelle des armes à l'écran : la fonction de dessin n'a pas été trouvée (à régler
+  par captures comparées).
+- Réglage qui fixe la visée automatique (`14054342c`) ; `Default.cfg` de `Doom64.kpf` lie
+  pourtant le clic droit à « jump », alors qu'aucun code de saut n'a été trouvé (clés MAPINFO
+  `allowjump` / `allowfreelook` lues mais sans usage).
+- Fenêtre de hauteur pour ramasser un objet (RE : −8 à la hauteur du joueur) : à vérifier dans
+  `14015de30` à l'étape des objets.
+- Avance et fondu exacts du laser (supposés égaux à EX : 64 unités par tic, −24).
 
 ## Restant à étudier (au moment d'implémenter, avec le projet Ghidra conservé)
 

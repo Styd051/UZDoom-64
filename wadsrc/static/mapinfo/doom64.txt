@@ -3,28 +3,108 @@
 // Engine settings only. The maps and clusters are defined by the Kex MAPINFO lump of DOOM64.WAD,
 // which is read as is.
 //
-// Temporary base: the Doom settings, replaced by Doom 64 settings step by step (see docs/doom64).
-include "mapinfo/doomcommon.txt"
+// This file does not include the Doom definitions (mapinfo/doomcommon.txt): DOOM 64 has its own
+// thing numbers, and only the engine-wide ones of mapinfo/common.txt (player starts, map spots,
+// teleport destinations...) are shared. The gameinfo values not set for DOOM 64 yet are Doom's,
+// copied from doomcommon.txt; they are replaced step by step (see docs/doom64).
+include "mapinfo/common.txt"
 
 gameinfo
 {
 	titlepage = "TITLE"
 	creditpage = "IDCRED1"
 	titlemusic = ""
+	titletime = 11
+	advisorytime = 0
+	pagetime = 5
+	chatsound = "misc/chat"
+	finalemusic = "$MUSIC_READ_M"
+	finaleflat = "SLIME16"
+	finalepage = "CREDIT"
+	infopage = "HELP", "*", "CREDIT"
+	quitsound = "menu/quit2"
+	borderflat = "GRNROCK"
+	border = DoomBorder
+	telefogheight = 0
+	defkickback = 100
 	// The DOOM 64 maps mark the sky with the textures F_SKYA to F_SKYK; the map loader gives all of
 	// them this sky flat (provisional: the sky definitions of SKYDEFS follow in phase 5).
 	skyflatname = "F_SKYA"
+	translator = "xlat/doom.txt"
+	defaultbloodcolor = "68 00 00"
+	defaultbloodparticlecolor = "ff 00 00"
+	backpacktype = "Backpack"
+	armoricons = "ARM1A0", 0.5, "ARM2A0"
+	statusbarclass = "DoomStatusBar"
+	intermissionmusic = "$MUSIC_DM2INT"
+	intermissioncounter = true
+	weaponslot = 1, "Fist", "Chainsaw"
+	weaponslot = 2, "Pistol"
+	weaponslot = 3, "Shotgun", "SuperShotgun"
+	weaponslot = 4, "Chaingun"
+	weaponslot = 5, "RocketLauncher"
+	weaponslot = 6, "PlasmaRifle"
+	weaponslot = 7, "BFG9000"
+	dimcolor = "30 26 00"
+	dimamount = 0.5
+	bluramount = 0.0
+	menuslidercolor = "Orange"
+	menusliderbackcolor = "White"
+	definventorymaxamount = 25
+	defaultrespawntime = 12
+	defaultdropstyle = 1
+	endoom = "ENDOOM"
+	pickupcolor = "d7 ba 45"
+	quitmessages = "$QUITMSG", "$QUITMSG1", "$QUITMSG2", "$QUITMSG3", "$QUITMSG4", "$QUITMSG5", "$QUITMSG6", "$QUITMSG7",
+				   "$QUITMSG8", "$QUITMSG9", "$QUITMSG10", "$QUITMSG11", "$QUITMSG12", "$QUITMSG13", "$QUITMSG14"
+
+	menufontcolor_title = "RED"
+	menufontcolor_label = "UNTRANSLATED"
+	menufontcolor_value = "GRAY"
+	menufontcolor_action = "GRAY"
+	menufontcolor_header = "GOLD"
+	menufontcolor_highlight = "YELLOW"
+	menufontcolor_selection = "BRICK"
+	menubackbutton = "M_BACK_D"
 	// Provisional DOOM 64 player: the Doom player with the DOOM 64 size and view height (phase 3 completes it).
 	playerclasses = "Doom64Player"
+	pausesign = "M_PAUSE"
+	gibfactor = 1
+	cursorpic = "doomcurs"
+	textscreenx = 10
+	textscreeny = 10
+	defaultendsequence = "Inter_Cast"
+	maparrow = "maparrows/arrow.txt", "maparrows/ddtarrow.txt"
+	statscreen_mapnamefont = "*BigFont"
+	statscreen_finishedfont = "*BigFont", "red"
+	statscreen_enteringfont = "*BigFont", "red"
+	statscreen_contentfont = "*BigFont", "red"
+	statscreen_authorFont = "*SmallFont", "brick"
+
+	statscreen_coop = "CoopStatusScreen"
+	statscreen_dm = "DeathmatchStatusScreen"
+	statscreen_single = "DoomStatusScreen"
+	messageboxclass = "MessageBoxMenu"
+	helpmenuclass = "ReadThisMenu"
+	menudelegateclass = "DoomMenuDelegate"
+	normforwardmove = 0x19, 0x32
+	normsidemove = 0x18, 0x28
 }
 
-// Map defaults (they also apply to the maps of the Kex MAPINFO). DOOM 64 has square pixels: no 1.2
-// vertical stretch like Doom's 320x200 screen. The Kex engine renders with a 74-degree vertical field
-// of view (r_fov), which is UZDoom's 90-degree view at 4:3 without that stretch.
+// Map defaults (they also apply to the maps of the Kex MAPINFO).
+// - DOOM 64 has square pixels: no 1.2 vertical stretch like Doom's 320x200 screen. The Kex engine
+//   renders with a 74-degree vertical field of view (r_fov), which is UZDoom's 90-degree view at 4:3
+//   without that stretch.
+// - Things are infinitely tall for each other: in the Kex engine (140164950), DOOM64-RE
+//   (PIT_CheckThing) and Doom64EX, only missiles compare heights with things.
+// - Dropped items appear on the floor without being tossed, like the Kex engine's P_KillMobj
+//   (14015ea20).
 gamedefaults
 {
 	enableskyboxao
 	pixelratio = 1.0
+	compat_nopassover
+	compat_notossdrops
 }
 
 // The names come from the localization files of Doom64.kpf.
@@ -77,19 +157,92 @@ skill hard
 	Key = "w"
 }
 
-// Thing numbers (provisional, until the DOOM 64 actors of phase 3).
-// DOOM 64 uses the Doom numbers for most monsters, weapons and items, which keep their Doom classes
-// for now (doomitems.txt). The numbers below differ: those with another meaning in Doom, those
-// whose Doom class has no sprite in DOOM64.WAD, and those that only exist in DOOM 64 (names from
-// DOOM64-RE). Visible things become "Unknown" markers, invisible ones map spots.
+// Thing numbers: the 107 numbered types of the Kex thing table (1403e9540, identical to DOOM64-RE and
+// Doom64EX; names from DOOM64-RE). Player starts 1-4 come from common.txt; thing type 0 (camera) is
+// turned into map spot 9001 by the map loader.
+// Provisional classes until the DOOM 64 actors of phase 3: the Doom class when DOOM 64 has the same
+// thing with the Doom sprites, "Unknown" for visible things that have none yet, MapSpot for invisible
+// markers.
 DoomEdNums
 {
-	9 = Unknown			// shotgun zombie (Doom sprite SPOS missing)
-	24 = Unknown		// crushed gibs (Doom sprite POL5 missing)
+	// Monsters
+	9 = Unknown			// shotgun guy (Doom sprite SPOS missing)
+	16 = Cyberdemon
+	58 = Spectre
+	67 = Fatso			// mancubus
+	68 = Arachnotron
 	69 = Unknown		// hell knight (Doom sprite BOS2 missing)
-	84 = Unknown		// Unmaker (laser rifle); Doom: Wolfenstein SS
-	89 = MapSpot		// invisible trigger item; Doom: boss brain spawner
+	71 = PainElemental
+	3001 = DoomImp
+	3002 = Demon
+	3003 = BaronOfHell
+	3004 = Zombieman
+	3005 = Cacodemon
+	3006 = LostSoul
+	3007 = Unknown		// nightmare imp
+	3008 = Unknown		// marine bot 1
+	3009 = Unknown		// marine bot 2
+	3010 = Unknown		// marine bot 3
+	3013 = Unknown		// mother demon
+	3014 = Unknown		// title cyberdemon
+
+	// Markers
+	14 = TeleportDest
+	89 = MapSpot		// invisible trigger item
 	90 = MapSpot		// laser marker
+	2050 = MapSpot		// dart launcher spot
+
+	// Keys and artifacts
+	5 = BlueCard
+	6 = YellowCard
+	13 = RedCard
+	38 = RedSkull
+	39 = YellowSkull
+	40 = BlueSkull
+	1042 = Unknown		// artifact 1
+	1043 = Unknown		// artifact 2
+	1044 = Unknown		// artifact 3
+
+	// Health, armor and powerups
+	83 = Megasphere
+	2011 = Stimpack
+	2012 = Medikit
+	2013 = Soulsphere
+	2014 = HealthBonus
+	2015 = ArmorBonus
+	2018 = GreenArmor
+	2019 = BlueArmor
+	2022 = InvulnerabilitySphere
+	2023 = Berserk
+	2024 = BlurSphere
+	2025 = RadSuit
+	2026 = Allmap
+	2045 = Infrared		// light amplification visor
+
+	// Ammo
+	8 = Backpack
+	17 = CellPack
+	2007 = Clip
+	2008 = Shell
+	2010 = RocketAmmo
+	2046 = RocketBox
+	2047 = Cell
+	2048 = ClipBox
+	2049 = ShellBox
+
+	// Weapons
+	82 = SuperShotgun
+	84 = Unknown		// Unmaker (laser rifle)
+	2001 = Shotgun
+	2002 = Chaingun
+	2003 = RocketLauncher
+	2004 = PlasmaRifle
+	2005 = Chainsaw
+	2006 = BFG9000
+
+	// Decorations
+	24 = Unknown		// crushed gibs (Doom sprite POL5 missing)
+	34 = Candlestick
 	1001 = ExplosiveBarrel
 	1003 = Unknown		// blue torch
 	1005 = Unknown		// meat on a stick
@@ -123,9 +276,6 @@ DoomEdNums
 	1037 = Unknown		// large tree stump
 	1038 = Unknown		// tree
 	1039 = Unknown		// yellow torch
-	1042 = Unknown		// artifact 1
-	1043 = Unknown		// artifact 2
-	1044 = Unknown		// artifact 3
 	1045 = Unknown		// bloody pole
 	1046 = Unknown		// hanging mace 2
 	1047 = Unknown		// hanging white meat
@@ -133,12 +283,5 @@ DoomEdNums
 	1049 = Unknown		// hanging ribs
 	1050 = Unknown		// long pole base
 	1051 = Unknown		// short pole base
-	2050 = MapSpot		// dart launcher spot
 	2051 = Unknown		// fire
-	3007 = Unknown		// nightmare imp
-	3008 = Unknown		// marine bot 1
-	3009 = Unknown		// marine bot 2
-	3010 = Unknown		// marine bot 3
-	3013 = Unknown		// mother demon
-	3014 = Unknown		// title cyberdemon
 }

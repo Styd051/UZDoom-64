@@ -74,6 +74,27 @@ commit `b93aef4` (base de la branche `doom64`) et peuvent bouger avec les mises 
   (sous-palettes à la suite dans le PLTE) ; miroirs par `GL_MIRRORED_REPEAT` ; pas de `TT_START`.
 - Licence : GPL v2 « ou ultérieure » → compatible.
 
+### Acteurs dans Doom64EX (analyse de la phase 3, 02/12/2026)
+- Tables `common/info.cc` : 131 types, 797 états, 127 sprites, champs `palette` et `alpha` en plus
+  de Doom ; **identiques à RE et à Kex** (sauf l'unité des vitesses de projectiles). Objets et armes
+  sont codés en dur (ni DEHACKED, ni DECORATE). Ramassage par nom de sprite
+  (`P_TouchSpecialThing`, `p_inter.cc`).
+- **Écarts avec RE** (et ce que fait Kex, d'après Ghidra) : gravité 1 par tic pour tous (Kex : RE,
+  −0,75 pour les monstres) ; corps à corps Baron / Hell Knight 11-32 (Kex : RE, 11-88) ; limite
+  d'âmes du Pain Elemental seulement avec une option (Kex : toujours) ; recul de l'âme 136 (Kex :
+  EX) ; fondus sans condition (Kex : EX) ; bras de la Mother Demon à vitesse 18 (Kex : EX) ;
+  poussée limitée pour tous (Kex : RE, joueurs seulement) ; portée « utiliser » 64 (Kex : EX) ;
+  missile contre plafond de ciel supprimé (Kex : EX) ; laser par `P_LineAttack` (Kex : EX). Tableau
+  complet : [kex/kex-notes.md](kex/kex-notes.md), « Acteurs ».
+- Ajouts propres à EX (absents de Kex) : drapeaux de partie (saut, visée libre, réapparition…),
+  options de compatibilité, cvar de visée automatique. Objets « nightmare » de Kex : santé × 2,
+  missiles × 2, teinte verte par couleur de sommet (Kex : silhouette HSV).
+- Palettes des sprites : lumps `PAL<sprite><n>` cherchés au chargement, palette choisie par le
+  champ `palette` du type (ou du joueur) ; même règle que Kex.
+- `tools/doom64/ex_info_to_zscript.py` lit `info.cc` et écrit un brouillon ZScript : bon squelette
+  (tailles, états, sons), mais sans classes d'inventaire ni armes, et ses actions reprennent les
+  noms de Doom (qui exécuteraient le code de Doom dans UZDoom) ; à réécrire à la main.
+
 ## 3. DOOM64-RE (code N64 rétro-ingénieré)
 
 - C/libultra, `TICRATE 30`. Référence du **comportement d'origine** : specials (`p_spec.c`), macros
@@ -132,6 +153,28 @@ Version compilée de DZDoom avec ses données (dossier local de l'utilisateur, h
   `FBF_D64FORMULA`, scripts ACS (macros), ciels `skyconsole`, HUD, intro, finale, échos, volumes.
 - **Licence** : ces données GEC n'ont pas de licence (idées et valeurs seulement) ; le contenu
   issu de la cartouche (cartes, images, sons, banque SF2) n'entre jamais dans le dépôt.
+
+### Acteurs dans DZDoom (analyse de la phase 3, 02/12/2026)
+- **Données** (`DOOM64.pk3`, 24 fichiers DECORATE, environ 164 classes) : les monstres de Doom
+  remplacés par `replaces` sur DOOM2.WAD ; numéros 84 et 89 déplacés en 584 et 589 (conflit avec
+  Doom II) ; variantes de palette **précuites en sprites séparés** (`SPOS`, `BOS2`, `TRO2`, `SAR2`,
+  `PLA1-3`) ; objet générique `ThingSpawn` (n° 500) pour les objets à faire apparaître plus tard ;
+  armes dans un écran virtuel 320 × 240 (`Weapon.ResW` / `ResH`) ; correspondance des sons Doom 64
+  vers les noms logiques de ZDoom (SNDINFO). Objets « nightmare » non gérés.
+- **Valeurs qui s'écartent de Kex** : corps à corps du Baron 11-32 (copié d'EX), gravité 1,
+  artefacts 1043 / 1044 aux sprites inversés, artefacts comptés comme objets, décorations à leur
+  vraie hauteur (GZDoom gère la hauteur des objets), réaction de l'Arachnotron 5, décalages
+  approchés du Mancubus et du Cyberdemon.
+- **Code GEC des acteurs** : surtout dans des fichiers sous licence DOOM (`p_mobj.cpp`,
+  `p_enemy.cpp`, `p_map.cpp`, `p_user.cpp`, `actor.h`) ou sans en-tête (`a_doomweaps.cpp`
+  `A_FireLaser`, `a_painelemental.cpp`, `a_revenant.cpp`, `a_keys.cpp`, `a_artifacts.cpp`) →
+  **idées seulement**. Les ajouts dans des fichiers BSD (`thingdef_codeptr.cpp` : formule
+  `FBF_D64FORMULA`, `A_FadeTo` avec `FTF_D64FADE`, `A_ActorExplode`, `A_TargetCamera` ;
+  `thingdef_properties.cpp` : `Weapon.ResW` / `ResH`) sont réutilisables mais triviaux : UZDoom-64
+  réécrit tout depuis Kex, RE et EX.
+- **Idées retenues** : variantes de palette sous forme de sprites distincts (faites ici au
+  chargement, depuis les lumps `PAL` de l'utilisateur), échelle d'arme 320 × 240 (UZDoom a déjà
+  `Weapon.WeaponScaleY`), clé qui clignote après un refus (HUD, phase 6).
 
 ## 5. Données Kex
 

@@ -834,7 +834,8 @@ mécanismes.
   de Kex ; réutiliser une porte 1 / 117 qui bouge la fait remonter, ou la referme si c'est un
   joueur ; sauvegardée avec la partie. Les autres specials ne font encore rien (sous-étapes
   suivantes).
-- Portée de l'action « utiliser » : 70 (`Doom64Player`), comme RE et Kex.
+- Portée de l'action « utiliser » : 70 (`Doom64Player`), comme RE et Kex. *(Correction de la
+  phase 3 : Kex utilise 64, comme Doom64EX ; RE seul dit 70. À corriger à l'étape 3.3.)*
 - Commandes de test : `d64_line` affiche aussi le special ; `d64_activate <ligne> [use|cross|shoot]`
   active une ligne (triche).
 
@@ -1197,3 +1198,68 @@ dans des pages de 1024 × 1024 ; la N64 le fait en matériel, Doom64EX et DZDoom
   configuration de test ; les 40 cartes et la non-régression de la 2.6b ont donc tourné en GLES.
   Vulkan est remis par défaut dans la configuration de test.
 - Test de l'utilisateur : validé.
+
+---
+
+## Phase 3 — Acteurs
+
+### Analyse des acteurs (02/12/2026)
+
+Lecture seule : aucun code du moteur modifié. Demande de l'utilisateur : regarder d'abord comment
+Kex, RE, Doom64EX et DZDoom gèrent les acteurs, avant d'écrire du code.
+- **Sources lues** : DOOM64-RE (`doominfo.c`, `p_enemy.c`, `p_pspr.c`, `p_inter.c`, `p_mobj.c`,
+  `p_base.c`, `p_user.c`, `r_phase3.c`…), Doom64EX (`info.cc`, `p_enemy.cc`, `p_pspr.cc`,
+  `p_inter.cc`, `p_mobj.cc`, rendu des sprites), DZDoom (sources et `DOOM64.pk3` de la
+  distribution V2, lu en mémoire), Kex (décompilation Ghidra exportée et tables lues dans
+  l'exécutable), sprites et palettes de `DOOM64.WAD`, points d'accroche dans UZDoom.
+- **Résultats** :
+  - les tables de Kex (131 objets, 797 états) sont identiques à celles de RE et de Doom64EX ;
+    toutes les différences sont dans le code ;
+  - Kex suit RE pour le déroulement des tics (une action par tic, jouée après les mouvements), la
+    gravité, les attaques sans visée et le corps à corps Baron / Hell Knight ; Doom64EX pour le
+    Pain Elemental, la Mother Demon, le laser, les fondus et la portée « utiliser » ;
+  - propre à Kex : objets « nightmare » (santé × 2, missiles × 2, silhouette verte) ;
+  - les sprites portent tous la palette 0 ; les variantes (sergent, Baron, Nightmare Imp,
+    Spectre, bots) viennent des lumps `PAL…` et devront être construites par le moteur ;
+  - DZDoom : code des acteurs surtout sous licence DOOM ou sans licence, idées seulement.
+- **Correction** : la portée « utiliser » de Kex est 64 (`P_UseLines`), pas 70 comme noté à la
+  2.5a ; la note des sons attribuait le son 5 au pistolet (c'est le 1 ; le 5 est la montée de la
+  tronçonneuse).
+- **Documentation** : notes Kex (« Acteurs »), spécifications (§ 9, 12, 13), analyses (acteurs
+  dans Doom64EX et DZDoom).
+- **Découpage retenu** (16 étapes, voir le plan) : MAPINFO autonome, physique, joueur, modèle de
+  tic, décorations et marqueurs, sprites recolorés, objets, clés et artefacts, IA et monstres en
+  trois étapes, objets nightmare, armes en deux étapes, déclencheurs, hasard de Kex (optionnel).
+
+### Étape 3.1 — MAPINFO Doom 64 autonome (02/12/2026)
+
+**Vérifié avant de coder** (hauteur des objets et objets lâchés) :
+- Kex (`140164950`, appelé par `P_TryMove`) : collision entre objets par distance octogonale ;
+  seuls les missiles comparent les hauteurs. **Objets infiniment hauts.** DOOM64-RE
+  (`PIT_CheckThing`) : pareil. Doom64EX : pareil, avec une option pour monter sur les objets.
+  DZDoom : collision en hauteur de GZDoom et décorations à leur vraie taille (choix de GEC).
+- Objets lâchés (`P_KillMobj`, Kex `14015ea20`, RE, EX) : créés au sol à la place du monstre,
+  sans élan.
+
+**Ce qui a changé**
+- `wadsrc/static/mapinfo/doom64.txt` n'inclut plus `doomcommon.txt` (ni donc `doomitems.txt` et
+  les `spawnnums` de Doom), seulement `common.txt` (départs des joueurs, marqueurs du moteur).
+  Le bloc `gameinfo` de Doom y est recopié pour ce qui n'a pas encore de valeur Doom 64.
+- Tableau `DoomEdNums` complet : les 107 types numérotés de Kex (le type 0, caméra, reste traduit
+  par le chargeur), avec les mêmes classes provisoires qu'avant. Les numéros de Doom n'existent
+  plus en mode Doom 64 : 84 et 89 n'ont plus d'autre sens possible.
+- `gamedefaults` : `compat_nopassover` (objets infiniment hauts) et `compat_notossdrops` (objets
+  lâchés posés au sol, sans être projetés).
+- `d64_player` affiche aussi ces deux réglages.
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement de compilation.
+- 40 cartes : liste complète des objets (`actorlist`) avant et après : **mêmes classes, carte
+  par carte** (7 908 objets). Les 10 erreurs de `menudef.txt` (graphismes de menu de Doom absents)
+  existaient déjà.
+- MAP01 : `d64_player` → objets infiniment hauts : oui, objets lâchés non projetés : oui ; monstres
+  tués : chargeurs et fusil posés exactement à la place du monstre ; Doom II (témoin) : chargeurs
+  toujours projetés.
+- Sélecteur sans fenêtre d'assertion ; non-régression : Doom, Doom II, Heretic, Hexen, Strife et
+  Strife Veteran Edition, sans erreur.
+- Test de l'utilisateur : validé (« Test OK »).

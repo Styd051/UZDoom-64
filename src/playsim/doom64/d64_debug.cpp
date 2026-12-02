@@ -212,7 +212,8 @@ CCMD(d64_sector)
 // d64_player
 //
 // Shows where the player is, the speed and whether the player stands on the
-// floor of the sector (as the DOOM 64 sector effects require).
+// floor of the sector (as the DOOM 64 sector effects require), and the
+// compatibility settings that mapinfo/doom64.txt gives the DOOM 64 maps.
 //
 //==========================================================================
 
@@ -223,6 +224,9 @@ CCMD(d64_player)
 	const sector_t *sec = mo->Sector;
 	Printf("Player at (%g, %g, %g), speed (%g, %g, %g), sector %d%s\n", mo->X(), mo->Y(), mo->Z(), mo->Vel.X, mo->Vel.Y,
 		mo->Vel.Z, sec->Index(), mo->isAtZ(sec->floorplane.ZatPoint(mo)) ? ", on its floor" : "");
+	const auto compat = mo->Level->i_compatflags;
+	Printf("Things infinitely tall: %s, drops not tossed: %s\n", (compat & COMPATF_NO_PASSMOBJ) ? "yes" : "no",
+		(compat & COMPATF_NOTOSSDROPS) ? "yes" : "no");
 }
 
 //==========================================================================
