@@ -82,7 +82,10 @@ void P_TouchSpecialThing (AActor *special, AActor *toucher)
 
 	// The pickup is at or above the toucher's feet OR
 	// The pickup is below the toucher.
-	if (delta > toucher->Height || delta < min(-32., -special->Height))
+	// [UZDoom-64] DOOM 64 reach (Kex engine 14015de30, DOOM64-RE, Doom64EX): from 8 units below the
+	// toucher's feet up to its height.
+	const double below = (toucher->flags9 & MF9_D64PHYSICS) ? -8. : min(-32., -special->Height);
+	if (delta > toucher->Height || delta < below)
 	{ // out of reach
 		return;
 	}

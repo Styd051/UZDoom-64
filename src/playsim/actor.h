@@ -440,6 +440,9 @@ enum ActorFlag9
 	MF9_FORCESECTORDAMAGE		= 0x00000080,	// [inkoalawetrust] Actor ALWAYS takes hurt floor damage if there's any. Even if the floor doesn't have SECMF_HURTMONSTERS.
 	MF9_NOAUTOOFFSKULLFLY		= 0x00000100,	// Don't automatically disable MF_SKULLFLY if velocity is 0.
 	MF9_COMPATSOULCOUNT			= 0x00000200,	// Lost Soul monster counting is governed by compat_nocountlost
+
+	// [UZDoom-64] DOOM 64 flags at the top of the word, away from the flags UZDoom adds from the bottom
+	MF9_D64PHYSICS				= 0x40000000,	// [UZDoom-64] DOOM 64 gravity, thing collision and pickup reach (Kex engine)
 };
 
 // --- mobj.renderflags ---

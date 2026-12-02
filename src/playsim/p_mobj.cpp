@@ -3400,6 +3400,17 @@ void AActor::FallAndSink(double grav, double oldfloorz)
 {
 	if (Z() > floorz && !(flags & MF_NOGRAVITY))
 	{
+		// [UZDoom-64] DOOM 64 gravity (Kex engine 140153bb0 and 14017ff70, as DOOM64-RE): a thing
+		// that is not moving vertically starts falling at 2 units per tic, whatever its own gravity
+		// (actor property Gravity: 1 for the player, 0.75 for the other things); then it falls
+		// faster by its gravity every tic. DOOM 64 has no swimmable water.
+		if (flags9 & MF9_D64PHYSICS)
+		{
+			const double startfall = 2. * Level->gravity * Sector->gravity * 0.00125;
+			Vel.Z = (Vel.Z == 0) ? -startfall : Vel.Z - grav;
+			return;
+		}
+
 		double startvelz = Vel.Z;
 
 		if (waterlevel == 0 || (player &&

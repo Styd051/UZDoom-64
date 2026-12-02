@@ -22,6 +22,7 @@
 #include "doomstat.h"
 #include "p_spec.h"
 #include "p_local.h"
+#include "p_checkposition.h"
 #include "actor.h"
 #include "filesystem.h"
 #include "s_sound.h"
@@ -227,6 +228,40 @@ CCMD(d64_player)
 	const auto compat = mo->Level->i_compatflags;
 	Printf("Things infinitely tall: %s, drops not tossed: %s\n", (compat & COMPATF_NO_PASSMOBJ) ? "yes" : "no",
 		(compat & COMPATF_NOTOSSDROPS) ? "yes" : "no");
+}
+
+//==========================================================================
+//
+// d64_checkpos <x> <y>
+//
+// Tells whether a thing would block the player at a position, and which one
+// (to test the DOOM 64 thing collision). Walls are not checked and the
+// player does not move; do not use it next to pickups, which the check
+// would collect.
+//
+//==========================================================================
+
+CCMD(d64_checkpos)
+{
+	if (argv.argc() < 3)
+	{
+		Printf("Usage: d64_checkpos <x> <y>\n");
+		return;
+	}
+	AActor *mo = players[consoleplayer].mo;
+	if (mo == nullptr) return;
+	const DVector2 pos(atof(argv[1]), atof(argv[2]));
+	FCheckPosition tm;
+	if (P_CheckPosition(mo, pos, tm, true))
+	{
+		Printf("Position (%g, %g): free\n", pos.X, pos.Y);
+	}
+	else
+	{
+		const AActor *block = mo->BlockingMobj;
+		Printf("Position (%g, %g): blocked by %s at (%g, %g)\n", pos.X, pos.Y,
+			block ? block->GetClass()->TypeName.GetChars() : "?", block ? block->X() : 0., block ? block->Y() : 0.);
+	}
 }
 
 //==========================================================================

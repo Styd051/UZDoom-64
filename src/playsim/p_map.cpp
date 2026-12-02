@@ -1380,6 +1380,16 @@ bool PIT_CheckThing(FMultiBlockThingsIterator &it, FMultiBlockThingsIterator::Ch
 	if (fabs(thing->X() - cres.Position.X) >= blockdist || fabs(thing->Y() - cres.Position.Y) >= blockdist)
 		return true;
 
+	// [UZDoom-64] DOOM 64 things touch within an octagon, not a square (Kex engine 140164950,
+	// DOOM64-RE PIT_CheckThing): when the larger distance plus half the smaller one is shorter
+	// than the sum of the radii.
+	if (tm.thing->flags9 & MF9_D64PHYSICS)
+	{
+		const double dx = fabs(thing->X() - cres.Position.X), dy = fabs(thing->Y() - cres.Position.Y);
+		if (max(dx, dy) + min(dx, dy) * 0.5 >= blockdist)
+			return true;
+	}
+
 	if ((tm.thing->flags6 & MF6_THRUSPECIES) && (tm.thing->GetSpecies() == thing->GetSpecies()))
 		return true;
 
@@ -1717,7 +1727,8 @@ bool PIT_CheckThing(FMultiBlockThingsIterator &it, FMultiBlockThingsIterator::Ch
 		// [RH] The next condition is to compensate for the extra height
 		// that gets added by P_CheckPosition() so that you cannot pick
 		// up things that are above your true height.
-		&& thing->Z() < tm.thing->Top() - tm.thing->MaxStepHeight)
+		// [UZDoom-64] Not for DOOM 64 pickers: P_TouchSpecialThing applies the Kex reach.
+		&& ((tm.thing->flags9 & MF9_D64PHYSICS) || thing->Z() < tm.thing->Top() - tm.thing->MaxStepHeight))
 	{ // Can be picked up by tmthing
 		P_TouchSpecialThing(thing, tm.thing);	// can remove thing
 	}

@@ -1263,3 +1263,43 @@ Kex, RE, Doom64EX et DZDoom gèrent les acteurs, avant d'écrire du code.
 - Sélecteur sans fenêtre d'assertion ; non-régression : Doom, Doom II, Heretic, Hexen, Strife et
   Strife Veteran Edition, sans erreur.
 - Test de l'utilisateur : validé (« Test OK »).
+
+### Étape 3.2 — Physique Doom 64 : gravité, collision, ramassage (02/12/2026)
+
+**Vérifié avant de coder** (Kex, RE, Doom64EX, DZDoom) :
+- Gravité : Kex `140153bb0` (objets) et `14017ff70` (joueur) : vitesse verticale −2 si elle était
+  nulle, puis −0,75 par tic pour les objets ayant le flag gravité, −1 pour le joueur ; comme RE.
+  Doom64EX : −1 / −1 ; DZDoom : gravité de GZDoom (−1, doublée seulement en quittant une marche).
+- Collision entre objets : Kex `140164950` : octogone (`max + min / 2`), toujours ; RE pareil ;
+  Doom64EX : octogone seulement avec une option ; DZDoom : carré de GZDoom.
+- Ramassage : Kex `14015de30` : objet entre 8 unités sous les pieds et la taille du joueur ; RE
+  et Doom64EX pareil ; UZDoom : jusqu'à 32 sous les pieds, et pas au-dessus de « haut du joueur −
+  hauteur de marche ».
+
+**Ce qui a changé**
+- Nouveau drapeau d'acteur `D64PHYSICS` (`MF9_D64PHYSICS`, `0x40000000`, en haut du mot comme
+  les autres ajouts du projet) ; sans lui, rien ne change.
+- `AActor::FallAndSink` : avec le drapeau, vitesse verticale −2 si elle était nulle, sinon −
+  gravité de l'objet (propriété `Gravity` : 1 pour le joueur, 0,75 pour les monstres plus tard),
+  sans l'eau d'UZDoom.
+- `PIT_CheckThing` : avec le drapeau sur l'objet qui bouge, contact dans l'octogone de Kex ; et le
+  ramassage n'est plus limité par la hauteur de marche.
+- `P_TouchSpecialThing` : avec le drapeau sur le joueur, portée de −8 à sa taille.
+- `Doom64Player` reçoit `+D64PHYSICS`. Les monstres et objets gardent leurs classes provisoires
+  de Doom jusqu'aux étapes suivantes.
+- Commande de test `d64_checkpos <x> <y>` : dit si un objet bloquerait le joueur à cette
+  position, et lequel.
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement de compilation (un en-tête manquant dans la commande
+  de test, corrigé).
+- Chute du joueur (MAP01, `warp` à 200 puis `d64_player` à chaque tic) : vitesse 0, −2, −3, −4…
+  (Kex) ; Doom II : 0, −1, −2, −3… (inchangé).
+- Collision autour du baril (24, −1144), distance de contact 29 : (49, −1119) et (48, −1122)
+  libres (un carré les bloquerait), (42, −1126), (45, −1129) et (49, −1144) bloquées, (54, −1144)
+  libre ; Doom II, zombie (352, 1040) : diagonale 30 / 30 bloquée (carré inchangé).
+- Ramassage en vol au-dessus d'un chargeur posé : à 20 unités, pas ramassé ; à environ 6 unités,
+  ramassé.
+- 40 cartes sans erreur ; sélecteur sans fenêtre d'assertion ; non-régression : Doom, Doom II,
+  Heretic, Hexen, Strife et Strife Veteran Edition, sans erreur.
+- Test de l'utilisateur : validé (« Test OK »).

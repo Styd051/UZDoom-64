@@ -413,6 +413,19 @@ nouvelle action tout de suite, sans enchaîner les états à 0 tic. Le joueur fa
 (pas de 16 au plus, vitesse arrondie à `~7`, friction `0xD200` au sol seulement, arrêt sous
 `0x1000`).
 
+### Gravité, collision entre objets, ramassage (vérifiés à l'étape 3.2)
+- **Gravité** : `140153bb0` (objets) : position + vitesse verticale, puis, si l'objet est
+  au-dessus du sol et a le flag gravité, vitesse = −2 si elle était nulle, sinon − 0,75 (`0xC000`).
+  `14017ff70` (joueur) : même chose avec − 1 (`0x10000`) ; atterrissage sous −8 : vue tassée
+  (`vitesse >> 3`) et son 25. Doom64EX : −1 / −1.
+- **Collision entre objets** (`140164950`, appelée par `P_TryMove` via `140164fe0` /
+  `140164c90`) : seuls les objets solides, ramassables ou touchables comptent ; contact si
+  `max(|dx|, |dy|) + min(|dx|, |dy|) / 2` est plus petit que la somme des rayons (octogone), sans
+  condition ; seuls les missiles comparent les hauteurs. Doom64EX : octogone seulement avec une
+  option de compatibilité, sinon carré.
+- **Ramassage** (`14015de30`, début) : écart de hauteur objet − joueur compris entre −8 et la
+  taille du joueur (comme RE et Doom64EX).
+
 ### Où RE et Doom64EX divergent : ce que fait Kex
 
 | Point | RE | EX | Kex |
@@ -522,8 +535,6 @@ Mother Demon, douleur de la Mother Demon.
 - Réglage qui fixe la visée automatique (`14054342c`) ; `Default.cfg` de `Doom64.kpf` lie
   pourtant le clic droit à « jump », alors qu'aucun code de saut n'a été trouvé (clés MAPINFO
   `allowjump` / `allowfreelook` lues mais sans usage).
-- Fenêtre de hauteur pour ramasser un objet (RE : −8 à la hauteur du joueur) : à vérifier dans
-  `14015de30` à l'étape des objets.
 - Avance et fondu exacts du laser (supposés égaux à EX : 64 unités par tic, −24).
 
 ## Restant à étudier (au moment d'implémenter, avec le projet Ghidra conservé)
