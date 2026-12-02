@@ -214,8 +214,8 @@ CCMD(d64_sector)
 //
 // Shows where the player is, the speed, the direction and whether the player
 // stands on the floor of the sector (as the DOOM 64 sector effects require),
-// and the compatibility settings that mapinfo/doom64.txt gives the DOOM 64
-// maps.
+// the eye height, bobbing and view recoil, and the compatibility settings
+// that mapinfo/doom64.txt gives the DOOM 64 maps.
 //
 //==========================================================================
 
@@ -227,9 +227,37 @@ CCMD(d64_player)
 	Printf("Player at (%g, %g, %g), speed (%g, %g, %g), angle %g, pitch %g, sector %d%s\n", mo->X(), mo->Y(), mo->Z(),
 		mo->Vel.X, mo->Vel.Y, mo->Vel.Z, mo->Angles.Yaw.Degrees(), mo->Angles.Pitch.Degrees(), sec->Index(),
 		mo->isAtZ(sec->floorplane.ZatPoint(mo)) ? ", on its floor" : "");
+	const player_t *player = mo->player;
+	if (player != nullptr)
+	{
+		Printf("  view z %g (height %g, delta %g, bob %g), view pitch offset %g, %s\n", player->viewz, player->viewheight,
+			player->deltaviewheight, player->bob, mo->ViewAngles.Pitch.Degrees(),
+			player->playerstate == PST_DEAD ? "dead" : "alive");
+	}
 	const auto compat = mo->Level->i_compatflags;
 	Printf("Things infinitely tall: %s, drops not tossed: %s\n", (compat & COMPATF_NO_PASSMOBJ) ? "yes" : "no",
 		(compat & COMPATF_NOTOSSDROPS) ? "yes" : "no");
+}
+
+//==========================================================================
+//
+// d64_recoil
+//
+// Gives the DOOM 64 player the view recoil of a shotgun shot (Kex engine:
+// 0x2AA8000, 3.75 degrees), to test it before the DOOM 64 weapons (cheat).
+//
+//==========================================================================
+
+CCMD(d64_recoil)
+{
+	if (CheckCheatmode()) return;
+	AActor *mo = players[consoleplayer].mo;
+	if (mo == nullptr || !mo->IsKindOf(FName("Doom64Player")))
+	{
+		Printf("The player is not a DOOM 64 player.\n");
+		return;
+	}
+	mo->IntVar(FName("D64RecoilPitch")) = 0x2AA8000;
 }
 
 //==========================================================================

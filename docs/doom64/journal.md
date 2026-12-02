@@ -1367,3 +1367,67 @@ L'étape est découpée en deux : **3.3a** déplacements, **3.3b** vue.
   - Les touches du test, écrites dans la console, sont jouées pendant le tic de jeu
     (`C_RunDelayedCommands`, `g_game.cpp`), donc en décalage.
   - Doom II, dont le code n'a pas changé, perd de même ses tics de rotation lente.
+  - Confirmé à l'étape 3.3b avec une vraie touche simulée par Windows : tous les paliers de Kex
+    apparaissent, les trois premiers compris.
+
+### Étape 3.3b — Vue du joueur (02/12/2026)
+
+Vérifié avant de coder : voir « Étape 3.3 — Joueur : vérification » et les notes Kex, « Joueur ».
+
+**Ce qui a changé**
+- `Doom64Player` (`doom64player.zs`) :
+  - `CalcHeight` (Kex `1401803f0`) :
+    - balancement calculé sur la vitesse du joueur lui-même (UZDoom utilise une vitesse séparée,
+      due à la seule marche), `× movebob` (0,25 par défaut, le `/ 4` de Kex), plafonné à 16 ;
+    - une oscillation tous les 20 tics ;
+    - en l'air : yeux à la hauteur de vue, sans balancement ;
+    - au sol : retour de la vue de + 0,5 par tic (Doom : 0,25), jamais sous 28 ; yeux sous le
+      plafond du secteur − 4.
+  - `DeathThink` (Kex `140180510`) :
+    - vue qui descend de 1 par tic jusqu'à 8 (Doom : 6) ;
+    - le joueur se tourne de 5° par tic vers son tueur ; le flash rouge ne s'efface qu'en le
+      regardant ;
+    - une phrase moqueuse de `Doom64.kpf` (`$p_mock_00` à `11`) toutes les 1 800 tics, comptées
+      depuis la mort (`Die`) ;
+    - renaissance seulement une fois la vue à 8, avec « tirer » ou « utiliser » ; les options de
+      renaissance d'UZDoom sont gardées.
+  - Recul de la vue (`D64RecoilPitch`, en 1/2³² de tour comme Kex) :
+    - après les armes, garde ¾ par tic (mort : perd ¼ par tic, 0 sous `0x80000`) ;
+    - lève la vue par `A_SetViewPitch` (interpolée) ;
+    - les armes Doom 64 le régleront à l'étape 3.13.
+- `GetDeltaViewHeight` (`d_player.h` et `player.zs`) : avec `D64PHYSICS`, la vue revient d'un quart
+  de l'écart après une marche (Doom : un huitième).
+- `filter/doom64/sndinfo.txt` : `*land` et `*grunt` → `SFX_057` (son 25 de Kex), volume 0,741 ;
+  UZDoom ne joue un atterrissage que sous −8, comme Kex.
+- `d64_debug.cpp` :
+  - `d64_player` affiche aussi la hauteur des yeux, la hauteur de vue, son delta, le balancement,
+    le recul et l'état ;
+  - nouvelle commande `d64_recoil` (triche) : recul d'un tir de fusil.
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement ; scripts chargés (mêmes 10 erreurs de menu et 21
+  avertissements qu'avant, déjà connus).
+- MAP01, à chaque tic :
+  - Marche : yeux entre 48 et 64 (± 8), une oscillation tous les 20 tics ; en l'air, pas de
+    balancement.
+  - Marche de 16 (ligne 367) : vue 40, puis 44, 48,5, 53,5, 56 (delta 4, + 0,5 par tic).
+  - Chute arrivant à −16 : delta −2, vue 54, 52,5, 51,5, 51, puis remontée jusqu'à 56 ; `*land` et
+    `*grunt` = `SFX_057`, volume 0,741.
+  - Mort (`kill`) :
+    - vue de 56 à 8 en 48 tics ;
+    - « utiliser » à mi-chemin ne fait pas renaître ; « tirer » à 8 fait renaître ;
+    - phrase moqueuse (en français : `$p_mock_06`) entre 1 795 et 1 805 tics après la mort.
+  - `d64_recoil` : vue levée de 2,81°, puis 2,11°, 1,58°, 1,19°… (¾ par tic).
+  - Rotation avec une vraie touche (flèche droite simulée par Windows) : 1,10°, 1,10°, 1,82°,
+    1,82°, 2,20°, 2,55°, 2,92°, 3,30°, 3,30°, puis 3,65° : la table de Kex en entier.
+- Doom II, escalier de MAP01 : retour de vue en huitièmes et + 0,25 par tic (inchangé).
+- 40 cartes sans erreur ; sélecteur sans fenêtre d'assertion ; non-régression : Doom, Doom II,
+  Heretic, Hexen, Strife et Strife Veteran Edition, sans erreur.
+- Écarts connus (structure d'UZDoom, comme pour Doom) :
+  - UZDoom calcule la vue avant le mouvement vertical : en chute, les yeux suivent avec un tic de
+    retard ;
+  - la poussée agit un tic plus tôt qu'avec Kex.
+- Incident de test : un premier test des phrases a été faussé par des touches tapées pendant que
+  la fenêtre du jeu avait le focus (renaissance, et `cl_run` passé à vrai dans le réglage de test,
+  remis à faux). Les tests longs désactivent maintenant les touches (`unbindall`).
+- Test de l'utilisateur : validé (« Test OK »).

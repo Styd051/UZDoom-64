@@ -472,6 +472,9 @@ nouvelle action tout de suite, sans enchaîner les états à 0 tic. Le joueur fa
   - recul : `− recul / 4` par tic tant qu'il dépasse `0x80000`, sinon 0.
 - **Vue** (`140188d70`) : inclinaison = celle de l'objet + recul (vers le haut, comme le
   `pitch += recoilpitch` de Doom64EX).
+- **Ordre du tic** : Kex bouge le joueur (`14017ff70`) avant de calculer ses yeux ; UZDoom (comme
+  Doom) calcule les yeux pendant la réflexion du joueur, puis bouge l'objet. En chute, les yeux
+  d'UZDoom suivent donc avec un tic de retard ; la vitesse de croisière est la même.
 - Doom64EX : mêmes valeurs, sauf gravité −1 / −1, friction `FixedMul`, renaissance immédiate,
   13 phrases. DZDoom (licence DOOM, idées) : vitesses par `ForwardMove` / `SideMove` × `Speed 2`,
   drapeau « pas de poussée en l'air », renaissance sous 8, table de rotation × 4 (133 noté 525).

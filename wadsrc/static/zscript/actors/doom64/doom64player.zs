@@ -11,22 +11,32 @@
 **
 **---------------------------------------------------------------------------
 **
-** Checked in the Kex engine (14017ff70, 1401801e0, 1401806e0, 140160f30),
-** DOOM64-RE (p_user.c), Doom64EX (p_user.cc) and DZDoom:
+** Checked in the Kex engine (14017ff70, 1401801e0, 1401803f0, 140180510,
+** 1401806e0, 140160f30, 140188d70), DOOM64-RE (p_user.c), Doom64EX
+** (p_user.cc) and DZDoom:
 ** - radius 19, height 64, eyes 56 units above the floor;
-** - D64PHYSICS: the Kex gravity, thing collision, pickup reach and floor
-**   friction (0xD200 per tic);
+** - D64PHYSICS: the Kex gravity, thing collision, pickup reach, floor
+**   friction (0xD200 per tic) and view coming back by a quarter of the gap
+**   after a step up;
 ** - thrust: the movement of the player command (gameinfo normforwardmove and
 **   normsidemove of mapinfo/doom64.txt: 0xE000 walking, 0x16000 running, as
 **   Kex) doubled, and only on the floor: no control in the air;
-** - lines are used up to 64 units away (Kex 140160f30; DOOM64-RE says 70).
-** The view (height, bobbing, landing, death) and the weapons follow in the
-** next steps of phase 3 (docs/doom64).
+** - lines are used up to 64 units away (Kex 140160f30; DOOM64-RE says 70);
+** - view: bobbing from the speed of the player itself, view height coming
+**   back by half a unit more every tic, death view down to 8 units with
+**   taunts, recoil of the view when firing (set by the weapons).
+** The weapons follow in the next steps of phase 3 (docs/doom64).
 **
 */
 
 class Doom64Player : DoomPlayer
 {
+	// Recoil of the view, in 1/2^32 of a turn as in the Kex engine: the weapons set it, it fades
+	// every tic and lifts the view.
+	int D64RecoilPitch;
+	// Time of the last taunt while dead (counted from the death).
+	int D64MockTime;
+
 	Default
 	{
 		Radius 19;
@@ -50,5 +60,226 @@ class Doom64Player : DoomPlayer
 	{
 		movefactor = 0;
 		bobfactor = 0;
+	}
+
+	//===========================================================================
+	//
+	// Recoil (Kex 1401806e0 and 140180510, as DOOM64-RE): after the weapons
+	// have acted, three quarters are kept every tic while alive; while dead, a
+	// quarter goes every tic, down to 0 under 0x80000. The view is lifted by
+	// it (Kex 140188d70: pitch + recoil; UZDoom pitches up with negative
+	// values).
+	//
+	//===========================================================================
+
+	override void PlayerThink()
+	{
+		Super.PlayerThink();
+
+		if (player == null || player.mo != self) return;
+
+		if (player.playerstate == PST_DEAD)
+		{
+			D64RecoilPitch = (D64RecoilPitch >= 0x80000) ? D64RecoilPitch - (D64RecoilPitch >> 2) : 0;
+		}
+		else
+		{
+			D64RecoilPitch = (D64RecoilPitch * 3) >> 2;
+		}
+		A_SetViewPitch(-D64RecoilPitch * (360. / 4294967296.), SPF_INTERPOLATE);
+	}
+
+	//===========================================================================
+	//
+	// Bobbing (Kex 1401803f0, DOOM64-RE, Doom64EX): from the speed of the
+	// player itself, a quarter of its square (UZDoom's movebob setting, 0.25 by
+	// default), at most 16.
+	//
+	//===========================================================================
+
+	void D64SetBob()
+	{
+		player.bob = min((Vel.X * Vel.X + Vel.Y * Vel.Y) * player.GetMoveBob(), MAXBOB);
+	}
+
+	// Eye height with the bobbing (one swing every 20 tics), under the ceiling of the sector.
+	void D64SetBobbedViewZ()
+	{
+		double angle = Level.maptime * 409 * (360. / 8192.);
+		player.viewz = pos.Z + player.viewheight + player.bob / 2 * sin(angle);
+		double top = CurSector.ceilingplane.ZAtPoint(pos.XY) - 4;
+		if (player.viewz > top)
+		{
+			player.viewz = top;
+		}
+	}
+
+	//===========================================================================
+	//
+	// View height (Kex 1401803f0): in the air, the eyes are at the view height
+	// without bobbing; on the floor, the view height moves back to 56 by its
+	// delta, which grows by half a unit every tic (Doom: a quarter), never
+	// under 28.
+	//
+	//===========================================================================
+
+	override void CalcHeight()
+	{
+		if (player.cheats & (CF_NOCLIP2 | CF_NOVELOCITY))
+		{
+			Super.CalcHeight();
+			return;
+		}
+
+		D64SetBob();
+
+		if (!player.onground)
+		{
+			player.viewz = pos.Z + player.viewheight;
+			return;
+		}
+
+		if (player.playerstate == PST_LIVE)
+		{
+			double defaultviewheight = ViewHeight + player.crouchviewdelta;
+
+			player.viewheight += player.deltaviewheight;
+			if (player.viewheight > defaultviewheight)
+			{
+				player.viewheight = defaultviewheight;
+				player.deltaviewheight = 0;
+			}
+			if (player.viewheight < defaultviewheight / 2)
+			{
+				player.viewheight = defaultviewheight / 2;
+				if (player.deltaviewheight <= 0)
+				{
+					player.deltaviewheight = 1. / 65536;
+				}
+			}
+			if (player.deltaviewheight)
+			{
+				player.deltaviewheight += 0.5;
+				if (!player.deltaviewheight)
+				{
+					player.deltaviewheight = 1. / 65536;
+				}
+			}
+		}
+
+		D64SetBobbedViewZ();
+	}
+
+	//===========================================================================
+	//
+	// Death (Kex 140180510, as DOOM64-RE): the view sinks by 1 every tic down
+	// to 8 units and turns 5 degrees per tic to the killer; a taunt from
+	// Doom64.kpf every 1800 tics; the player is reborn only once the view is
+	// down, with the fire or use button.
+	//
+	//===========================================================================
+
+	override void Die(Actor source, Actor inflictor, int dmgflags, Name MeansOfDeath)
+	{
+		Super.Die(source, inflictor, dmgflags, MeansOfDeath);
+		D64MockTime = Level.maptime;
+	}
+
+	override void DeathThink()
+	{
+		player.Uncrouch();
+		TickPSprites();
+
+		player.onground = (pos.Z <= floorz);
+		player.deltaviewheight = 0;
+		if (player.viewheight > 8)
+		{
+			player.viewheight -= 1;
+		}
+		if (player.viewheight < 8)
+		{
+			player.viewheight = 8;
+		}
+		// No pitch in DOOM 64; if UZDoom's options allow looking up and down, level the view.
+		if (Pitch < 0)
+		{
+			Pitch += 3;
+		}
+		else if (Pitch > 0)
+		{
+			Pitch -= 3;
+		}
+		if (abs(Pitch) < 3)
+		{
+			Pitch = 0.;
+		}
+
+		// The Kex engine computes "on the floor" the wrong way round here: on the floor, the eyes are
+		// at the view height without bobbing; in the air, with bobbing.
+		D64SetBob();
+		if (pos.Z <= floorz)
+		{
+			player.viewz = pos.Z + player.viewheight;
+		}
+		else
+		{
+			D64SetBobbedViewZ();
+		}
+
+		if (player.attacker && player.attacker != self)
+		{ // Watch the killer; the damage flash fades only while looking at it.
+			double toKiller = AngleTo(player.attacker);
+			double diff = deltaangle(Angle, toKiller);
+			if (abs(diff) < 5)
+			{
+				Angle = toKiller;
+				if (player.damagecount)
+				{
+					player.damagecount--;
+				}
+				if (player.poisoncount)
+				{
+					player.poisoncount--;
+				}
+			}
+			else
+			{
+				Angle += (diff < 0) ? -5 : 5;
+			}
+		}
+		else
+		{
+			if (player.damagecount)
+			{
+				player.damagecount--;
+			}
+			if (player.poisoncount)
+			{
+				player.poisoncount--;
+			}
+		}
+
+		if (Level.maptime - D64MockTime > 1799)
+		{
+			if (player == players[consoleplayer])
+			{
+				Console.Printf("%s", StringTable.Localize(String.Format("$p_mock_%02d", Random[D64Mock](0, 11))));
+			}
+			D64MockTime = Level.maptime;
+		}
+
+		bool pressed = (player.cmd.buttons & (BT_ATTACK | BT_USE)) != 0;
+		if ((pressed || ((deathmatch || alwaysapplydmflags) && sv_forcerespawn)) && !sv_norespawn && player.viewheight <= 8)
+		{
+			if (Level.maptime >= player.respawn_time || (pressed && player.Bot == NULL))
+			{
+				player.cls = NULL;		// Force a new class if the player is using a random class
+				player.playerstate = (multiplayer || level.AllowRespawn || sv_singleplayerrespawn || G_SkillPropertyInt(SKILLP_PlayerRespawn)) ? PST_REBORN : PST_ENTER;
+				if (special1 > 2)
+				{
+					special1 = 0;
+				}
+			}
+		}
 	}
 }

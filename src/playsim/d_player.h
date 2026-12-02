@@ -458,7 +458,10 @@ public:
 
 	double GetDeltaViewHeight() const
 	{
-		return (mo->FloatVar(NAME_ViewHeight) + crouchviewdelta - viewheight) / 8;
+		// [UZDoom-64] After a step up, the DOOM 64 view comes back by a quarter of the gap, not an
+		// eighth (Kex engine 14017ff70, DOOM64-RE, Doom64EX).
+		const double parts = (mo->flags9 & MF9_D64PHYSICS) ? 4 : 8;
+		return (mo->FloatVar(NAME_ViewHeight) + crouchviewdelta - viewheight) / parts;
 	}
 
 	double DefaultViewHeight() const

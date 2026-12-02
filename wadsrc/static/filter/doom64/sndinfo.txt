@@ -34,6 +34,18 @@ $playersound	player	female	*usefail	SFX_0124
 $playersound	player	other	*usefail	SFX_0124
 $volume	*usefail	0.741
 
+// Landing faster than 8 units per tic (Kex sound 25, 14017ff70). UZDoom plays
+// *grunt for a hard landing and *land otherwise, never both when they are the
+// same sound: one "oof" for each landing that squats the view, as in Kex.
+$playersound	player	male	*grunt	SFX_057
+$playersound	player	female	*grunt	SFX_057
+$playersound	player	other	*grunt	SFX_057
+$playersound	player	male	*land	SFX_057
+$playersound	player	female	*land	SFX_057
+$playersound	player	other	*land	SFX_057
+$volume	*grunt	0.741
+$volume	*land	0.741
+
 //===========================================================================
 //
 // Doors, platforms, floors and ceilings
