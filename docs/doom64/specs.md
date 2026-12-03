@@ -377,6 +377,13 @@ Specials de secteur présents dans les cartes Kex : 1, 2, 3, 8, 9, 11, 13, 17, 1
   3008-3010 bots marines.
 - Marqueurs : 0 caméra, 14 destination de téléport, 2050 lanceur de fléchettes, 89 déclencheur
   invisible, 90 marqueur laser.
+- Décorations et restes [RE] [Ghidra] : 42 types (34, 1003-1051, 2051, 24).
+  - Aucun ne tombe ; 16 suspendus au plafond (z = plafond − taille + z de la carte), 15 solides.
+  - Feux translucides (192 / 255, grand feu 140 / 255).
+  - UZDoom-64 : classes `Doom64…` sur `Doom64Decoration` (étape 3.5a).
+- **Objet solide coincé** [Ghidra] : supprimé juste après sa création (et retiré des totaux) si
+  sa boîte coupe une ligne bloquante ou à une face, ou chevauche un objet solide déjà là (blocs
+  du BLOCKMAP de la carte, sans marge). 2 objets en difficulté moyenne, 6 en difficulté maximale.
 - Objets : 1042-1044 artefacts (bits 1, 2, 4), 84 Unmaker, 82 super fusil à pompe, 83 megasphere,
   2045 visière, clés 5 / 13 / 6 et crânes 40 / 38 / 39 ; munitions et armes de Doom.
 - **Tables** [Ghidra] : 131 objets, 797 états, 128 sprites ; celles de Kex sont **identiques à RE

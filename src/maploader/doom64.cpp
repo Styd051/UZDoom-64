@@ -453,10 +453,11 @@ void MapLoader::FinishLoadingDoom64Sides()
 // they are not spawned at the start, as in the Kex engine. Returns their
 // number.
 //
-// Thing type 0 is a camera in DOOM 64, but UZDoom never spawns editor
-// number 0: it becomes a map spot until the DOOM 64 actors (phase 3).
-// The other thing numbers are mapped by the DoomEdNums of
-// mapinfo/doom64.txt.
+// Thing type 0 is the camera of DOOM 64, but UZDoom never spawns editor
+// number 0: the camera is given its class (Doom64Camera) directly, under a
+// number no DOOM 64 thing uses. The other thing numbers are mapped by the
+// DoomEdNums of mapinfo/doom64.txt. Solid things without room are removed
+// when they are spawned (D64_RemoveIfStuck, d64_mobj.cpp).
 //
 //===========================================================================
 
@@ -467,7 +468,14 @@ static constexpr int D64_MTF_SPAWN = 0x20;			// held back until special 224
 static constexpr int D64_MTF_SECRET = 0x100;		// counts as a secret when picked up
 static constexpr int D64_MTF_NOINFIGHTING = 0x200;
 static constexpr int D64_MTF_NIGHTMARE = 0x1000;	// twice the health (Kex)
-static constexpr int D64_CAMERA_EDNUM = 9001;		// MapSpot, provisional
+static constexpr int D64_CAMERA_EDNUM = 32000;		// thing type 0, given its class directly
+
+static FDoomEdEntry *D64_CameraEntry()
+{
+	static FDoomEdEntry entry = {};
+	entry.Type = PClass::FindActor("Doom64Camera");
+	return &entry;
+}
 
 int MapLoader::LoadDoom64Things(MapData *map)
 {
@@ -496,7 +504,7 @@ int MapLoader::LoadDoom64Things(MapData *map)
 		mti.pos.Z = LittleShort(mt->z);
 		mti.angle = (LittleShort(mt->angle) / 45) * 45;
 		mti.EdNum = type == 0 ? D64_CAMERA_EDNUM : type;
-		mti.info = DoomEdMap.CheckKey(mti.EdNum);
+		mti.info = type == 0 ? D64_CameraEntry() : DoomEdMap.CheckKey(mti.EdNum);
 		mti.SkillFilter = MakeSkill(options);
 		mti.ClassFilter = 0xffff;
 		mti.flags = MTF_SINGLE | MTF_COOPERATIVE | MTF_DEATHMATCH;
@@ -577,6 +585,18 @@ void MapLoader::LoadDoom64Map(MapData *map)
 	D64_SpawnScrollers(Level);	// scrolling walls, floors and ceilings (idem)
 	const int retained = LoadDoom64Things(map);
 	ForceNodeBuild = true;
+
+	// UZDoom builds its own blockmap, but the Kex engine tests the room of a spawned thing in the
+	// blocks of the map's own one (D64_RemoveIfStuck): keep its origin and size.
+	auto blockmap = map->Read(ML_BLOCKMAP);
+	if (blockmap.Size() >= 8)
+	{
+		auto header = (const int16_t *)blockmap.Data();
+		Level->Doom64BlockmapOrigin[0] = LittleShort(header[0]);
+		Level->Doom64BlockmapOrigin[1] = LittleShort(header[1]);
+		Level->Doom64BlockmapSize[0] = (uint16_t)LittleShort(header[2]);
+		Level->Doom64BlockmapSize[1] = (uint16_t)LittleShort(header[3]);
+	}
 
 	DPrintf(DMSG_NOTIFY, "DOOM 64 map: %u vertices, %u sectors, %u lines, %u sides, %u things, %d held back\n",
 		Level->vertexes.Size(), Level->sectors.Size(), Level->lines.Size(), Level->sides.Size(), MapThingsConverted.Size(), retained);

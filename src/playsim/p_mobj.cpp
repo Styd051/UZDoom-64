@@ -7059,6 +7059,10 @@ CVAR(Bool, dumpspawnedthings, false, 0)
 AActor *FLevelLocals::SpawnMapThing(int index, FMapThing *mt, int position)
 {
 	AActor *spawned = SpawnMapThing(mt, position);
+	if (spawned != nullptr && maptype == MAPTYPE_DOOM64)
+	{
+		spawned = D64_RemoveIfStuck(spawned, mt, true);	// [UZDoom-64] as the Kex engine
+	}
 	if (dumpspawnedthings)
 	{
 		Printf("%5d: (%5f, %5f, %5f), doomednum = %5d, flags = %04x, type = %s\n",

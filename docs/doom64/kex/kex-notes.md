@@ -452,6 +452,50 @@ nouvelle action tout de suite, sans enchaîner les états à 0 tic. Le joueur fa
   - la passe de vue : avec l'IA (3.9) ;
   - le premier tic sauté : non reproduit, il ne sert qu'aux démos.
 
+### Décorations, restes et marqueurs (vérifiés à l'étape 3.5)
+
+- **Table** : 42 décorations et restes (34, 1003-1051, 2051, 24), mêmes valeurs dans Kex, RE et
+  EX (taille, solidité, `SPAWNCEILING`, `NOBLOCKMAP`, alpha, images). DZDoom reprend les mêmes
+  tailles et alpha.
+  - Aucune ne tombe ; 16 suspendues au plafond, 15 solides.
+  - Animées : bougie, torches, feux, corps qui tressaille.
+  - Images pleine lumière : les trois feux colorés.
+  - Alpha : feux colorés 192, grand feu 140.
+  - Sprites : `A001`-`A036`, `CAND`, `FIRE`, `BFLM` / `RFLM` / `YFLM`, `TRE1`-`3`, `LMP1`-`2`.
+    Tous sont présents dans `DOOM64.WAD`, sauf `A002`, `A009`, `A011`, `A024` et `A025`, qu'aucune
+    décoration n'utilise.
+- **Rendu des objets** (RE `r_phase3.c`) :
+  - l'alpha de l'objet s'applique toujours à son sprite ;
+  - `MF_SHADOW` ne change pas le rendu ;
+  - une image pleine lumière prend le blanc au lieu de la couleur « objets » du secteur, la
+    luminosité du secteur restant ajoutée. C'était déjà le cas dans `hw_sprites.cpp`.
+- **Objets suspendus** (`P_SpawnMobj` `140162e70`) : z = plafond − taille, puis + z de la carte,
+  comme RE.
+  - 29 objets ont un z positif (MAP04 : 16 lampes, MAP07 : 9 lampes, MAP12, MAP21, MAP23) : ils sont
+    donc **au-dessus du plafond**.
+  - Kex n'a pas de tampon de profondeur et les dessine quand même ; UZDoom les cache derrière le
+    plafond. À reprendre avec l'option « sprites comme Kex » (phase 5).
+- **Objet solide coincé** (`P_SpawnMapThing` `140163410`) : juste après la création d'un objet
+  solide qui n'est pas un joueur, test de place `140153430` (= `PB_CheckPosition` de RE).
+  - Échec si la boîte coupe une ligne à une face, une ligne `0x1` / `0x2` (sauf missile) ou `0x800`,
+    ou chevauche en carré un objet solide déjà créé.
+  - Seuls les blocs du BLOCKMAP de la carte couverts par la boîte sont parcourus, sans la marge
+    `MAXRADIUS` de Doom : un objet dont le centre est dans un autre bloc n'est pas vu.
+  - Si l'objet est coincé : message « Stuck mobj (type %i) was removed at (%i, %i) », totaux
+    d'ennemis et d'objets diminués, objet supprimé.
+  - Les objets retenus (`0x20`) ne sont testés qu'à leur apparition (special 224). RE teste avant
+    de créer, sans message ; Doom64EX fait comme Kex.
+  - Données : 2 objets retirés en difficulté moyenne (poteaux de MAP05 et MAP08), 6 en difficulté
+    maximale (s'y ajoutent 4 monstres dans MAP05, MAP20 et MAP21).
+- **Marqueurs** : RE et Kex les cherchent par leur type.
+  - Caméra (`MT_CAMERA`, type 0) : specials 200, 201, 243.
+  - Lanceur de fléchettes (`MT_DEST_PROJECTILE`, 2050) : `EV_SpawnTrapMissile`, special 202 ;
+    fléchettes ou traceurs vers l'activateur, depuis chaque lanceur dont le tid est le tag.
+  - Déclencheur (`MT_FAKEITEM`, 89, rayon 32, `SPECIAL | NOSECTOR`) : touché, il lance le special
+    de son tid.
+  - Marqueur laser (90) : créé par l'Unmaker, jamais placé dans les cartes.
+  - Nombre dans les 40 cartes : 23 caméras, 202 lanceurs, 76 déclencheurs.
+
 ### Gravité, collision entre objets, ramassage (vérifiés à l'étape 3.2)
 - **Gravité** : `140153bb0` (objets) : position + vitesse verticale, puis, si l'objet est
   au-dessus du sol et a le flag gravité, vitesse = −2 si elle était nulle, sinon − 0,75 (`0xC000`).

@@ -1,7 +1,8 @@
 /*
 ** d64_mobj.cpp
 **
-** [UZDoom-64] DOOM 64 state timing of things ("latecall", flag D64LATECALL).
+** [UZDoom-64] DOOM 64 things: state timing ("latecall", flag D64LATECALL) and
+** stuck map things.
 **
 ** Behaviour of the Kex engine (game tic 14017f4c0, P_SetMobjState 140162af0,
 ** docs/doom64/kex/kex-notes.md, "Déroulement d'un tic"), which is that of
@@ -23,6 +24,15 @@
 ** The flag D64LATECALL turns this on. It is an actor flag like any other, so
 ** DECORATE and ZScript actors can use it.
 **
+** Stuck map things (Kex engine P_SpawnMapThing 140163410 and position test
+** 140153430, which is DOOM64-RE's PB_CheckPosition; Doom64EX does the same):
+** a solid thing that is not a player is removed right after it is spawned,
+** and taken off the kill and item totals, if its box crosses a one-sided line,
+** a line that blocks monsters (flags 0x1, 0x2) or everything (0x800), or
+** overlaps (as a square) a solid thing already there. Only the blocks of the
+** map's own BLOCKMAP covered by the box are searched, without Doom's margin:
+** a thing whose centre is in another block is not seen.
+**
 **---------------------------------------------------------------------------
 **
 ** Copyright 2026 UZDoom-64 Contributors
@@ -35,8 +45,11 @@
 
 #include "actor.h"
 #include "info.h"
+#include "doomdata.h"
 #include "g_levellocals.h"
+#include "printf.h"
 
+#include "d64_defs.h"
 #include "d64_mobj.h"
 
 //==========================================================================
@@ -132,4 +145,94 @@ void D64_RunLateCalls(FLevelLocals *Level)
 		}
 	}
 	calls.Clear();
+}
+
+//==========================================================================
+//
+// D64_IsStuck
+//
+// The position test of the Kex engine for a thing that is not a missile.
+//
+//==========================================================================
+
+static bool D64_IsStuck(AActor *mo, bool atload)
+{
+	FLevelLocals *Level = mo->Level;
+	const double x = mo->X(), y = mo->Y(), r = mo->radius;
+	const double left = x - r, right = x + r, bottom = y - r, top = y + r;
+
+	// Lines: those the box crosses (the bounding boxes overlap, and two opposite corners of the
+	// box are on both sides of the line, as the Kex engine tests them, in whole units).
+	for (auto &ld : Level->lines)
+	{
+		if (right <= ld.bbox[BOXLEFT] || left >= ld.bbox[BOXRIGHT] ||
+			top <= ld.bbox[BOXBOTTOM] || bottom >= ld.bbox[BOXTOP])
+		{
+			continue;
+		}
+		const double ldx = floor(ld.Delta().X), ldy = floor(ld.Delta().Y);
+		const bool positive = ld.Delta().X * ld.Delta().Y > 0;
+		const double x1 = positive ? left : right, x2 = positive ? right : left;
+		const double lx = ld.v1->fX(), ly = ld.v1->fY();
+		const bool side1 = ldy * floor(x1 - lx) < floor(top - ly) * ldx;
+		const bool side2 = ldy * floor(x2 - lx) < floor(bottom - ly) * ldx;
+		if (side1 == side2)
+		{
+			continue;
+		}
+
+		const unsigned index = unsigned(&ld - Level->lines.Data());
+		const uint32_t flags = index < Level->Doom64LineFlags.Size() ? Level->Doom64LineFlags[index] : 0;
+		if (ld.backsector == nullptr || (flags & (uint32_t(ML_BLOCKING | ML_BLOCKMONSTERS) | D64_ML_BLOCKALL)))
+		{
+			return true;
+		}
+	}
+
+	// Things: the solid ones whose centre is in a block covered by the box.
+	const double ox = Level->Doom64BlockmapOrigin[0], oy = Level->Doom64BlockmapOrigin[1];
+	const int xl = max(0, int(floor((left - ox) / 128.))), xh = min(Level->Doom64BlockmapSize[0] - 1, int(floor((right - ox) / 128.)));
+	const int yl = max(0, int(floor((bottom - oy) / 128.))), yh = min(Level->Doom64BlockmapSize[1] - 1, int(floor((top - oy) / 128.)));
+
+	auto it = Level->GetThinkerIterator<AActor>();
+	AActor *other;
+	while ((other = it.Next()) != nullptr)
+	{
+		if (other == mo || !(other->flags & MF_SOLID) || (other->flags & MF_NOBLOCKMAP) ||
+			(atload && other->player != nullptr))
+		{
+			continue;
+		}
+		const int bx = int(floor((other->X() - ox) / 128.)), by = int(floor((other->Y() - oy) / 128.));
+		if (bx < xl || bx > xh || by < yl || by > yh)
+		{
+			continue;
+		}
+		const double blockdist = other->radius + r;
+		if (fabs(other->X() - x) < blockdist && fabs(other->Y() - y) < blockdist)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+//==========================================================================
+//
+// D64_RemoveIfStuck
+//
+//==========================================================================
+
+AActor *D64_RemoveIfStuck(AActor *mo, const FMapThing *mt, bool atload)
+{
+	if (!(mo->flags & MF_SOLID) || mo->player != nullptr || !D64_IsStuck(mo, atload))
+	{
+		return mo;
+	}
+
+	DPrintf(DMSG_NOTIFY, "Stuck thing %s (type %d) was removed at (%d, %d)\n",
+		mo->GetClass()->TypeName.GetChars(), mt->EdNum, int(mt->pos.X), int(mt->pos.Y));
+	mo->ClearCounters();
+	mo->Destroy();
+	return nullptr;
 }

@@ -547,6 +547,8 @@ public:
 	TArray<uint32_t> Doom64LineFlags;		// DOOM 64 flags of each line
 	TArray<uint16_t> Doom64SectorFlags;		// DOOM 64 flags of each sector (D64_MS_...)
 	TArray<TObjPtr<AActor *>> D64LateCalls;	// things whose action or removal waits for the end of the tic (D64LATECALL)
+	int Doom64BlockmapOrigin[2] = {};		// origin of the map's own BLOCKMAP lump (stuck things, d64_mobj.cpp)
+	int Doom64BlockmapSize[2] = {};			// columns and rows of the map's own BLOCKMAP lump
 
 	// Maintain single and multi player starting spots.
 	TArray<FPlayerStart> deathmatchstarts;

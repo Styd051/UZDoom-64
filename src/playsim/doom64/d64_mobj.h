@@ -1,7 +1,8 @@
 /*
 ** d64_mobj.h
 **
-** [UZDoom-64] DOOM 64 state timing of things ("latecall", flag D64LATECALL).
+** [UZDoom-64] DOOM 64 things: state timing ("latecall", flag D64LATECALL) and
+** stuck map things.
 **
 **---------------------------------------------------------------------------
 **
@@ -17,6 +18,7 @@
 
 class AActor;
 struct FLevelLocals;
+struct FMapThing;
 
 // Called by AActor::Tick when the state of a D64LATECALL thing runs out: sets
 // the next state without playing its action, which waits for the end of the
@@ -27,3 +29,8 @@ bool D64_AdvanceState(AActor *mo);
 // Plays the actions and removals waiting for the end of the tic, after all the
 // thinkers have run. Called each tic by P_Ticker.
 void D64_RunLateCalls(FLevelLocals *Level);
+
+// Removes a solid map thing that has no room where it was spawned, as the Kex
+// engine does, and returns null; otherwise returns the thing. atload: the map
+// is being loaded (the players are not spawned yet in the Kex engine).
+AActor *D64_RemoveIfStuck(AActor *mo, const FMapThing *mt, bool atload);

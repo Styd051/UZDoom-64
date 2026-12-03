@@ -1518,3 +1518,79 @@ Vérifié avant de coder dans les quatre moteurs : voir les notes Kex, « Dérou
 - le premier tic d'un niveau sauté par Kex : non reproduit (démos seulement).
 
 - Test de l'utilisateur : validé (« Test OK »).
+
+### Étape 3.5 — Décorations, restes et marqueurs : vérification et découpage (03/12/2026)
+
+Vérifié avant de coder dans les quatre moteurs : voir les notes Kex, « Décorations, restes et
+marqueurs ».
+- **Kex** (table des objets `1403e9540`, `P_SpawnMapThing` `140163410`, test de place `140153430`,
+  `P_SpawnMobj` `140162e70`) :
+  - mêmes valeurs que RE pour les 42 décorations et les marqueurs ;
+  - un objet solide sans place est retiré juste après sa création (« Stuck mobj… was removed ») ;
+  - z d'un objet suspendu = plafond − taille + z de la carte.
+- **RE** : même table ; test de place fait avant de créer l'objet, sans message.
+- **Doom64EX** : comme Kex.
+- **DZDoom** : mêmes tailles et alpha ; son tonneau crée une explosion.
+- Données : 2 objets coincés en difficulté moyenne, 6 en difficulté maximale ; 23 caméras,
+  202 lanceurs de fléchettes, 76 déclencheurs ; le marqueur laser (90) n'est jamais placé.
+
+Découpage :
+- **3.5a** : décorations et restes, marqueurs, objet coincé ;
+- **3.5b** : tonneau (explosion, dégâts de zone, déclencheur à la mort), à revérifier à part.
+
+### Étape 3.5a — Décorations, restes, marqueurs et objets coincés (03/12/2026)
+
+**Ce qui a changé**
+- Nouveau `zscript/actors/doom64/doom64decorations.zs` : 42 classes `Doom64…` sur
+  `Doom64Decoration`.
+  - Les tailles, drapeaux (solide, suspendu, hors blockmap), alpha et images sont ceux de la table
+    de Kex et RE.
+  - Le brouillon a été généré depuis `doominfo.c` de RE par un script, puis relu.
+- Nouveau `doom64markers.zs` :
+  - `Doom64Camera` (type 0), `Doom64DartLauncher` (2050) et `Doom64TriggerItem` (89) : invisibles,
+    avec leur taille Doom 64 ;
+  - leurs actions viendront avec la phase 4 et l'étape 3.15 ;
+  - la destination de téléport (14) reste le `TeleportDest` d'UZDoom, et le marqueur laser (90)
+    viendra avec l'Unmaker.
+- `mapinfo/doom64.txt` : numéros des décorations et des marqueurs vers ces classes. Le tonneau
+  (1001) reste provisoire jusqu'à la 3.5b.
+- `maploader/doom64.cpp` :
+  - le type 0 (caméra), qu'UZDoom ne crée jamais, reçoit directement sa classe ;
+  - l'origine et la taille du BLOCKMAP de la carte sont gardées (`Doom64BlockmapOrigin` / `Size`
+    dans le niveau).
+- `D64_RemoveIfStuck` (`d64_mobj.cpp`), appelée par `FLevelLocals::SpawnMapThing` pour les cartes
+  Doom 64, retire un objet solide coincé comme Kex :
+  - ligne bloquante ou à une face coupée par sa boîte, ou objet solide chevauché dans les blocs de
+    la carte ;
+  - les totaux sont ajustés, avec un message de développeur.
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement.
+- Mini-mod de comptage (scratchpad, jamais commité), en difficulté moyenne : sur les 40 cartes,
+  les 3 163 objets des 45 classes (décorations, marqueurs, tonneau) sont exactement ceux des
+  données.
+  - Le poteau coincé de MAP05 est retiré dans les deux difficultés, comme Kex.
+  - Les 29 objets suspendus au-dessus du plafond sont bien à la hauteur de Kex.
+- Captures : corps qui tressaille et mares de sang (MAP01), lampe sous le panneau EXIT (MAP04),
+  cage et corps pendus (MAP09), flamme bleue sur sa torche (MAP10), grand feu translucide (MAP11),
+  arbre (MAP12).
+- 40 cartes sans erreur ni type inconnu ; non-régression : Doom, Doom II, Heretic, Hexen, Strife
+  et Strife Veteran Edition, sans erreur ; sélecteur sans fenêtre d'assertion.
+- Écarts connus :
+  - les autres objets coincés de Kex sont des monstres encore provisoires (Nightmare Imp et
+    sergent non solides, Spectre de rayon 30 au lieu de 50) : ils seront retirés avec leurs vraies
+    classes (3.10-3.11) ;
+  - les 29 objets au-dessus du plafond, visibles dans Kex (pas de tampon de profondeur), sont
+    cachés par UZDoom : option « sprites comme Kex » en phase 5.
+
+- Test de l'utilisateur : validé (« Test OK »).
+- Captures de l'utilisateur comparées à Kex (mêmes endroits) :
+  - cage et corps pendus de MAP09, torche bleue de MAP10, grand feu translucide de MAP11, arbre et
+    feu de MAP12 : même place, même taille, même transparence ;
+  - différences déjà prévues : ciel blanc (phase 5), textures nettes sans le filtre 3 points
+    (phase 5), interface (phase 6) ;
+  - la clé crâne bleue de MAP12 (objet 6, devant l'arbre) se voit dans Kex mais pas sur la capture
+    UZDoom-64 : elle utilise encore la classe provisoire de Doom (`BlueSkull`, `BSKU A` puis
+    `BSKU B`), et `DOOM64.WAD` n'a que l'image `BSKUA0`. Elle disparaît donc une fois sur deux.
+    Dans Doom 64 (RE `doominfo.c`, `S_541` / `S_542`), les clés alternent l'image A normale et la
+    même image A en pleine lumière, 5 tics chacune : à faire avec les vraies clés (étape 3.8).
