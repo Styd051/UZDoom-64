@@ -2428,6 +2428,10 @@ void FLevelLocals::Mark()
 	{
 		GC::Mark(c);
 	}
+	for (auto &c : D64LateCalls)
+	{
+		GC::Mark(c);
+	}
 	for (auto &s : sectorPortals)
 	{
 		GC::Mark(s.mSkybox);

@@ -1431,3 +1431,90 @@ Vérifié avant de coder : voir « Étape 3.3 — Joueur : vérification » et l
   la fenêtre du jeu avait le focus (renaissance, et `cl_run` passé à vrai dans le réglage de test,
   remis à faux). Les tests longs désactivent maintenant les touches (`unbindall`).
 - Test de l'utilisateur : validé (« Test OK »).
+
+### Question : ZScript et DECORATE avec Doom 64 (03/12/2026)
+
+Avant la 3.4, l'utilisateur demande si Doom 64 pourra utiliser le ZScript et le DECORATE
+d'UZDoom. Réponse vérifiée dans le code : **oui, c'est le même moteur**.
+- Le ZScript est compilé pour tous les jeux (notre `Doom64Player` est déjà écrit en ZScript).
+- `ParseAllDecorate` lit les lumps DECORATE de tous les fichiers chargés, sans condition de jeu.
+- Nos drapeaux (`D64PHYSICS`, `D64LATECALL`) s'utilisent dans les deux langages.
+- Kex n'a aucun langage d'acteurs (aucune chaîne DECORATE, ZSCRIPT, DEHACKED, BEHAVIOR ou LOADACS
+  dans l'exécutable) : c'est un plus d'UZDoom-64.
+
+Limites :
+- 30 Hz : un mod fait pour Doom II tourne environ 14 % plus lentement ; `TICRATE` reste à 35 en
+  ZScript, `GameTicRate` vaut 30.
+- Les ressources de Doom II absentes de `DOOM64.WAD` doivent venir du mod.
+- Un mod qui remplace `DoomImp` ne touchera plus les Imps de Doom 64 une fois qu'ils auront leurs
+  classes (3.9 et suivantes).
+- Pas d'ACS dans les cartes de Kex (macros en phase 4 ; LOADACS à vérifier en phase 8).
+- Un script ne peut pas encore savoir qu'il tourne sous Doom 64 (`gameinfo.flags` non exporté) :
+  phase 8.
+
+**Règle retenue pour la phase 3** : tout ce qui est propre à Doom 64 reste utilisable par les
+mods. Concrètement :
+- les comportements sont des drapeaux d'acteur ;
+- les actions sont exportées ;
+- les classes `Doom64…` sont en ZScript, et on peut en hériter ou les remplacer.
+
+### Étape 3.4 — Déroulement des états (« latecall ») et classes de base (03/12/2026)
+
+Vérifié avant de coder dans les quatre moteurs : voir les notes Kex, « Déroulement d'un tic »
+(« Revérifié à l'étape 3.4 »).
+- **Kex** (`14017f4c0`, `140162af0`, `140162a20`) et **RE** (`P_RunMobjBase`, `P_MobjThinker`,
+  `P_SetMobjState`) : même modèle.
+- **Doom64EX** et **DZDoom** : gardent le déroulement de Doom.
+
+**Ce qui a changé**
+- Nouveau drapeau d'acteur `D64LATECALL` (`actor.h`, `thingdef_data.cpp`), utilisable en
+  ZScript et en DECORATE. Pour les objets qui l'ont, sauf les joueurs :
+  - quand les tics d'un état s'épuisent, `AActor::Tick` passe à l'état suivant **sans jouer son
+    action** (`D64_AdvanceState`, nouveau `src/playsim/doom64/d64_mobj.cpp`) ;
+  - l'action est jouée dans une dernière passe, une fois que tous les objets ont bougé
+    (`D64_RunLateCalls`, appelée par `P_Ticker` après les thinkers et avant `P_UpdateSpecials`,
+    comme Kex), dans l'ordre des objets ;
+  - un objet dont le dernier état se termine (`Stop`) est retiré dans cette passe ;
+  - `AActor::SetState` pose un seul état et joue son action aussitôt, sans enchaîner les états à
+    0 tic ; un état sauté (`A_Jump`) est posé et joué aussitôt ; tout nouvel état annule l'action
+    ou la suppression en attente.
+- Liste des objets en attente dans le niveau (`D64LateCalls`, `g_levellocals.h`), suivie par le
+  ramasse-miettes (`g_level.cpp`), vidée au changement de carte (`p_setup.cpp`) et toujours vide
+  entre deux tics : rien à sauvegarder.
+- Nouvelles classes de base (`zscript/actors/doom64/doom64base.zs`), qui serviront aux acteurs des
+  étapes suivantes et aux mods :
+  - `Doom64Monster` (`Monster`), `Doom64Missile` (`Projectile`) et `Doom64Decoration`
+    (`+NOGRAVITY`) ;
+  - toutes avec `+D64PHYSICS` et `+D64LATECALL` ;
+  - gravité par défaut d'après la table des objets : les monstres tombent, les projectiles et les
+    décorations non.
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement.
+- Mini-mod de test (scratchpad, jamais commité) : des acteurs ZScript et DECORATE qui héritent de
+  `Doom64Decoration`, un acteur DECORATE qui pose lui-même `+D64LATECALL`, et chacun son témoin
+  `-D64LATECALL`. Sur MAP01, tic par tic :
+  - états de 0 tic : avec `D64LATECALL`, un par tic (s1, s2, s3 sur trois tics) ; témoins : les
+    trois dans le même tic ;
+  - saut (`ResolveState` en ZScript, `A_Jump` en DECORATE) : l'action du nouvel état joue dans le
+    même tic, l'état de 0 tic suivant au tic d'après ; témoins : enchaînés ;
+  - `Stop` : objet retiré à la fin du tic ;
+  - un observateur créé avant un objet qui bouge voit, avec `D64LATECALL`, la position de ce
+    tic-ci (décalages 1, 2, 3) ; son témoin voit celle du tic précédent (0, 1, 2, 3).
+- L'IA d'UZDoom avec ce modèle (`DoomImp` + `D64LATECALL`, dans le mini-mod) se comporte
+  normalement :
+  - réveil au tir, douleur ;
+  - attaques en boucle (E 8, F 8, G 6 tics) : `A_Chase` passe aussitôt à l'attaque ;
+  - mort jusqu'au cadavre (N à U) ;
+  - aucune erreur.
+- 40 cartes sans erreur ; sélecteur sans fenêtre d'assertion (DOOM 64 et les deux Strife listés) ;
+  non-régression : Doom, Doom II, Heretic, Hexen, Strife et Strife Veteran Edition, sans erreur.
+- Rien ne change encore dans les cartes Doom 64 : aucun objet n'utilise ces classes avant la 3.5.
+
+**Pas encore faits** :
+- les actions que Kex met en attente pendant le mouvement (missile qui touche, Lost Soul qui
+  cogne) : avec les missiles (3.9 et suivantes) ;
+- la passe de vue des monstres : avec l'IA (3.9) ;
+- le premier tic d'un niveau sauté par Kex : non reproduit (démos seulement).
+
+- Test de l'utilisateur : validé (« Test OK »).

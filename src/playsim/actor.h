@@ -442,7 +442,10 @@ enum ActorFlag9
 	MF9_COMPATSOULCOUNT			= 0x00000200,	// Lost Soul monster counting is governed by compat_nocountlost
 
 	// [UZDoom-64] DOOM 64 flags at the top of the word, away from the flags UZDoom adds from the bottom
+	MF9_D64LATEREMOVE			= 0x10000000,	// [UZDoom-64] Internal: removal waiting for the end of the tic (D64LATECALL)
+	MF9_D64LATEACTION			= 0x20000000,	// [UZDoom-64] Internal: action of the new state waiting for the end of the tic (D64LATECALL)
 	MF9_D64PHYSICS				= 0x40000000,	// [UZDoom-64] DOOM 64 gravity, thing collision and pickup reach (Kex engine)
+	MF9_D64LATECALL				= 0x80000000,	// [UZDoom-64] DOOM 64 state timing (Kex engine): one state change per tic, actions after all things moved
 };
 
 // --- mobj.renderflags ---

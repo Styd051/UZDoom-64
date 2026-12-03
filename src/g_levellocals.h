@@ -546,6 +546,7 @@ public:
 	TArray<uint16_t> Doom64SectorLights;	// 5 light table entries per sector (D64_LIGHT_FLOOR...)
 	TArray<uint32_t> Doom64LineFlags;		// DOOM 64 flags of each line
 	TArray<uint16_t> Doom64SectorFlags;		// DOOM 64 flags of each sector (D64_MS_...)
+	TArray<TObjPtr<AActor *>> D64LateCalls;	// things whose action or removal waits for the end of the tic (D64LATECALL)
 
 	// Maintain single and multi player starting spots.
 	TArray<FPlayerStart> deathmatchstarts;

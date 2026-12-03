@@ -388,8 +388,11 @@ Specials de secteur présents dans les cartes Kex : 1, 2, 3, 8, 9, 11, 13, 17, 1
   puis −1. Friction `0xD200` au sol pour tous les objets. À la mort : hauteur ÷ 4 et gravité
   ajoutée (sauf Lost Soul).
 - **Déroulement d'un tic** [Ghidra, comme RE] : au plus un changement d'état par tic, action jouée
-  après les mouvements de tous les objets ; un état à 0 tic dure 1 tic ; le joueur fait
-  exception.
+  après les mouvements de tous les objets ; un état à 0 tic dure 1 tic ; un état posé par une
+  action, une douleur ou une mort joue son action aussitôt et annule l'action en attente ; le
+  joueur fait exception. UZDoom-64 : drapeau d'acteur `D64LATECALL` (étape 3.4), porté par les
+  classes de base `Doom64Monster`, `Doom64Missile` et `Doom64Decoration`, et utilisable par les mods
+  en ZScript comme en DECORATE.
 - **Collisions entre objets** [RE] : distance octogonale (`max + min / 2`), objets de hauteur
   infinie (décorations hautes de 16).
 - Joueur [RE] [Ghidra] : commandes `0xE000` (marche) / `0x16000` (course), en avant comme de côté,

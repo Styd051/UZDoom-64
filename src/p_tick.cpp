@@ -33,6 +33,7 @@
 #include "g_game.h"
 #include "am_map.h"
 #include "i_interface.h"
+#include "d64_mobj.h"
 
 extern gamestate_t wipegamestate;
 extern uint8_t globalfreeze, globalchangefreeze;
@@ -261,6 +262,7 @@ void P_Ticker (void)
 		Level->localEventManager->WorldTick();
 		Level->Tick();			// [RH] let the level tick
 		Level->Thinkers.RunThinkers(Level);
+		D64_RunLateCalls(Level);	// [UZDoom-64] actions of the DOOM 64 things, once all have moved
 
 		//if added by MC: Freeze mode.
 		if (!Level->isFrozen())

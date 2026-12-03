@@ -413,6 +413,45 @@ nouvelle action tout de suite, sans enchaîner les états à 0 tic. Le joueur fa
 (pas de 16 au plus, vitesse arrondie à `~7`, friction `0xD200` au sol seulement, arrêt sous
 `0x1000`).
 
+**Revérifié à l'étape 3.4** (Kex, RE `p_base.c` / `p_mobj.c` / `p_tick.c`, EX, DZDoom) :
+- **Première passe** (`14017f4c0`), pour chaque objet qui n'est ni un joueur ni en cours de
+  suppression :
+  - action en attente effacée ;
+  - mouvement XY s'il a une vitesse ;
+  - si le mouvement a mis une action en attente (missile qui touche, Lost Soul qui cogne, missile
+    contre le ciel), ni mouvement Z ni décompte ce tic ;
+  - sinon mouvement Z (pas au sol ou vitesse verticale), puis, si `tics != -1` et `--tics < 1` :
+    - pas d'état suivant : suppression en attente (`140162a20`) ;
+    - sinon état, tics, sprite et image posés (tics ÷ 2 pour le Demon et le Spectre avec
+      `-fast`, `1401629e0`), action en attente = celle de l'état.
+- **Dernière passe** : dans l'ordre de la liste des objets (les plus anciens d'abord), le suivant
+  étant lu avant l'appel.
+- **`P_SetMobjState`** (`140162af0`) :
+  - état 0 : suppression ;
+  - sinon état, tics, sprite et image posés, puis action jouée aussitôt ;
+  - puis l'action en attente est effacée, sauf si l'objet est en cours de suppression : un
+    changement d'état annule aussi une suppression en attente ;
+  - **aucune boucle** sur les états à 0 tic (Doom et EX en ont une).
+- **`P_RemoveMobj`** (`140162a20`) : retire l'objet du monde et le marque (`140153d30`) ; il est
+  libéré dans la dernière passe.
+- Après les deux passes : `P_UpdateSpecials` (`14017d950`), macros, puis réflexion du joueur
+  (`1401806e0`). Rien ne tourne au tout premier tic d'un niveau (temps du niveau 0 ; RE :
+  `gamevbls < gametic`).
+- **Doom64EX** : actions jouées dans `P_SetMobjState` avec la boucle de Doom ; `mobjfunc` ne sert
+  qu'au missile qui touche et aux suppressions, appelé juste après la réflexion de l'objet ; joueur
+  en premier. **DZDoom** : machine à états de GZDoom, pas de « latecall ».
+- **UZDoom-64** (3.4) :
+  - drapeau `D64LATECALL` ;
+  - `AActor::SetState` sans boucle sur les états à 0 tic, qui annule l'attente ;
+  - `AActor::Tick` → `D64_AdvanceState` ;
+  - `D64_RunLateCalls` après `RunThinkers` et avant `P_UpdateSpecials`, comme Kex.
+  
+  Pas encore faits :
+  - les actions mises en attente par le mouvement (missile qui touche, Lost Soul) : avec les
+    missiles (3.9 et suivantes) ;
+  - la passe de vue : avec l'IA (3.9) ;
+  - le premier tic sauté : non reproduit, il ne sert qu'aux démos.
+
 ### Gravité, collision entre objets, ramassage (vérifiés à l'étape 3.2)
 - **Gravité** : `140153bb0` (objets) : position + vitesse verticale, puis, si l'objet est
   au-dessus du sol et a le flag gravité, vitesse = −2 si elle était nulle, sinon − 0,75 (`0xC000`).

@@ -71,6 +71,7 @@
 #include "shadowinlines.h"
 #include "teaminfo.h"
 #include "thingdef.h"
+#include "d64_mobj.h"
 
 // MACROS ------------------------------------------------------------------
 
@@ -855,8 +856,14 @@ bool AActor::SetState (FState *newstate, bool nofunction)
 
 	int statelooplimit = 300000;
 	auto oldstate = state;
+	// [UZDoom-64] A DOOM 64 thing sets one state and plays its action at once, without going
+	// through the states of 0 tics: such a state lasts 1 tic (Kex engine 140162af0, DOOM64-RE
+	// P_SetMobjState). Players keep UZDoom's timing, as in the Kex engine.
+	const bool d64latecall = (flags9 & MF9_D64LATECALL) && player == nullptr;
+	bool jumped;
 	do
 	{
+		jumped = false;
 		if (!(--statelooplimit))
 		{
 			Printf(TEXTCOLOR_RED "Infinite state loop in Actor '%s' state '%s'\n", GetClass()->TypeName.GetChars(), FState::StaticGetStateName(state).GetChars());
@@ -940,12 +947,20 @@ bool AActor::SetState (FState *newstate, bool nofunction)
 				{ // The action was an A_Jump-style function that wants to change the next state.
 					newstate = returned_state;
 					tics = 0;		 // make sure we loop and set the new state properly
+					jumped = true;
 					continue;
 				}
 			}
 		}
 		newstate = newstate->GetNextState();
-	} while (tics == 0);
+	} while (jumped || (tics == 0 && !d64latecall));
+
+	if (d64latecall)
+	{
+		// [UZDoom-64] A new state cancels the action or removal waiting for the end of the tic
+		// (Kex engine 140162af0, DOOM64-RE: "make sure it doesn't come back to life").
+		flags9 &= ~(MF9_D64LATEACTION | MF9_D64LATEREMOVE);
+	}
 
 	if (GetInfo()->LightAssociations.Size() || (state && state->Light > 0) || (oldstate && oldstate->Light > 0))
 	{
@@ -5196,7 +5211,13 @@ void AActor::Tick ()
 		// of 0 tics work as expected.
 		if (--tics <= 0)
 		{
-			if (!SetState(state->GetNextState()))
+			if ((flags9 & MF9_D64LATECALL) && player == nullptr)
+			{
+				// [UZDoom-64] Next state now, its action at the end of the tic.
+				if (!D64_AdvanceState(this))
+					return;		// will be removed at the end of the tic
+			}
+			else if (!SetState(state->GetNextState()))
 				return; 		// freed itself
 		}
 	}
