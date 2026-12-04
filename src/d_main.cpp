@@ -109,6 +109,7 @@
 #include "teaminfo.h"
 #include "texturemanager.h"
 #include "d64_textures.h"
+#include "d64_sprites.h"
 #include "d64_strings.h"
 #include "d64_colors.h"
 #include "types.h"
@@ -3823,6 +3824,7 @@ static int D_InitGame(const FIWADInfo* iwad_info, std::vector<FileSys::ResourceN
 	}, CheckForHacks, InitBuildTiles);
 	PatchTextures();
 	Doom64Textures.Init();	// [UZDoom-64] before the animations, which use it
+	D64_AddRecoloredSprites();	// [UZDoom-64] before the sprite definitions
 	TexAnim.Init();
 	G_AddBoomHelpScreens();
 	C_InitConback(TexMan.CheckForTexture(gameinfo.BorderFlat.GetChars(), ETextureType::Flat), true, 0.25);

@@ -96,6 +96,11 @@ Les cartes Kex utilisent les flags jusqu'à `0xC7FFFFFF` [données].
   souvent) ; 494 ont 16 couleurs, 9 ont 5, 8 ou 9 palettes de 16 couleurs à la suite (palette N =
   entrées N×16 à N×16+15, utilisée par `cyclepalettes`) ; 18 ont un `tRNS` (couleur 0 transparente).
   Sprites 8 bits : palette N = lump `PAL` + 4 premières lettres + N.
+  Un objet utilise la palette de son type (sergent, Spectre, Nightmare Imp, Baron, bot 1 : 1 ;
+  bot 2 : 2) ; un lump `PAL` (768 octets RVB) remplace les couleurs, la transparence reste.
+  UZDoom-64 : sprites recolorés créés au démarrage (`POS1`, `SAR1`, `TRO1`, `BOS1`, `PLA1`-`3` :
+  3 premières lettres + n), aussi pour les lumps `PAL` des mods (étape 3.6, commande
+  `d64_sprites`).
 - **Transparence** [Ghidra] : elle ne vient que du `tRNS`. Les murs sont dessinés opaques sauf avec
   `DRAWMASKED` (0x200) ou la texture `BLANK` ; les sols gardent l'alpha.
 - **Animations (ANIMDEFS Kex)** [données] [Ghidra] [EX] :

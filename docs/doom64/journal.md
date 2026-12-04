@@ -1644,3 +1644,39 @@ Découpage :
   - règle des Lost Souls et Pain Elementals dans l'attaque de zone : avec ces monstres (3.10).
 
 - Test de l'utilisateur : validé (« Test OK »).
+
+### Étape 3.6 — Sprites recolorés (04/12/2026)
+
+**Vérifié avant de coder** dans les quatre moteurs (notes Kex, « Palettes des sprites ») :
+- **Kex** (`1401825d0`, `14018fe90`) : la palette vient du type de l'objet ; pour p > 0, image
+  8 bits : lump `PAL<sprite><p>` (768 octets RVB) à la place des couleurs, transparence gardée ;
+  image 4 bits : ligne p de son PLTE ;
+- **RE** : palette du type ; **Doom64EX** : mêmes règles, plus une palette par joueur en
+  multijoueur ; **DZDoom** : sprites recolorés à l'avance dans ses données (idées seulement) ;
+- données : 7 lumps (`PALPOSS1`, `PALSARG1`, `PALTROO1`, `PALBOSS1`, `PALPLAY1`-`3`) ; `PAL…0`
+  est exactement la palette des PNG, ce qui confirme le format.
+
+**Ce qui a changé**
+- Nouveau `src/gamedata/textures/d64_sprites.cpp` :
+  - une source d'image qui relit un PNG à palette (4 ou 8 bits) avec les couleurs de Kex ;
+  - au démarrage en mode Doom 64, pour chaque lump `PAL<sprite><n>` (n = 1 à 9) des fichiers
+    chargés, un sprite recoloré nommé avec les 3 premières lettres et n : `POS1` (sergent), `SAR1`
+    (Spectre), `TRO1` (Nightmare Imp), `BOS1` (Baron), `PLA1`-`PLA3` (bots) ;
+  - chaque image vient de la dernière version chargée (un mod peut remplacer les images ou le
+    lump `PAL`) ; un nom déjà pris par un sprite n'est pas remplacé ;
+  - commande `d64_sprites` : liste des sprites recolorés.
+- `src/d_main.cpp` : appel après la table des textures Doom 64, avant les sprites.
+- Les classes des monstres utiliseront ces sprites aux étapes 3.10 et 3.11.
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement.
+- `d64_sprites` : 7 sprites, 46 à 68 images chacun (toutes celles du sprite d'origine).
+- Mini-mod de test (scratchpad, jamais commité), captures côte à côte : Zombieman et sergent, Imp
+  et Nightmare Imp (violet), Demon et Spectre (brun), Hell Knight et Baron (rouge), joueur et
+  bots ; mêmes décalages, transparence intacte.
+- Un WAD de test qui remplace `PALPOSS1` recolore bien le sergent (`d64_sprites` l'indique).
+- 40 cartes sans erreur ; non-régression : Doom, Doom II, Heretic, Hexen, Strife et Strife
+  Veteran Edition sans erreur (`d64_sprites` refusé hors Doom 64) ; sélecteur sans fenêtre
+  d'assertion.
+
+- Test de l'utilisateur : validé (« Test OK »).

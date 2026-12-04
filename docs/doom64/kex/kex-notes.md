@@ -632,13 +632,25 @@ nouvelle action tout de suite, sans enchaîner les états à 0 tic. Le joueur fa
   (`1404231b4`), alpha = valeur × 255. **Silhouette verte, les pixels sombres deviennent
   transparents.** (Doom64EX : couleur de sommet (64, 255, 0) et mélange `SRC_COLOR`.)
 
-### Palettes des sprites (`1401825d0`, dessin `14018fe90`)
-- PNG avec bloc `grAb` (décalages). Palette p = celle du type d'objet (16 pour un nightmare).
-  Image 4 bits : ligne p de son PLTE (16 couleurs). Image 8 bits avec p < 16 : lump
-  `PAL<sprite><p>` s'il existe, sinon les 16 premières couleurs remplacées par la ligne p.
-- Variantes utilisées : sergent, Spectre, Nightmare Imp, **Baron** (palette 1 ; le Hell Knight
-  garde la 0), bot 1 (1), bot 2 (2). `DOOM64.WAD` : `PALPOSS1`, `PALSARG1`, `PALTROO1`,
-  `PALBOSS1`, `PALPLAY1-3` ; les PNG portent tous la palette 0.
+### Palettes des sprites (`1401825d0`, dessin `14018fe90`, revérifiées à l'étape 3.6)
+- PNG avec bloc `grAb` (décalages). Palette p = celle du **type** d'objet (`info->palette`, lue au
+  dessin et au préchargement), ou 16 pour un objet nightmare. Rien par objet ni par joueur.
+- p = 0 : palette du PNG. Pour p > 0 :
+  - image 4 bits : les 16 premières couleurs sont remplacées par les couleurs p×16 à p×16+15 de
+    son PLTE (aucun changement s'il en a moins) ;
+  - image 8 bits, p < 16 : si le lump `PAL` + 4 lettres du sprite + p existe (`PALPOSS1`), ses
+    768 octets (256 couleurs RVB, sans en-tête) remplacent les couleurs du PLTE ; la transparence
+    du `tRNS` ne change pas. Sinon, les 16 premières couleurs prennent la ligne p.
+- **RE** : `info->palette` choisit la palette N64 rangée après le sprite (`r_phase3.c`).
+  **Doom64EX** (`I_ReadImage`) : même nom de lump et même repli ; donne en plus une palette à
+  chaque joueur en multijoueur (type de départ − 1). **DZDoom** : sprites recolorés à l'avance
+  dans ses données (`SPOS`, `BOS2`, `TRO2`, `SAR2`, `PLA1`-`3`), idées seulement.
+- Types de palette non nulle (table) : sergent (`MT_POSSESSED2`), Spectre (`MT_DEMON2`),
+  Nightmare Imp (`MT_IMP2`), **Baron** (`MT_BRUISER1` ; le Hell Knight garde la 0) et bot 1 :
+  palette 1 ; bot 2 : palette 2.
+- `DOOM64.WAD` : `PALPOSS1`, `PALSARG1`, `PALTROO1`, `PALBOSS1`, `PALPLAY1`-`3` (`PALPLAY3`
+  inutilisé), plus des `PAL…0` identiques à la palette des PNG. Ces sprites sont des PNG 8 bits à
+  256 couleurs, couleur 0 transparente ; aucun sprite 4 bits n'a plus de 16 couleurs.
 - Couleur de sommet blanche si l'image est en pleine lumière, sinon couleur « objets » du secteur ;
   alpha = alpha de l'objet. `r_greenblood` remplace `BLUD` par `GBLD`.
 

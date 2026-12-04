@@ -935,6 +935,7 @@ set (PCH_SOURCES
 	gamedata/textures/animations.cpp
 	gamedata/textures/anim_switches.cpp
 	gamedata/textures/buildloader.cpp
+	gamedata/textures/d64_sprites.cpp
 	gamedata/textures/d64_textures.cpp
 	gamedata/p_xlat.cpp
 	gamedata/xlat/parse_xlat.cpp
