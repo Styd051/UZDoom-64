@@ -1594,3 +1594,53 @@ Découpage :
     `BSKU B`), et `DOOM64.WAD` n'a que l'image `BSKUA0`. Elle disparaît donc une fois sur deux.
     Dans Doom 64 (RE `doominfo.c`, `S_541` / `S_542`), les clés alternent l'image A normale et la
     même image A en pleine lumière, 5 tics chacune : à faire avec les vraies clés (étape 3.8).
+
+### Étape 3.5b — Tonneau et explosions (04/12/2026)
+
+**Vérifié avant de coder** dans les quatre moteurs (notes Kex, « Tonneau et explosions ») :
+- **Kex** : table des objets (tonneau 89, explosion 90), action `14015c900`, attaque de zone
+  `140161360`, mort `14015ea20` ;
+- **RE** : mêmes tables ; explosion au centre du tonneau, zone de ± 160, mort de 0 ou 1 tic ;
+- **Doom64EX** : comme Kex (explosion en x + 1, y + 1 ; zone de ± 128), sauf la mort (0 à 3 tics) ;
+- **DZDoom** : `A_Explode` de GZDoom et déclencheur par ACS (idées seulement) ;
+- données : 58 tonneaux ; les 10 de MAP01 ont le déclencheur à la mort (tid 8).
+
+**Ce qui a changé**
+- Nouveau `src/playsim/doom64/d64_enemy.cpp`, actions natives exportées (déclarées dans
+  `doom64base.zs`, utilisables en ZScript et en DECORATE) :
+  - `A_D64Explode(damage = 128)` : attaque de zone de Kex, au nom de la cible de l'objet ;
+  - `A_D64BarrelExplode(spawntype)` : son de mort, objet d'explosion, attaque de 128.
+- `doom64decorations.zs` : `Doom64ExplosiveBarrel` (1001) et `Doom64BarrelExplosion` (objet 90).
+  - Comme Kex, le tueur ne devient pas la cible du tonneau (surcharge de `Die`).
+  - L'option `sv_barrelrespawn` d'UZDoom est gardée (retour 900 tics, soit 30 s, plus tard).
+- `p_interaction.cpp` (`AActor::Die`) : avec `D64LATECALL`, la première image de mort perd 0 ou
+  1 tic (Doom : 0 à 3).
+- `mapinfo/doom64.txt` : 1001 → `Doom64ExplosiveBarrel` ; `filter/doom64/sndinfo.txt` :
+  `world/barrelx` → `SFX_084` (son 52) ; `src/CMakeLists.txt` : nouveau fichier.
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement.
+- Mini-mod de test (scratchpad, jamais commité), MAP01, tonneau en (24, −1144) :
+  - mort : `BAR1` B (5 ou 4 tics), C, D, puis E 5 tics ; explosion 14 ou 15 tics après le coup, en
+    (25, −1143, 89), alpha 0,314, pleine lumière, son `world/barrelx` ; tonneau supprimé 5 tics
+    plus tard, explosion après 17 tics ;
+  - dégâts au joueur exacts : 59 à 69,7 unités (128 − 69), 37 à 91,9 unités ;
+  - cible : aucune après un seul coup mortel ; le joueur s'il a d'abord blessé le tonneau sans le
+    tuer ;
+  - hasard de la mort sur les 10 tonneaux de MAP01 : 4 ou 5 tics ; Doom II inchangé (2 à 5) ;
+  - MAP05 : réaction en chaîne, un tonneau toutes les 14 ou 15 tics ;
+  - `sv_barrelrespawn 1` : tonneau invisible et non solide, de retour 30 s plus tard ;
+  - transparence mesurée sur une capture (canal bleu) : 0,31. Le rouge et le vert saturent parce
+    que l'image est doublée en fin de rendu (étape 2.4b), comme pour les autres images pleine
+    lumière.
+- 40 cartes sans erreur : 58 tonneaux, comme les données ; plus aucun `ExplosiveBarrel` de Doom.
+- Non-régression : Doom, Doom II, Heretic, Hexen, Strife et Strife Veteran Edition sans erreur ;
+  sélecteur sans fenêtre d'assertion.
+- Écarts connus :
+  - déclencheur à la mort (tonneaux de MAP01, tid 8) : étape 3.15 ;
+  - poussée des dégâts : UZDoom pousse de dégâts × 12,5 / masse (plafond 32), Kex de
+    dégâts × 25 / masse (joueur borné à ± 16). Elle touche tous les dégâts, pas seulement le
+    tonneau : à faire comme Kex dans une étape à part (fonction `ApplyKickback`) ;
+  - règle des Lost Souls et Pain Elementals dans l'attaque de zone : avec ces monstres (3.10).
+
+- Test de l'utilisateur : validé (« Test OK »).

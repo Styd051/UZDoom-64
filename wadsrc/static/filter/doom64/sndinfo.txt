@@ -75,3 +75,11 @@ $volume	plats/pt1_mid	0.557
 switches/normbutn	SFX_050		// 18
 switches/exitbutn	SFX_051		// 19, exits 52 and 124
 misc/teleport		SFX_058		// 26, both teleport fogs
+
+//===========================================================================
+//
+// Things
+//
+//===========================================================================
+
+world/barrelx		SFX_084		// 52, explosion (barrel: 14015c900)

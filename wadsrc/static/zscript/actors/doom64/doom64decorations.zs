@@ -20,7 +20,12 @@
 **
 ** All of them come from Doom64Decoration: no gravity, the DOOM 64 physics and
 ** state timing. Frames marked Bright are drawn without the sector "things"
-** colour, as in the Kex engine. The explosive barrel (1001) has its own step.
+** colour, as in the Kex engine.
+**
+** The explosive barrel (1001) and its explosion (thing 90 of the table) were
+** checked the same way, with the barrel's action in the Kex engine (14015c900),
+** DOOM64-RE (A_BarrelExplode) and Doom64EX (same as Kex); the action and the
+** radius attack are in src/playsim/doom64/d64_enemy.cpp.
 **
 */
 
@@ -741,5 +746,69 @@ class Doom64BigFire : Doom64Decoration
 	Spawn:
 		FIRE ABCDE 3;
 		Loop;
+	}
+}
+
+// 1001, MT_PROP_BARREL
+class Doom64ExplosiveBarrel : Doom64Decoration
+{
+	Default
+	{
+		Health 20;
+		Radius 16;
+		Height 50;
+		+SOLID
+		+SHOOTABLE
+		+NOBLOOD
+		+DONTGIB		// a crusher only gibs the dead things on their last frame
+		DeathSound "world/barrelx";
+		Obituary "$OB_BARREL";
+	}
+	States
+	{
+	Spawn:
+		BAR1 A -1;
+		Stop;
+	Death:
+		BAR1 B 5;
+		BAR1 C 5;
+		BAR1 D 5;
+		BAR1 E 5 Bright A_D64BarrelExplode;
+		// Removed at the end of this frame, as in the Kex engine. UZDoom's option
+		// sv_barrelrespawn brings it back 30 seconds later instead.
+		TNT1 A 900 A_BarrelDestroy;
+		TNT1 A 5 A_Respawn;
+		Wait;
+	}
+
+	// In the Kex engine, the thing that kills the barrel does not become its
+	// target (UZDoom makes it so): the explosion hurts on behalf of the first
+	// thing that hurt the barrel without killing it, or of none.
+	override void Die(Actor source, Actor inflictor, int dmgflags, Name MeansOfDeath)
+	{
+		let hurtfirst = target;
+		Super.Die(source, inflictor, dmgflags, MeansOfDeath);
+		target = hurtfirst;
+	}
+}
+
+// Thing 90 of the table, MT_EXPLOSION1: spawned by the barrel.
+class Doom64BarrelExplosion : Doom64Decoration
+{
+	Default
+	{
+		Radius 20;
+		Height 16;
+		RenderStyle "Translucent";
+		Alpha 0.313725;
+		+NOBLOCKMAP
+	}
+	States
+	{
+	Spawn:
+		MISL B 6 Bright;
+		MISL C 5 Bright;
+		MISL DEF 2 Bright;
+		Stop;
 	}
 }

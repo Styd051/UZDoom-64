@@ -496,6 +496,43 @@ nouvelle action tout de suite, sans enchaîner les états à 0 tic. Le joueur fa
   - Marqueur laser (90) : créé par l'Unmaker, jamais placé dans les cartes.
   - Nombre dans les 40 cartes : 23 caméras, 202 lanceurs, 76 déclencheurs.
 
+### Tonneau et explosions (vérifiés à l'étape 3.5b)
+
+- **Table** (identique dans RE et EX) :
+  - tonneau : type 89 (`MT_PROP_BARREL`, n° 1001), santé 20, rayon 16, taille 50, masse 100,
+    solide, tirable, sans sang (`0x80006`), sans gravité tant qu'il est intact, son de mort 52 ;
+  - images : `BAR1 A` sans fin ; mort `S_627`-`S_630` : `BAR1` B, C, D 5 tics, puis E pleine
+    lumière 5 tics avec l'action, puis supprimé ;
+  - explosion : type 90 (`MT_EXPLOSION1`), rayon 20, taille 16, `NOBLOCKMAP`, alpha 80, `MISL` B 6,
+    C 5, D, E, F 2 tics, pleine lumière. Seul le tonneau la crée.
+- **Action** (`14015c900`, = `A_BarrelExplode` de Doom64EX) :
+  - son 52 (`SFX_084`, facteur de volume 1) ;
+  - explosion créée en x + 1, y + 1, z + 2 × taille actuelle : la taille est divisée par 4 à la
+    mort, donc z + 25. RE : au centre, z + taille de la table ÷ 2 (même hauteur) ;
+  - attaque de zone, puis déclencheur à la mort (`14015b2d0`).
+- **Attaque de zone** (`140161360`, = `P_RadiusAttack` de Doom64EX), dégâts fixés à 128 dans la
+  fonction :
+  - blocs du BLOCKMAP couverts par ± 128 autour du point (RE : ± 160, avec `MAXRADIUS`) ; seuls
+    les objets liés au bloc de leur centre sont vus ;
+  - objets tirables seulement ; épargnés : le Cyberdemon, et les Lost Souls et Pain Elementals
+    quand la source est une Lost Soul ;
+  - distance = max(|dx|, |dy|) − rayon de l'objet, en unités entières (arrondi vers le bas), au
+    moins 0 ; aucun test de hauteur ; ignoré si la distance atteint 128 ;
+  - sinon, si l'objet voit le point (`140179ed0`) : 128 − distance de dégâts (`14015ec10`),
+    infligés par le tonneau au nom de sa cible.
+- **Mort** (`14015ea20`) :
+  - la première image de mort perd 0 ou 1 tic (`P_Random() & 1`, comme RE ; Doom et Doom64EX :
+    0 à 3) ;
+  - le tueur ne devient pas la cible : la cible reste le premier objet qui a blessé le tonneau sans
+    le tuer (`P_DamageMobj`, seuil 90), ou aucun.
+- **Écrasement** (RE `PIT_ChangeSector`) : seuls les corps arrivés à leur dernière image
+  (`tics == -1`) deviennent des restes ; un tonneau en train d'exploser ne l'est jamais.
+- **Doom64EX** : comme Kex, sauf le hasard de la mort (0 à 3 tics). **DZDoom** : `A_Explode` de
+  GZDoom (`OLDRADIUSDMG`), explosion à z + 25 sans décalage, alpha 80, déclencheur par ACS,
+  réapparition en deathmatch (idées seulement).
+- Données : 58 tonneaux (MAP01 : 10, tous avec le déclencheur à la mort, tid 8 ; MAP02 : 3 ;
+  MAP04 : 17 ; MAP05 : 24, dont un groupe serré ; MAP24 : 4).
+
 ### Gravité, collision entre objets, ramassage (vérifiés à l'étape 3.2)
 - **Gravité** : `140153bb0` (objets) : position + vitesse verticale, puis, si l'objet est
   au-dessus du sol et a le flag gravité, vitesse = −2 si elle était nulle, sinon − 0,75 (`0xC000`).

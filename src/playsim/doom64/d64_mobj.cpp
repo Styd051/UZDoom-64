@@ -17,7 +17,9 @@
 ** - a state set any other way (an action, a pain, a death...) plays its action
 **   at once, without going through the states of 0 tics, and cancels the
 **   action waiting for the end of the tic (AActor::SetState);
-** - a thing whose last state ends is removed in the last pass.
+** - a thing whose last state ends is removed in the last pass;
+** - when it dies, its first death state loses 0 or 1 tic, not 0 to 3 as in
+**   Doom (Kex engine P_KillMobj 14015ea20, DOOM64-RE; AActor::Die).
 ** The players keep UZDoom's timing: in the Kex engine too, their states follow
 ** each other at once.
 **

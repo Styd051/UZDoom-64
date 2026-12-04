@@ -381,6 +381,13 @@ Specials de secteur présents dans les cartes Kex : 1, 2, 3, 8, 9, 11, 13, 17, 1
   - Aucun ne tombe ; 16 suspendus au plafond (z = plafond − taille + z de la carte), 15 solides.
   - Feux translucides (192 / 255, grand feu 140 / 255).
   - UZDoom-64 : classes `Doom64…` sur `Doom64Decoration` (étape 3.5a).
+- **Tonneau** (1001) [RE] [Ghidra] : santé 20, rayon 16, taille 50 ; mort `BAR1` B-D 5 tics, E
+  5 tics avec l'explosion : son 52, objet 90 (alpha 80) en x + 1, y + 1, z + 25, attaque de zone
+  de 128, déclencheur à la mort. Attaque de zone : objets tirables dont le centre est dans un bloc
+  à ± 128, distance carrée entière moins le rayon, sans test de hauteur, dégâts 128 − distance
+  s'ils voient le point ; épargne le Cyberdemon. À la mort, la première image perd 0 ou 1 tic, et
+  le tueur ne devient pas la cible. UZDoom-64 : `Doom64ExplosiveBarrel`, actions natives
+  `A_D64BarrelExplode` et `A_D64Explode` (étape 3.5b).
 - **Objet solide coincé** [Ghidra] : supprimé juste après sa création (et retiré des totaux) si
   sa boîte coupe une ligne bloquante ou à une face, ou chevauche un objet solide déjà là (blocs
   du BLOCKMAP de la carte, sans marge). 2 objets en difficulté moyenne, 6 en difficulté maximale.

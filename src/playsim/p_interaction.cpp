@@ -767,7 +767,8 @@ void AActor::Die (AActor *source, AActor *inflictor, int dmgflags, FName MeansOf
 
 		if (tics > 1)
 		{
-			tics -= pr_killmobj() & 3;
+			// [UZDoom-64] DOOM 64 state timing: 0 or 1 tic less, not 0 to 3 (Kex engine 14015ea20).
+			tics -= pr_killmobj() & ((flags9 & MF9_D64LATECALL) ? 1 : 3);
 			if (tics < 1)
 				tics = 1;
 		}

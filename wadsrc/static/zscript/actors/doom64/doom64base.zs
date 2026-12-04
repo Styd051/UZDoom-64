@@ -18,13 +18,17 @@
 **   pickup reach and floor friction (src/playsim/p_mobj.cpp, p_map.cpp);
 ** - D64LATECALL: the Kex state timing (src/playsim/doom64/d64_mobj.cpp): one
 **   state change per tic, the action played once all the things have moved,
-**   a state of 0 tics lasting 1 tic;
+**   a state of 0 tics lasting 1 tic, 0 or 1 tic less on the first death
+**   state;
 ** - in the DOOM 64 thing table, the monsters fall (except the Cacodemon, the
 **   Lost Soul and the Pain Elemental), the missiles and the other things do
 **   not (except the floor fire of the Mother Demon).
 **
 ** Mods can inherit from these classes in ZScript or DECORATE, or set the two
 ** flags on their own actors.
+**
+** The DOOM 64 actions are native (src/playsim/doom64/d64_enemy.cpp) and can be
+** used by any actor.
 **
 */
 
@@ -56,4 +60,15 @@ class Doom64Decoration : Actor
 		+D64PHYSICS
 		+D64LATECALL
 	}
+}
+
+extend class Actor
+{
+	// Radius attack of the DOOM 64 explosions (Kex engine 140161360), from this
+	// thing on behalf of its target. Returns the number of things hurt.
+	native int A_D64Explode(int damage = 128);
+
+	// Barrel explosion (Kex engine 14015c900): death sound, explosion thing,
+	// radius attack of 128.
+	native void A_D64BarrelExplode(class<Actor> spawntype = "Doom64BarrelExplosion");
 }

@@ -251,7 +251,7 @@ DoomEdNums
 	// Decorations
 	24 = Doom64CrushedGibs		// crushed gibs
 	34 = Doom64Candle
-	1001 = ExplosiveBarrel
+	1001 = Doom64ExplosiveBarrel
 	1003 = Doom64BlueTorch		// blue torch
 	1005 = Doom64MeatOnStick		// meat on a stick
 	1006 = Doom64HangingMeat		// hanging meat
