@@ -212,14 +212,14 @@ DoomEdNums
 	1044 = Unknown		// artifact 3
 
 	// Health, armor and powerups
-	83 = Megasphere
-	2011 = Stimpack
-	2012 = Medikit
-	2013 = Soulsphere
-	2014 = HealthBonus
-	2015 = ArmorBonus
-	2018 = GreenArmor
-	2019 = BlueArmor
+	83 = Doom64Megasphere
+	2011 = Doom64Stimpack
+	2012 = Doom64Medikit
+	2013 = Doom64Soulsphere
+	2014 = Doom64HealthBonus
+	2015 = Doom64ArmorBonus
+	2018 = Doom64GreenArmor
+	2019 = Doom64BlueArmor
 	2022 = InvulnerabilitySphere
 	2023 = Berserk
 	2024 = BlurSphere
@@ -228,15 +228,15 @@ DoomEdNums
 	2045 = Infrared		// light amplification visor
 
 	// Ammo
-	8 = Backpack
-	17 = CellPack
-	2007 = Clip
-	2008 = Shell
-	2010 = RocketAmmo
-	2046 = RocketBox
-	2047 = Cell
-	2048 = ClipBox
-	2049 = ShellBox
+	8 = Doom64Backpack
+	17 = Doom64CellPack
+	2007 = Doom64Clip
+	2008 = Doom64Shell
+	2010 = Doom64RocketAmmo
+	2046 = Doom64RocketBox
+	2047 = Doom64Cell
+	2048 = Doom64ClipBox
+	2049 = Doom64ShellBox
 
 	// Weapons
 	82 = SuperShotgun

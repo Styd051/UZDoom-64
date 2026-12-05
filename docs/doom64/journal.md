@@ -1769,3 +1769,46 @@ plat » : d'où l'étape 2.7, ajoutée avant la 3.7.
   Veteran Edition sans erreur ; sélecteur sans fenêtre d'assertion.
 
 - Test de l'utilisateur : validé (« Test OK »).
+
+### Étape 3.7a — Santé, armures, munitions et sac (05/12/2026)
+
+La 3.7 est découpée : 3.7a (cette étape) pour la santé, les armures, la mégasphère, les munitions et
+le sac ; 3.7b pour les bonus de pouvoir (invulnérabilité, furie, invisibilité, combinaison, carte,
+visière), qui ont des effets à l'écran à vérifier à part.
+
+**Vérifié avant de coder** (notes Kex, « Ramassage ») :
+- **Kex** (`14015de30`, table des objets `1403e9540`) : mêmes quantités et règles que Doom, sauf les
+  bonus de santé et d'armure (+2) ; messages de `Doom64.kpf` ; message du medikit selon la santé
+  d'avant (sous 25) ; munitions × 2 en difficultés 0 et 4 ; sons 24 (objets) et 78 (supercharge,
+  mégasphère) ; frames de la table ; aucun objet ne tombe ;
+- **RE** et **Doom64EX** : mêmes règles, sauf le message du medikit (santé d'après) ;
+- **DZDoom** : classes dérivées des objets de GZDoom (idées seulement).
+
+**Ce qui a changé**
+- Nouveau `doom64items.zs` : 17 classes `Doom64…` (stimpack, medikit, bonus de santé, supercharge,
+  armures verte et bleue, bonus d'armure, mégasphère, munitions, sac), dérivées des objets de Doom :
+  bonus +2, frames de Kex, messages `$p_got_…`, « 8 cartouches » quand la difficulté double les
+  munitions, sans gravité, avec `D64PHYSICS` et `D64LATECALL`. Les munitions restent celles de Doom,
+  utilisées par les armes provisoires jusqu'aux étapes 3.13 et 3.14.
+- `mapinfo/doom64.txt` : les numéros de ces objets donnent les classes Doom 64.
+- `filter/doom64/sndinfo.txt` : sons de ramassage (24, 78, 90 pour les armes).
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement.
+- Mini-mod de test (scratchpad, jamais commité), en difficultés 1 et 0 :
+  - bonus de santé 150 → 152, 199 → 200 ; bonus d'armure 0 → 2 (verte), 100 → 102, 200 → 200 ;
+  - medikit 10 → 35 et 24 → 49 avec « dont vous avez VRAIMENT besoin », 25 → 50 avec le message
+    normal ; stimpack refusé à 100 ;
+  - supercharge 100 → 200 ; mégasphère : santé 200 et armure bleue 200 ; armure verte refusée à
+    100, armure bleue 100 → 200 ;
+  - chargeur 10 (20 en difficulté 0), chargeur lâché 5 (10), boîte 50, cartouches 4 avec « 4
+    cartouches » (8 et « 8 cartouches » en difficulté 0), roquettes 1 et 5, cellules 20 et 100 ;
+    chargeur refusé à 200 ; sac : maximums 400/100/100/600 et une recharge de chaque, puis la
+    recharge seule au second ;
+  - animation du bonus de santé : `BON1` A, B, C, D, 3 tics chacune ;
+  - sons : `misc/i_pkup` = `SFX_056`, `misc/p_pkup` = `SFX_110`.
+- 40 cartes de l'IWAD et 61 cartes de DOOM64RR sans erreur ; non-régression : Doom, Doom II,
+  Heretic, Hexen, Strife et Strife Veteran Edition sans erreur ; sélecteur sans fenêtre
+  d'assertion.
+
+- Test de l'utilisateur : validé (« Test OK »).

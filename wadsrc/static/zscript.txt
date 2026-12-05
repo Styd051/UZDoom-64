@@ -129,6 +129,7 @@ version "5.0.0"
 #include "zscript/actors/doom64/doom64player.zs"
 #include "zscript/actors/doom64/doom64decorations.zs"
 #include "zscript/actors/doom64/doom64markers.zs"
+#include "zscript/actors/doom64/doom64items.zs"
 
 #include "zscript/actors/doom/id24/id24gore.zs"
 #include "zscript/actors/doom/id24/id24nature.zs"

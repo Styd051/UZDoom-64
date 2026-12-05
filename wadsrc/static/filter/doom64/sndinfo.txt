@@ -83,3 +83,16 @@ misc/teleport		SFX_058		// 26, both teleport fogs
 //===========================================================================
 
 world/barrelx		SFX_084		// 52, explosion (barrel: 14015c900)
+
+//===========================================================================
+//
+// Pickups (14015de30): Kex sound 24 for the items, the keys and the backpack,
+// 78 for the supercharge, the megasphere and the power-ups, 90 for the
+// weapons. Volume factor 1; the sound is the local player's, unattenuated.
+//
+//===========================================================================
+
+misc/i_pkup			SFX_056		// 24
+misc/k_pkup			SFX_056		// 24
+misc/p_pkup			SFX_110		// 78
+misc/w_pkup			SFX_122		// 90

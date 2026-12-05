@@ -446,7 +446,10 @@ Specials de secteur présents dans les cartes Kex : 1, 2, 3, 8, 9, 11, 13, 17, 1
   coordonnées 1 / 32 / 128, montée et descente 7 par tic ; visée automatique toujours active, portée
   1024, cône ±0,75.
 - Ramassage [Ghidra] : messages `$p_got_*` de `Doom64.kpf` ; clés déjà possédées ramassées sans
-  message ; munitions × 2 en difficultés 0 et 4.
+  message ; munitions × 2 en difficultés 0 et 4. Mêmes quantités que Doom, sauf les bonus de santé
+  et d'armure (+2, Doom +1) ; message du medikit selon la santé d'avant (sous 25) ; sons 24 (objets)
+  et 78 (supercharge, mégasphère, bonus de pouvoir). UZDoom-64 : classes `Doom64…` dérivées des
+  objets de Doom (étape 3.7a, `doom64items.zs`).
 - Hasard : table `rndtable` vanilla [Ghidra], réinitialisée au chargement d'un niveau [RE].
 
 ## 14. Déroulement du jeu [RE] [données]

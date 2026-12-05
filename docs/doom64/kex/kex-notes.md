@@ -727,6 +727,26 @@ nouvelle action tout de suite, sans enchaîner les états à 0 tic. Le joueur fa
 - Munitions × 2 en difficultés 0 et 4 ; changement automatique d'arme quand la munition était à 0.
 - Sons : objets 24, bonus 78, armes 90. Déclencheur au toucher (ou objet 89) : ligne de tag = tid,
   sinon macro ; l'objet 89 n'est jamais retiré.
+- **Revérifié à l'étape 3.7a** (santé, armures, munitions, sac) :
+  - portée : objet au plus à la taille du joueur au-dessus de ses pieds, au plus 8 en dessous ;
+  - santé : `stimpack` +10 et `medikit` +25 refusés à 100 ou plus, plafond 100 ; message du
+    `medikit` « dont vous aviez besoin » si la santé d'arrivée est sous 50, soit celle d'avant sous
+    25 (RE et Doom64EX regardent la santé d'après : bogue corrigé) ; bonus +2 jusqu'à 200 (Doom :
+    +1) ; supercharge +100 jusqu'à 200 ;
+  - armures : verte (100, type 1) refusée à 100 ou plus, bleue (200, type 2) à 200 ou plus, quel
+    que soit le type ; bonus +2 jusqu'à 200 (Doom : +1), type 1 s'il n'y en avait pas ;
+    mégasphère : santé 200 et, sous 200 d'armure, 200 de type 2 ;
+  - munitions refusées au maximum (200, 50, 300, 50 ; × 2 avec le sac) : chargeur 10 (5 lâché),
+    boîte 50, cartouches 4, boîte 20, roquette 1, caisse 5, cellule 20, pack 100 ; le sac double
+    une fois les maximums et donne une recharge de chaque munition ;
+  - sons : 24 pour ces objets, les clés, le sac et les artefacts ; 78 pour la supercharge, la
+    mégasphère et les bonus de pouvoir ; joué pour le joueur local, sans origine ;
+  - frames et drapeaux : ceux de la table des objets, identique à RE (`BON1` ABCD 3 tics,
+    `BON2` ABCDCB 3, `MEGA` ABCDCB 4 en pleine lumière, `ARM1`/`ARM2` AB 6 en pleine lumière) ;
+    `COUNTITEM` sur les bonus, la supercharge, la mégasphère et les bonus de pouvoir sauf la
+    combinaison ; aucun objet ne tombe.
+- Doom64EX : comme RE. DZDoom : classes DECORATE dérivées des objets de GZDoom, fondu
+  d'apparition (`FTF_D64FADE`) ; idées seulement.
 
 ### Dégâts, mort, joueur
 - Dégâts (`14015ec10`) : joueur ÷ 2 en difficulté 0 ; armure 1/3 ou 1/2 ; invulnérable = aucun
