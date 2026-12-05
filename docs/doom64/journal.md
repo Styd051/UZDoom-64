@@ -1680,3 +1680,47 @@ Découpage :
   d'assertion.
 
 - Test de l'utilisateur : validé (« Test OK »).
+
+### Étape 3.6b — Poussée des dégâts comme Kex (05/12/2026)
+
+Étape à part, relevée au test du tonneau (3.5b) : la poussée des dégâts d'UZDoom est deux fois plus
+faible que celle de Kex, et elle touche tous les dégâts.
+
+**Vérifié avant de coder** (notes Kex, « Poussée des dégâts ») :
+- **Kex** (`P_DamageMobj` `14015ec10`) : dégâts × 25 / masse, ramenés à des unités entières
+  (arrondi vers le bas) ; chute en avant (× 4, vers l'infligeur) une fois sur deux pour une mort
+  par moins de 40 de dégâts, plus de 64 unités au-dessus de l'infligeur ; vitesse du joueur
+  ensuite bornée à ± 16 sur chaque axe ; rien venant d'un joueur à la tronçonneuse ;
+- **RE** : identique ; **Doom64EX** : identique, mais borne de ± 16 pour tous les objets ;
+  **DZDoom** : règle de GZDoom sans changement ;
+- **UZDoom** : dégâts × 12,5 × recul de l'arme / 100 / masse, au plus 32 ; chute en avant seulement
+  sous 10 de poussée et pour un objet qui tombe (fonction ZScript `ApplyKickback`).
+
+**Ce qui a changé**
+- `doom64base.zs` : nouvelle fonction `D64ApplyKickback` (règle de Kex) ; le recul de l'arme
+  d'UZDoom reste un facteur (100 par défaut, 0 pour la tronçonneuse, comme dans Kex).
+- `interaction.zs` : `ApplyKickback` l'appelle pour les objets `D64PHYSICS` (joueur, monstres,
+  missiles et décorations Doom 64, et les objets des mods qui ont ce drapeau). Les autres objets
+  gardent la règle d'UZDoom.
+- Aucun code C++ modifié.
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement.
+- Mini-mod de test (scratchpad, jamais commité), vitesse donnée par un coup :
+  - joueur (masse 100) : 10 de dégâts → 2 (UZDoom : 1,25) ; 59 → 14 ; 100 → 25 borné à 16 ; à
+    30° : (16 ; 12,5), chaque axe borné à part comme dans Kex ;
+  - tonneau (masse 100) : 59 → 14 ;
+  - objet Doom 64 de masse 400 : 100 → 6 ; 127 → 7 ; 1 000 → 62 (aucune limite pour un monstre) ;
+  - chute en avant (masse 100, santé 20, 30 de dégâts, 65 unités au-dessus) : 17 fois + 7 et
+    23 fois − 30 sur 40 essais ; à 64 unités au-dessus : 20 fois + 7 sur 20 ;
+  - joueur au pistolet : 25 ; à la tronçonneuse : 0 ;
+  - le même objet sans `D64PHYSICS` garde la règle d'UZDoom (3,125 et 31,25).
+- Vrai tonneau de MAP01 : joueur à 73 unités, 55 de dégâts → vitesse (−4,975 ; −12,010), soit 13
+  dans la direction du tonneau vers le joueur, puis friction de Kex (× 0,8203 par tic).
+- Doom II : joueur inchangé (100 → 12,5 ; 10 → 1,25).
+- 40 cartes sans erreur ; non-régression : Doom, Doom II, Heretic, Hexen, Strife et Strife
+  Veteran Edition sans erreur ; sélecteur sans fenêtre d'assertion.
+- Reste : le télé-écrasement de Kex pousse le corps (débordement à 10 000 de dégâts) ; celui
+  d'UZDoom ne pousse pas. Laissé tel quel.
+
+- Test de l'utilisateur : validé (« Test OK »).

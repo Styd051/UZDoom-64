@@ -533,6 +533,29 @@ nouvelle action tout de suite, sans enchaîner les états à 0 tic. Le joueur fa
 - Données : 58 tonneaux (MAP01 : 10, tous avec le déclencheur à la mort, tid 8 ; MAP02 : 3 ;
   MAP04 : 17 ; MAP05 : 24, dont un groupe serré ; MAP24 : 4).
 
+### Poussée des dégâts (`14015ec10`, vérifiée à l'étape 3.6b)
+- Dans `P_DamageMobj`, après la division par 2 des dégâts du joueur en difficulté 0 et avant
+  l'armure. Seulement s'il y a un « infligeur », si la cible n'a pas `MF_NOCLIP` (`0x1000`) et si
+  la source n'est pas un joueur dont l'arme prête est la tronçonneuse (arme 0).
+- Poussée = `dégâts × 0x190000 / masse` (soit dégâts × 25 / masse, en virgule fixe 16.16). La
+  multiplication déborde au-delà de 1 342 de dégâts (le télé-écrasement de Kex en fait 10 000).
+- Chute en avant : si les dégâts sont sous 40, dépassent la santé (avant les dégâts) et que la
+  cible est **plus de** 64 unités au-dessus de l'infligeur, `P_Random() & 1` (tiré seulement
+  dans ce cas) : angle + 180° et poussée × 4.
+- Puis `poussée >> 16` : la poussée est ramenée à des unités entières (arrondi vers le bas)
+  **après** le × 4. Vitesse + poussée × `finecosine` / `finesine` de l'angle de l'infligeur vers
+  la cible (0 s'ils sont au même point).
+- **Joueurs seulement** : chaque axe de la vitesse est ensuite borné à ± 16 (`0x100000`). Les
+  monstres n'ont aucune limite.
+- **RE** (`p_inter.c`) : identique. **Doom64EX** (`p_inter.cc`) : identique, sauf la borne de
+  ± 16, appliquée à tous les objets. **DZDoom** : règle de GZDoom 1.9.1 sans changement (dégâts
+  × 12,5 × recul de l'arme / 100 / masse, au plus 32, chute en avant seulement sous 10 et pour un
+  objet qui tombe).
+- UZDoom-64 (`D64ApplyKickback`, `doom64base.zs`) : règle de Kex pour les objets `D64PHYSICS`. Le
+  « recul » de l'arme d'UZDoom (`Weapon.Kickback`, 100 par défaut, 0 pour la tronçonneuse) est
+  gardé comme facteur. Écarts : pas de débordement (UZDoom n'applique aucune poussée au
+  télé-écrasement) ; angle en virgule flottante au lieu de la table de 8 192 angles.
+
 ### Gravité, collision entre objets, ramassage (vérifiés à l'étape 3.2)
 - **Gravité** : `140153bb0` (objets) : position + vitesse verticale, puis, si l'objet est
   au-dessus du sol et a le flag gravité, vitesse = −2 si elle était nulle, sinon − 0,75 (`0xC000`).
@@ -610,7 +633,7 @@ nouvelle action tout de suite, sans enchaîner les états à 0 tic. Le joueur fa
 | Pain Elemental : recul de l'âme | 92 | 136 | **EX** (136, hauteur + 16) ; âme bloquée : 10 000 de dégâts + explosion de 128 |
 | `A_FadeOut` / `A_FadeIn` | conditionnels | sans condition | **EX** (−8 jusqu'à 48, +8 jusqu'à 255) ; mort du Pain Elemental −0x3F |
 | Mother Demon : missiles des bras | vitesse 9, dans l'axe | vitesse 18, ±90° | **EX** (4 missiles, pas de tir s'il y en a plus de 8) |
-| Poussée des dégâts limitée à ±16 | joueurs | tous | **RE** (joueurs) |
+| Poussée des dégâts limitée à ±16 | joueurs | tous | **RE** (joueurs ; étape 3.6b) |
 | Portée « utiliser » | 70 | 64 | **EX : 64** (`140160f30`, point visé à `finesine × 64`) |
 | Missile contre un plafond de ciel | explose | supprimé | **EX** (supprimé) |
 | Missile contre un mur de ciel | supprimé | supprimé | supprimé seulement si le plafond arrière est plus bas que le missile (règle d'origine en lecture de démo) |

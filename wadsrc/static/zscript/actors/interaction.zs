@@ -38,6 +38,13 @@ extend class Actor
 		{
 			Actor origin = (source && (flags & DMG_INFLICTOR_IS_PUFF)) ? source : inflictor;
 
+			// [UZDoom-64] Things with D64PHYSICS are pushed as in DOOM 64 (doom64base.zs).
+			if (bD64Physics)
+			{
+				D64ApplyKickback(inflictor, origin, damage, kickback, (flags & DMG_USEANGLE) ? angle : origin.AngleTo(self));
+				return;
+			}
+
 			if (flags & DMG_USEANGLE)
 			{
 				ang = angle;

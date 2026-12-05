@@ -424,6 +424,12 @@ Specials de secteur présents dans les cartes Kex : 1, 2, 3, 8, 9, 11, 13, 17, 1
   la mort, vue jusqu'à 8, phrase moqueuse toutes les 1 800 tics, renaissance seulement vue à 8
   (tirer ou utiliser). La limite de ±16 ne vaut que pour la poussée des dégâts. Détails : notes
   Kex, « Joueur ».
+- **Poussée des dégâts** [RE] [Ghidra] : dégâts × 25 / masse, en unités entières (arrondi vers le
+  bas), dans la direction de l'infligeur vers la cible ; chute en avant (× 4, vers l'infligeur)
+  une fois sur deux pour une mort par moins de 40 de dégâts, plus de 64 unités au-dessus de
+  l'infligeur ; vitesse du joueur ensuite bornée à ± 16 sur chaque axe, aucune limite pour les
+  monstres ; rien venant d'un joueur à la tronçonneuse. UZDoom : dégâts × 12,5 / masse, au plus
+  32. UZDoom-64 : règle de Kex pour les objets `D64PHYSICS` (étape 3.6b).
 - Monstres [Ghidra] : sur les points où RE et Doom64EX divergent, Kex suit RE pour la gravité, le
   modèle de tic, les attaques sans visée verticale et le corps à corps Baron / Hell Knight (11-88),
   et Doom64EX pour le Pain Elemental (plus de 17 âmes, recul 136), la Mother Demon (bras à vitesse
