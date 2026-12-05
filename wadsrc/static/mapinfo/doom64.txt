@@ -220,12 +220,12 @@ DoomEdNums
 	2015 = Doom64ArmorBonus
 	2018 = Doom64GreenArmor
 	2019 = Doom64BlueArmor
-	2022 = InvulnerabilitySphere
-	2023 = Berserk
-	2024 = BlurSphere
-	2025 = RadSuit
-	2026 = Allmap
-	2045 = Infrared		// light amplification visor
+	2022 = Doom64InvulnerabilitySphere
+	2023 = Doom64Berserk
+	2024 = Doom64BlurSphere
+	2025 = Doom64RadSuit
+	2026 = Doom64Allmap
+	2045 = Doom64Infrared		// light amplification visor
 
 	// Ammo
 	8 = Doom64Backpack

@@ -1,7 +1,7 @@
 /*
 ** doom64items.zs
 **
-** [UZDoom-64] DOOM 64 health, armor and ammo.
+** [UZDoom-64] DOOM 64 health, armor, ammo and power-ups.
 **
 **---------------------------------------------------------------------------
 **
@@ -28,6 +28,16 @@
 **   table) and use the DOOM 64 physics and state timing.
 ** The ammo pickups give the Doom ammo types, used by the weapons until the
 ** DOOM 64 weapons of steps 3.13 and 3.14.
+**
+** Power-ups (Kex player think 14017f4c0, light factor 140160b30), their
+** durations in tics at 30 Hz:
+** - invulnerability 900; berserk: health up to 100, the fist, and the strength
+**   (punches x 10); invisibility 1800: the player is drawn at alpha 127 and
+**   blinks opaque every 8 tics during the last 61, the monsters aim badly;
+**   radiation suit 1800; computer map, refused when the map is known;
+**   light amplification visor 3600 (see D64SetInfraredFactor);
+** - no colormap and no Doom screen tint: the Kex engine adds its own colours to
+**   the view (step 3.7c).
 **
 */
 
@@ -361,5 +371,240 @@ class Doom64Backpack : Backpack
 	Spawn:
 		BPAK A -1;
 		Stop;
+	}
+}
+
+//===========================================================================
+//
+// Power-ups
+//
+//===========================================================================
+
+// 2022, MT_ITEM_INVULSPHERE: 900 tics.
+class Doom64InvulnerabilitySphere : InvulnerabilitySphere
+{
+	Default
+	{
+		+NOGRAVITY
+		+D64PHYSICS
+		+D64LATECALL
+		Powerup.Duration 900;
+		Powerup.Color "None";
+		Inventory.PickupMessage "$p_got_invulnerability";
+	}
+	States
+	{
+	Spawn:
+		PINV ABCDCB 6 Bright;
+		Loop;
+	}
+}
+
+// 2023, MT_ITEM_BERSERK: health up to 100, the fist, and the strength.
+class Doom64Berserk : Berserk
+{
+	Default
+	{
+		+NOGRAVITY
+		+D64PHYSICS
+		+D64LATECALL
+		Inventory.PickupMessage "$p_got_berserk";
+	}
+	States
+	{
+	Spawn:
+		PSTR A -1 Bright;
+		Stop;
+	Pickup:
+		TNT1 A 0 A_GiveInventory("Doom64PowerStrength");
+		TNT1 A 0 HealThing(100, 0);
+		TNT1 A 0 A_SelectWeapon("Fist");
+		Stop;
+	}
+}
+
+// The strength of the berserk: without Doom's red tint (step 3.7c).
+class Doom64PowerStrength : PowerStrength
+{
+	override color GetBlend()
+	{
+		return 0;
+	}
+}
+
+// 2024, MT_ITEM_INVISSPHERE: 1800 tics; the sphere itself is drawn at alpha 176.
+class Doom64BlurSphere : BlurSphere
+{
+	Default
+	{
+		+NOGRAVITY
+		+D64PHYSICS
+		+D64LATECALL
+		-VISIBILITYPULSE
+		-ZDOOMTRANS
+		RenderStyle "Translucent";
+		Alpha 0.690196;
+		Powerup.Type "Doom64PowerInvisibility";
+		Powerup.Duration 1800;
+		Inventory.PickupMessage "$p_got_invisibility";
+	}
+	States
+	{
+	Spawn:
+		PINS A 2 Bright;
+		PINS B 3 Bright;
+		PINS C 2 Bright;
+		PINS D 1 Bright;
+		PINS B 2 Bright;
+		PINS C 1 Bright;
+		Loop;
+	}
+}
+
+// The player is drawn at alpha 127, and opaque one time in two 8-tic periods
+// during the last 61 tics (Kex player think 14017f4c0; DOOM64-RE toggles the
+// shadow flag instead).
+class Doom64PowerInvisibility : PowerInvisibility
+{
+	Default
+	{
+		Powerup.Duration 1800;
+		Powerup.Mode "Translucent";
+	}
+
+	override void DoEffect()
+	{
+		Super.DoEffect();
+		if (Owner != null)
+		{
+			bool opaque = EffectTics < 62 && !(EffectTics & 8);
+			Owner.A_SetRenderStyle(opaque ? 1. : 127. / 255., STYLE_Translucent);
+		}
+	}
+}
+
+// 2025, MT_ITEM_RADSPHERE: 1800 tics.
+class Doom64RadSuit : RadSuit
+{
+	Default
+	{
+		+NOGRAVITY
+		+D64PHYSICS
+		+D64LATECALL
+		Height 16;
+		Powerup.Duration 1800;
+		Powerup.Color "None";
+		Inventory.PickupMessage "$p_got_radiation_shield";
+	}
+	States
+	{
+	Spawn:
+		SUIT AB 4 Bright;
+		Loop;
+	}
+}
+
+// 2026, MT_ITEM_AUTOMAP: refused when the map is already known.
+class Doom64Allmap : Allmap
+{
+	Default
+	{
+		+NOGRAVITY
+		+D64PHYSICS
+		+D64LATECALL
+		Inventory.PickupMessage "$p_got_computer_map";
+	}
+	States
+	{
+	Spawn:
+		PMAP ABCD 5 Bright;
+		Loop;
+	}
+
+	override bool TryPickup(in out Actor toucher)
+	{
+		if (Level.allmap)
+		{
+			return false;
+		}
+		return Super.TryPickup(toucher);
+	}
+}
+
+// 2045, MT_ITEM_PVIS: light amplification visor, 3600 tics.
+class Doom64Infrared : Infrared
+{
+	Default
+	{
+		+NOGRAVITY
+		+D64PHYSICS
+		+D64LATECALL
+		Powerup.Type "Doom64PowerLightAmp";
+		Powerup.Duration 3600;
+		Inventory.PickupMessage "$p_got_light_amp";
+	}
+	States
+	{
+	Spawn:
+		PVIS A 3 Bright;
+		PVIS B 3;
+		Loop;
+	}
+}
+
+// The visor brightens the map's colours for the console player: light factor
+// 300 while it lasts, then lowered by 4 per tic (Doom64LightAmpFade).
+class Doom64PowerLightAmp : Powerup
+{
+	Default
+	{
+		Powerup.Duration 3600;
+	}
+
+	bool IsConsolePlayer()
+	{
+		return Owner != null && Owner.player != null && Owner.PlayerNumber() == consoleplayer;
+	}
+
+	override void DoEffect()
+	{
+		Super.DoEffect();
+		if (IsConsolePlayer())
+		{
+			Owner.D64SetInfraredFactor(300);
+		}
+	}
+
+	override void EndEffect()
+	{
+		Super.EndEffect();
+		if (IsConsolePlayer())
+		{
+			let fade = Doom64LightAmpFade(new("Doom64LightAmpFade"));
+			fade.Player = Owner;
+			fade.Factor = 300;
+		}
+	}
+}
+
+class Doom64LightAmpFade : Thinker
+{
+	Actor Player;
+	int Factor;
+
+	override void Tick()
+	{
+		// Gone with its player, or replaced by a new visor.
+		if (Player == null || Player.FindInventory("Doom64PowerLightAmp", true) != null)
+		{
+			Destroy();
+			return;
+		}
+		Factor = max(0, Factor - 4);
+		Player.D64SetInfraredFactor(Factor);
+		if (Factor == 0)
+		{
+			Destroy();
+		}
 	}
 }

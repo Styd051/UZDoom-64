@@ -747,6 +747,23 @@ nouvelle action tout de suite, sans enchaîner les états à 0 tic. Le joueur fa
     combinaison ; aucun objet ne tombe.
 - Doom64EX : comme RE. DZDoom : classes DECORATE dérivées des objets de GZDoom, fondu
   d'apparition (`FTF_D64FADE`) ; idées seulement.
+- **Bonus de pouvoir, revérifiés à l'étape 3.7b** (ramassage `14015de30`, pensée du joueur
+  `14017f4c0`, lumière `140160b30`) :
+  - invulnérabilité 900 tics ; combinaison 1800 ; carte : refusée si déjà connue ;
+  - furie : santé + 100 jusqu'à 100 si elle est sous 100, compteur de force 90 qui descend jusqu'à
+    1 (voile rouge, étape 3.7c ; poing × 10 tant qu'il dure), passage au poing ;
+  - invisibilité 1800 : drapeau d'ombre (les monstres visent mal), objet joueur dessiné à
+    l'alpha 127, et à 255 pendant les 61 derniers tics quand le compteur (avant sa baisse) a le
+    bit 8 à 0 (RE inverse le drapeau d'ombre à la place) ; drapeau retiré à la fin ;
+  - visière 3600 : pour le joueur local seulement, facteur 300 ; la lumière des cartes prend le
+    plus grand du facteur et de `g_brightness`, plus 100 (`140160b30`, constante 100.0 en
+    `140423380`) : 400 % au lieu de 150 % par défaut ; quand la visière est finie, le facteur
+    baisse de 4 par tic jusqu'à 0. Remis à 0 quand le joueur renaît (`140140990`), sauvegardé
+    avec la partie. RE : plus grand de `brightness + 100` et du facteur, baisse pendant les 120
+    derniers tics ;
+  - les voiles d'écran (blanc d'invulnérabilité, rouge de furie, vert de combinaison) font partie
+    des flashs additifs (`ST_UpdateFlash` de RE, voir étape 3.7c).
+- Alpha de l'arme du joueur invisible : RE 144 ; fonction de Kex pas encore trouvée (étape 3.13).
 
 ### Dégâts, mort, joueur
 - Dégâts (`14015ec10`) : joueur ÷ 2 en difficulté 0 ; armure 1/3 ou 1/2 ; invulnérable = aucun

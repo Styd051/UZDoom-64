@@ -73,6 +73,12 @@ extend class Actor
 	// radius attack of 128.
 	native void A_D64BarrelExplode(class<Actor> spawntype = "Doom64BarrelExplosion");
 
+	// Light factor of the light amplification visor (300 when picked up, then
+	// lowered by 4 per tic once it runs out; 0 without it). The DOOM 64 map
+	// colours use the greater of it and the brightness setting, plus 100
+	// (Kex engine 140160b30; src/playsim/doom64/d64_colors.cpp).
+	native void D64SetInfraredFactor(int factor);
+
 	// Damage thrust of the Kex engine (P_DamageMobj 14015ec10), which is that of
 	// DOOM64-RE and Doom64EX, for the things with D64PHYSICS (ApplyKickback,
 	// interaction.zs). Written for UZDoom: no code is copied.

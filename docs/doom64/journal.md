@@ -1812,3 +1812,43 @@ visière), qui ont des effets à l'écran à vérifier à part.
   d'assertion.
 
 - Test de l'utilisateur : validé (« Test OK »).
+
+### Étape 3.7b — Bonus de pouvoir (05/12/2026)
+
+**Vérifié avant de coder** (notes Kex, « Bonus de pouvoir ») :
+- **Kex** (`14015de30`, pensée du joueur `14017f4c0`, lumière `140160b30`) : invulnérabilité 900
+  tics, invisibilité 1800 (joueur à l'alpha 127, opaque une période de 8 tics sur deux pendant les 61
+  derniers), combinaison 1800, visière 3600 (facteur de lumière 300 pour le joueur local ; lumière =
+  plus grand du facteur et du réglage, plus 100 ; après la fin, − 4 par tic), furie (santé 100,
+  poing, compteur 90 → 1 pour le voile rouge), carte refusée si déjà connue ;
+- **RE** : mêmes durées ; invisibilité par le drapeau d'ombre, visière plus faible (plus grand de
+  réglage + 100 et du facteur) qui baisse pendant les 120 derniers tics ; **Doom64EX** : comme RE ;
+  **DZDoom** : classes dérivées de GZDoom, sphère d'invisibilité à l'alpha 176, ombre à l'alpha 127 ;
+- les voiles d'écran (invulnérabilité blanche, furie rouge, combinaison verte) font partie des flashs
+  additifs de Kex, avec ceux des dégâts et des ramassages : étape à part, 3.7c.
+
+**Ce qui a changé**
+- `doom64items.zs` : 6 objets (`Doom64InvulnerabilitySphere`, `Doom64Berserk`, `Doom64BlurSphere`,
+  `Doom64RadSuit`, `Doom64Allmap`, `Doom64Infrared`) avec les durées, frames, messages et sons de
+  Kex, sans les couleurs d'écran de Doom ; `Doom64PowerInvisibility` (alpha 127 et clignotement),
+  `Doom64PowerStrength` (sans voile rouge pour l'instant), `Doom64PowerLightAmp` et
+  `Doom64LightAmpFade` (facteur 300, puis − 4 par tic).
+- `d64_colors.cpp` : fonction `D64SetInfraredFactor` (exportée) ; la lumière des cartes Doom 64 prend
+  le plus grand du facteur et du réglage `d64_brightness`, plus 100 ; facteur remis à 0 au début
+  d'une carte.
+- `mapinfo/doom64.txt` : les numéros de ces objets donnent les classes Doom 64.
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement.
+- Mini-mod de test (scratchpad, jamais commité) : invulnérabilité 900, combinaison 1800, invisibilité
+  1800 (alpha 0,498, ombre) ; furie : santé 30 → 100, 150 inchangée, poing choisi ; seconde carte
+  refusée ; invisibilité sur ses 70 derniers tics : opaque de 55 à 48, de 39 à 32, de 23 à 16 et de
+  7 à 1, comme Kex, puis ombre retirée ; visière : couleur du sol de MAP01 (76, 72, 60) → (208, 196,
+  164), puis − 4 par tic une fois finie, jusqu'à revenir à (76, 72, 60).
+- 40 cartes de l'IWAD et 61 cartes de DOOM64RR sans erreur ; non-régression : Doom, Doom II,
+  Heretic, Hexen, Strife et Strife Veteran Edition sans erreur ; sélecteur sans fenêtre
+  d'assertion.
+- Reste : les voiles d'écran (3.7c) ; alpha de l'arme du joueur invisible (fonction de Kex à trouver,
+  3.13) ; la visière ne retombe pas sur la carte suivante (le facteur repart de 0 à chaque carte).
+
+- Test de l'utilisateur : validé (« Test OK »).

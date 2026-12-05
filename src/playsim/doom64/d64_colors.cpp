@@ -29,6 +29,14 @@
 ** wall colours (side_t::part), which the hardware renderer multiplies with
 ** the textures, as the Kex shader does.
 **
+** Light amplification visor: the Kex engine gives the console player's
+** pickup a light factor of 300 (14015de30) and uses the greater of it and the
+** brightness setting, plus 100 (140160b30): 400 % by default instead of 150 %.
+** Once the visor runs out, the factor drops by 4 each tic (player think,
+** 14017f4c0). DOOM64-RE uses the greater of brightness + 100 and the factor,
+** and lowers it during the last 120 tics. The visor (doom64items.zs) sets the
+** factor with D64SetInfraredFactor; a new map starts without it.
+**
 ** Display brightness: the Kex engine also brightens the whole 3D view with
 ** its r_brightness setting (0 to 2, default 1): a full screen grey of
 ** min(r, 1) blended as screen colour * grey + screen colour, then a second
@@ -46,6 +54,11 @@
 #include "v_2ddrawer.h"
 #include "serializer.h"
 #include "dthinker.h"
+#include "actor.h"
+#include "vm.h"
+
+// The light amplification visor's factor (0 without the visor).
+static int D64InfraredFactor;
 
 // Same range and default as the Kex engine's g_brightness.
 CUSTOM_CVAR(Int, d64_brightness, 50, CVAR_ARCHIVE | CVAR_NOINITCALL)
@@ -143,7 +156,7 @@ static PalEntry D64_LightColor(PalEntry base, unsigned index, float factor)
 
 void D64_UpdateColors(FLevelLocals *Level, float percent)
 {
-	const float factor = (percent < 0 ? d64_brightness + 100 : percent) / 100.f;
+	const float factor = (percent < 0 ? max<int>(d64_brightness, D64InfraredFactor) + 100 : percent) / 100.f;
 	const auto &base = Level->Doom64Lights;
 
 	TArray<PalEntry> table(base.Size(), true);
@@ -258,8 +271,35 @@ IMPLEMENT_CLASS(DDoom64FadeIn, false, false)
 
 void D64_StartFadeIn(FLevelLocals *Level)
 {
+	D64InfraredFactor = 0;
 	Level->CreateThinker<DDoom64FadeIn>();
 	D64_UpdateColors(Level, 0);
+}
+
+//==========================================================================
+//
+// D64SetInfraredFactor
+//
+// Sets the light amplification visor's factor (0 to stop it) and updates the
+// colours of the map if it changed.
+//
+//==========================================================================
+
+DEFINE_ACTION_FUNCTION(AActor, D64SetInfraredFactor)
+{
+	PARAM_SELF_PROLOGUE(AActor);
+	PARAM_INT(factor);
+
+	factor = max(factor, 0);
+	if (factor != D64InfraredFactor)
+	{
+		D64InfraredFactor = factor;
+		if (self->Level->maptype == MAPTYPE_DOOM64)
+		{
+			D64_UpdateColors(self->Level);
+		}
+	}
+	return 0;
 }
 
 //==========================================================================

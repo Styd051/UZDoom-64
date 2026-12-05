@@ -450,6 +450,11 @@ Specials de secteur présents dans les cartes Kex : 1, 2, 3, 8, 9, 11, 13, 17, 1
   et d'armure (+2, Doom +1) ; message du medikit selon la santé d'avant (sous 25) ; sons 24 (objets)
   et 78 (supercharge, mégasphère, bonus de pouvoir). UZDoom-64 : classes `Doom64…` dérivées des
   objets de Doom (étape 3.7a, `doom64items.zs`).
+- Bonus de pouvoir [Ghidra] : invulnérabilité 900 tics, invisibilité 1800 (joueur à l'alpha 127,
+  clignotant pendant les 61 derniers tics), combinaison 1800, visière 3600 (lumière des cartes à
+  plus grand de 300 et de la luminosité, plus 100, puis − 4 par tic une fois finie), furie (santé
+  100, poing), carte refusée si déjà connue. Voiles d'écran : flashs additifs (étape 3.7c).
+  UZDoom-64 : étape 3.7b.
 - Hasard : table `rndtable` vanilla [Ghidra], réinitialisée au chargement d'un niveau [RE].
 
 ## 14. Déroulement du jeu [RE] [données]
