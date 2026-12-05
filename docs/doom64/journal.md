@@ -1724,3 +1724,48 @@ faible que celle de Kex, et elle touche tous les dégâts.
   d'UZDoom ne pousse pas. Laissé tel quel.
 
 - Test de l'utilisateur : validé (« Test OK »).
+
+### Question : les mods Kex de la communauté marcheront-ils ? (05/12/2026)
+
+Avant la 3.7, l'utilisateur demande si tous les mods faits pour Doom 64 Kex se chargeront dans
+UZDoom-64. Réponse (vérifiée dans Kex) : un mod Kex ne contient que des données (PWAD par `-file`,
+archives `.kpf` par `-file` ou dans un dossier `mods/`, aucun langage d'acteurs ni de script) ; c'est
+donc le but, atteint au fil des phases (macros en phase 4, ciels en 5, menus en 6, musique en 7, `.kpf`
+et dossier `mods/` en 8). Détails : `kex/kex-notes.md` (« Mods : chargement ») et `analyses.md` § 7.
+
+L'utilisateur choisit comme mod de test **Doom 64 Reloaded** (`DOOM64RR.wad`, sa copie, hors du
+dépôt), et demande d'analyser tout son dossier (`analyses.md` § 7). Ses 61 cartes sont rangées « à
+plat » : d'où l'étape 2.7, ajoutée avant la 3.7.
+
+### Étape 2.7 — Cartes « à plat » des mods (05/12/2026)
+
+**Vérifié avant de coder** :
+- **Kex** (`14019a670`) : si le lump qui suit `MAPxx` s'appelle `THINGS`, la carte est à plat dans le
+  WAD ; ses lumps sont lus par position, de `THINGS` à `MACROS` ; `SCRIPTS` (Doom Builder 64) est
+  ignoré. **RE** et **Doom64EX** (`W_CacheMapLump`) : cartes imbriquées seulement. **DZDoom** :
+  cartes converties en UDMF (sans objet).
+- Premier essai : arrêt au chargement du `MAPINFO` du mod, « Bad numeric constant "08" »
+  (`levelnum = 08`). UZDoom lit un nombre qui commence par 0 en octal ; Kex (`1401565c0`) le lit en
+  décimal (`atoi`), en hexadécimal seulement après `0x`.
+
+**Ce qui a changé**
+- `src/p_openmap.cpp` : en mode Doom 64, une carte à plat garde `LEAFS`, `LIGHTS` et `MACROS` (comme
+  une carte imbriquée) et passe le lump `SCRIPTS` ; elle est alors chargée au format Doom 64.
+- `src/gamedata/g_mapinfo.cpp` : en mode Doom 64, les nombres des `MAPINFO` sont lus sans octal
+  (`FScanner::SetNoOctals`), comme Kex.
+- Rien ne change pour les autres jeux. Les lumps de carte à plat ne sont pas pris pour des images
+  (vérifié dans la console) : `texturemanager.cpp` n'a pas eu besoin d'être modifié.
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement.
+- Avec `DOOM64RR.wad` : `d64_maps` ouvre ses 61 cartes au format Doom 64 ; les 61 se chargent à la
+  suite sans erreur ; `d64_textures` : 1 654 textures, aucune manquante, premier interrupteur 448
+  (`SWXHDA`) ; `d64_sprites` : `POS1` vient du `PALPOSS1` du mod ; captures de MAP02, MAP05 et MAP17
+  (géométrie, textures, couleurs et sprites RVBA du mod).
+- Textes du mod sans modifier les fichiers du jeu : `-file DOOM64RR.wad "...\kpf\Doom64"
+  RR_ESPANOL.wad` → 647 textes anglais, menus en espagnol, noms de cartes du `MAPINFO` espagnol.
+- Encore absent, comme prévu : macros, ciels, musique, monstres Doom 64, BLOCKMAP de la carte.
+- 40 cartes de l'IWAD sans erreur ; non-régression : Doom, Doom II, Heretic, Hexen, Strife et Strife
+  Veteran Edition sans erreur ; sélecteur sans fenêtre d'assertion.
+
+- Test de l'utilisateur : validé (« Test OK »).

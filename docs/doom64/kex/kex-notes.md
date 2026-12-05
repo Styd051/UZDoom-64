@@ -164,6 +164,26 @@ GPL v2+, sont décrites dans [kex-shaders.md](kex-shaders.md).
 - THINGS : le type 1 mémorise le départ du joueur ; angle = `(angle / 45) × 45°` ; un objet dont le
   bit de difficulté manque n'est pas créé ; bit `0x20` : mis en réserve pour le special 224.
 
+## Mods : chargement (vérifié avant l'étape 2.7)
+
+- **PWAD** : `W_Init` (`140199240`) ajoute chaque fichier qui suit `-file` (jusqu'au paramètre
+  suivant en `-`) ; la fusion (`14019bc60`) traite `T_`/`TT_`, `S_`/`SS_`, `DS_`, `DM_` (voir
+  « Textures »). Les autres lumps (`MAPINFO`, `SKYDEFS`, `ANIMDEFS`, `PAL…`, images) restent globaux ;
+  `G_START`/`G_END` n'est pas une section pour Kex.
+- **Cartes** (`14019a670`) : nom `MAP%02d` ; si le lump qui suit s'appelle `THINGS`, la carte est
+  « à plat » dans le WAD (drapeau `14072e66e`) et ses lumps sont lus à la suite du marqueur, par
+  position (1 `THINGS` … 13 `MACROS`) ; sinon le lump est un WAD imbriqué. Le reste (`SCRIPTS`, source
+  des macros enregistrée par Doom Builder 64) n'est jamais lu. Doom64EX (`W_CacheMapLump`) et RE ne
+  connaissent que les cartes imbriquées.
+- **MAPINFO** (`1401565c0`) : un nombre en `0x…` est lu par `strtol` (hexadécimal), tout autre par
+  `atoi` (décimal) : `levelnum = 08` vaut 8 (UZDoom y voyait un nombre octal invalide).
+- **Archives `.kpf`** (`kpf.cpp`, `1400601e0`) : zip chargés par `-file` (ou tout paramètre qui
+  contient `.kpf`) et tous ceux du dossier `mods/` ; fichiers lus par chemin :
+  `localization/loc_*.txt`, `gfx/*.png`, `progs/` (shaders)…
+- **Objet de type inconnu** (`140163410`) : message « Unknown type » et objet non créé.
+- **Specials sans `case`** dans `14017a910` (33, 34, 112… vus dans des mods) : sans effet.
+- Ni DECORATE, ni DEHACKED, ni ACS : un mod Kex ne contient que des données.
+
 ## Specials de base (analyse de l'étape 2.5)
 
 Aiguillage `14017a910` (`P_UseSpecialLine`), avec les fonctions qu'il appelle. Comparé ligne à ligne

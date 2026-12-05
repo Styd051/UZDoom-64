@@ -2565,6 +2565,13 @@ void FMapInfoParser::ParseMapInfo (int lump, level_info_t &gamedefaults, level_i
 {
 	sc.OpenLumpNum(lump);
 
+	// [UZDoom-64] The Kex engine reads the numbers of its MAPINFO in decimal, or in hexadecimal
+	// after 0x (1401565c0): a leading 0 does not mean octal ("levelnum = 08" in mods).
+	if (gameinfo.flags & GI_DOOM64)
+	{
+		sc.SetNoOctals(true);
+	}
+
 	defaultinfo = gamedefaults;
 	HexenHack = false;
 

@@ -13,6 +13,11 @@ tic à **30 Hz**, `fixed` = virgule fixe 16.16. Marques de fiabilité : voir le 
   VERTEXES, SEGS, SSECTORS, NODES, SECTORS, REJECT, BLOCKMAP, LEAFS, LIGHTS, MACROS.
 - Données en little-endian, non compressées sur PC.
 - Cartes : MAP01-32 jeu principal, MAP33 carte titre, MAP34-39 Lost Levels, MAP40 « Panic ».
+- **Mods** [Ghidra] : Kex accepte aussi une carte « à plat », comme les enregistre Doom Builder 64 :
+  un lump `MAPxx` vide suivi des lumps de la carte dans le WAD (si le lump qui suit s'appelle
+  `THINGS`, `14019a670`). Ils sont lus par position, de `THINGS` à `MACROS` ; ce qui suit (le lump
+  `SCRIPTS` de l'éditeur) est ignoré. UZDoom-64 lit les deux formes (étape 2.7). Les nombres des
+  `MAPINFO` sont lus en décimal (`levelnum = 08`), ou en hexadécimal après `0x`.
 
 ## 2. THINGS — 14 octets [données] [Ghidra]
 

@@ -225,3 +225,43 @@ entre Doom64EX 2.5 et le remaster officiel :
 | Second réglage de luminosité : une couche ajoutée sur tout l'écran | `r_brightness`, voir specs § 12 (étape 2.4) |
 | Filtre 3 points, shaders, écran large, démos, carte automatique d'origine, sons WAV | déjà analysés ou prévus (phases 5 à 8) |
 | Mise à jour 2022 : dégâts du Hell Knight revenus aux valeurs console, téléporteur à grande vitesse, blocages dans « Evil Sacrifice » et « Wretched Vats » | valeurs de RE (phase 3) ; nos fichiers Steam sont déjà à jour |
+
+## 7. Mods de la communauté pour Kex : « Doom 64 Reloaded » (analysé le 05/12/2026)
+
+Question de l'utilisateur : les mods faits pour Doom 64 Kex se chargeront-ils dans UZDoom-64 ?
+Un mod Kex ne contient que des données (voir [kex/kex-notes.md](kex/kex-notes.md), « Mods :
+chargement ») : c'est le but, atteint au fil des phases. Mod de test choisi par l'utilisateur :
+**Doom 64 Reloaded**, 30th Anniversary Edition (AtomicFrog, juin 2026), copie de l'utilisateur hors
+du dépôt. Rien n'en est copié ni converti : UZDoom-64 lit le fichier au lancement, comme Kex. Son
+readme interdit de porter ou convertir ses cartes vers un autre moteur ; il faudra demander l'avis de
+son auteur avant toute annonce publique.
+
+**Le dossier** : `DOOM64RR.wad` (le mod), `RR_ESPANOL.wad` (un `MAPINFO` aux noms `$map_name_xx`),
+`kpf\Doom64\` (textes `localization/` et images `gfx/`) et `kpf\BNet\gfx\`, que ses fichiers `.bat`
+copient dans le `Doom64.kpf` et le `BNet.kpf` du jeu (avec 7-Zip, copie `.bak` avant) avant de lancer
+`DOOM64_x64.exe -file DOOM64RR.wad -skipmovies` (variantes `-fast -skill 5` et espagnole), un
+`#UNINSTALL.bat`, un readme, un historique des versions et le manuel N64 d'origine en PDF.
+
+**`DOOM64RR.wad`** (2 780 lumps) :
+- 61 cartes **à plat** (MAP01-MAP60, MAP62), 57 avec un lump `SCRIPTS` ; jusqu'à 16 229 lignes,
+  1 448 secteurs et 122 macros par carte (IWAD : 3 671, 334 et 56) ;
+- 1 206 textures, 451 sprites (dont 416 en RVBA), 92 sons en WAV stéréo 48 kHz, 56 musiques (55 MIDI,
+  1 OGG), 49 images entre `G_START` et `G_END`, `PALPOSS1` (nouveau sergent), `MAPINFO` (clés toutes
+  connues), `SKYDEFS` (46 ciels), `ANIMDEFS` (83 animations) ;
+- par rapport à l'IWAD : objets 11 (départs deathmatch), 3010 (bot 3), 32000 (inconnu) ; 250 objets
+  « nightmare » ; specials de ligne 5, 16, 43, 57, 58, 94, 141, 200, 201 et 33, 34, 112 (sans effet
+  dans Kex) ;
+- **129 731 lignes absentes du BLOCKMAP** (un constructeur de nœuds spécial les retire pour que les
+  monstres passent les escaliers ; IWAD : aucune) et **70 469 sidedefs partagées** (IWAD : aucune).
+
+**Ce que cela demande à UZDoom-64** :
+| Point | Étape |
+|---|---|
+| Cartes à plat, `levelnum = 08` | 2.7 (fait) |
+| Textes du mod sans toucher au jeu : `-file DOOM64RR.wad "...\kpf\Doom64"` | marche déjà (2.7, vérifié) |
+| BLOCKMAP de la carte au lieu de celui reconstruit (collisions comme Kex) | étape à prévoir (phase 3 ou 4) |
+| Macros, specials, objets nightmare | phases 3 et 4 |
+| `SKYDEFS`, `cyclepalettes` | phase 5 |
+| Codes de mise en forme des textes (`/r`, `/l`), images `gfx/`, menus | phase 6 |
+| Musique MIDI et OGG, sons stéréo placés dans l'espace | phase 7 |
+| `-skill 5` (difficulté nightmare cachée), `-fast`, dossier `mods/` | phases 3 et 8 |

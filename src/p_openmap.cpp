@@ -46,8 +46,9 @@ inline bool P_IsBuildMap(MapData *map)
 //
 // [UZDoom-64] IsEmbeddedWad
 //
-// True if a lump holds a whole WAD file. In DOOM 64 (DOOM64.WAD and its
-// mods) every MAPxx lump is such a WAD containing the map's lumps.
+// True if a lump holds a whole WAD file. In DOOM64.WAD every MAPxx lump is
+// such a WAD containing the map's lumps; mods may also store their maps flat,
+// the map's lumps following an empty MAPxx marker (see P_OpenMapData).
 //
 //===========================================================================
 
@@ -207,6 +208,27 @@ MapData *P_OpenMapData(const char * mapname, bool justcheck)
 					// Since levels must be stored in WADs they can't really have full
 					// names and for any valid level lump this always returns the short name.
 					const char * lumpname = fileSystem.GetFileFullName(lump_name + i);
+
+					// [UZDoom-64] A DOOM 64 map stored flat in a WAD, as Doom Builder 64 saves
+					// them (the Kex engine reads a map this way when THINGS follows its marker):
+					// LEAFS, LIGHTS and MACROS follow BLOCKMAP, then maybe SCRIPTS, the editor's
+					// macro source, which the game does not use.
+					if ((gameinfo.flags & GI_DOOM64) && lumpname != nullptr)
+					{
+						const int d64index = GetDoom64MapIndex(lumpname);
+						if (d64index >= 0)
+						{
+							map->MapLumps[d64index].Reader = fileSystem.ReopenFileReader(lump_name + i);
+							strncpy(map->MapLumps[d64index].Name, lumpname, 8);
+							map->isDoom64 = true;
+							continue;
+						}
+						if (map->isDoom64 && !strnicmp(lumpname, "SCRIPTS", 8))
+						{
+							continue;
+						}
+					}
+
 					try
 					{
 						index = GetMapIndex(mapname, index, lumpname, !justcheck);
