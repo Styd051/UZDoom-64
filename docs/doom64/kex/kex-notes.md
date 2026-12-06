@@ -768,6 +768,39 @@ nouvelle action tout de suite, sans enchaîner les états à 0 tic. Le joueur fa
     des flashs additifs (`ST_UpdateFlash` de RE, voir étape 3.7c).
 - Alpha de l'arme du joueur invisible : RE 144 ; fonction de Kex pas encore trouvée (étape 3.13).
 
+### Clés, verrous et artefacts (vérifiés à l'étape 3.8)
+- **Table** (`1403e9540`, états `1403e31a0`, structure de 32 octets ; identiques à RE) :
+  - clés : sprites 39-44 (`BKEY`, `RKEY`, `YKEY`, `YSKU`, `RSKU`, `BSKU`), états 531-542 : image A
+    5 tics, puis A en pleine lumière 5 tics ; rayon 20, taille 16, `SPECIAL | NOTDMATCH`, pas de
+    gravité ;
+  - artefacts : sprites 45-47 (`ART1`-`ART3`), états 543-566 : ABCDEDCB en pleine lumière, 4 tics
+    chacune ; rayon 20, taille 16, `SPECIAL` seulement.
+- **Ramassage** (`14015de30`) :
+  - clé : si le joueur l'a déjà (cartes `+0x54` bleue, `+0x55` jaune, `+0x56` rouge, crânes `+0x57`
+    bleu, `+0x58` jaune, `+0x59` rouge), pas de message ; sinon message, compteur de flash (`+0x10c`)
+    mis à 4, clé donnée ;
+  - artefacts : bit 1 / 2 / 4 ajouté à `+0x5c` **sans condition**, message rangé dans la 3e ligne
+    de messages du joueur (`+0xf0` ; les ramassages utilisent la 1re, `+0xc0`, l'objet secret la
+    2e, `+0xd8`), succès « ACH_PERSISTENCE » quand les trois y sont (ignoré) ;
+  - puis, pour tous : déclencheur au toucher, compteurs objets / secret, objet retiré, flash + 4,
+    son 24 (aucun des cas clés et artefacts ne change le son).
+- **Verrous** (`14017a910`) : bit `0x400` bleu, sinon `0x800` jaune, sinon `0x200` rouge ; carte ou
+  crâne ; sans eux : message `$p_need_*_key` (1re ligne), son 92 (« oof »), marque pour le
+  clignotement de la clé dans l'interface (`+0x248`, phase 6).
+- **Interrupteurs d'artefact** 90 / 91 / 92 (`1401624f0`, appelé avec 0 / 1 / 2) :
+  - sans l'artefact : message `$p_need_artifact`, sans son ; rend « échec » ;
+  - avec lui : cherche la première ligne de tag = tag + 1 et la passe à `14017a910` avec le joueur
+    (special, bascule d'interrupteur, effacement) ;
+  - aucune ligne trouvée : Kex passe la ligne d'indice −1 (lecture hors du tableau) ; UZDoom-64
+    rend « échec » ;
+  - activé par un monstre (drapeau `0x1000`) : Kex lirait un joueur nul ; UZDoom-64 ne fait rien.
+- **RE** : artefacts refusés si déjà possédés, message selon le nombre d'artefacts, son du bonus de
+  pouvoir ; 90-92 ne testent que le premier artefact (`(artifacts & 1) << n`) et jouent « oof ».
+  **Doom64EX** : message par type, refus seulement en réseau, bon artefact testé : Kex suit EX.
+  **DZDoom** : idées seulement.
+- Données : 89 clés et 7 artefacts (MAP29, MAP30, MAP31, MAP39) ; interrupteurs 90-92 dans MAP28
+  (90 → 91 → 92, sans ligne de tag 42) et MAP39 (sols 19 de tags 15, 17, 19).
+
 ### Flashs d'écran (`140197240`, vérifiés à l'étape 3.7c)
 - Couleur ajoutée par le shader de la scène à chaque pixel (`texel × couleur + flash`), puis la
   luminosité d'écran `r_brightness` s'applique aussi au flash. Valeur rangée en `1405415b8`, la

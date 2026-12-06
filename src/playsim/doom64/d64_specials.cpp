@@ -98,6 +98,32 @@ void D64_SetLineSpecial(line_t *line, int word, int tag, uint32_t d64flags)
 
 //==========================================================================
 //
+// An item of this class, of a class derived from it, or whose Species is
+// this name (the DOOM 64 keys keep the name of the Doom keys as Species), as
+// the locks of UZDoom check keys (a_keys.cpp).
+//
+//==========================================================================
+
+static bool D64_HasItem(AActor *owner, FName name)
+{
+	for (AActor *item = owner->Inventory; item != nullptr; item = item->Inventory)
+	{
+		if (item->IsKindOf(name) || item->GetSpecies() == name) return true;
+	}
+	return false;
+}
+
+static void D64_PlayerMessage(AActor *player, const char *label)
+{
+	if (player->CheckLocalView())
+	{
+		const char *text = GStrings.CheckString(label);
+		Printf(PRINT_LOW, "%s\n", text != nullptr ? text : label);
+	}
+}
+
+//==========================================================================
+//
 // Keys: the card or the skull of the colour opens the line. Like the Kex
 // engine, only one colour is checked (blue, else yellow, else red); without
 // the key, the player gets the message of Doom64.kpf and the "oof" sound.
@@ -124,17 +150,58 @@ static bool D64_CheckKeys(AActor *player, int word)
 	for (const auto &key : D64Keys)
 	{
 		if (!(word & key.bit)) continue;
-		if (player->FindInventory(key.card) != nullptr || player->FindInventory(key.skull) != nullptr) return true;
+		if (D64_HasItem(player, key.card) || D64_HasItem(player, key.skull)) return true;
 
-		if (player->CheckLocalView())
-		{
-			const char *text = GStrings.CheckString(key.message);
-			Printf(PRINT_LOW, "%s\n", text != nullptr ? text : key.message);
-		}
+		D64_PlayerMessage(player, key.message);
 		S_Sound(player, CHAN_VOICE, 0, "*usefail", 1, ATTN_NORM);
 		return false;
 	}
 	return true;
+}
+
+//==========================================================================
+//
+// Artifact switches (specials 90, 91 and 92)
+//
+// Kex engine (1401624f0): a player without the first, second or third
+// artifact gets the message $p_need_artifact of Doom64.kpf, without a sound.
+// With it, the first line whose tag is this tag + 1 is run as if the player
+// had used it, whatever its own activation (P_UseSpecialLine, 14017a910):
+// its special, then its switch texture if it is a use or shoot line, and its
+// special is cleared unless it repeats. DOOM64-RE checks the first artifact
+// for all three switches and plays the "oof" sound; Doom64EX is like Kex.
+// Things that are not players do nothing (the Kex engine would crash).
+//
+//==========================================================================
+
+static bool D64_ArtifactSwitch(FLevelLocals *Level, AActor *activator, int tag, int artifact)
+{
+	static const char *const artifacts[] = { "Doom64Artifact1", "Doom64Artifact2", "Doom64Artifact3" };
+
+	if (activator == nullptr || activator->player == nullptr) return false;
+	if (!D64_HasItem(activator, artifacts[artifact]))
+	{
+		D64_PlayerMessage(activator, "p_need_artifact");
+		return false;
+	}
+
+	for (auto &target : Level->lines)
+	{
+		if (!Level->LineHasId(&target, tag + 1)) continue;
+		if (target.special != Doom64_Special) return false;
+
+		const int word = target.args[0];
+		if (!D64_ExecuteLineSpecial(Level, &target, activator, word, target.args[1])) return false;
+
+		const bool repeat = (target.flags & ML_REPEAT_SPECIAL) != 0;
+		if (word & (D64_SPECIAL_USE | D64_SPECIAL_SHOOT))
+		{
+			P_ChangeSwitchTexture(target.sidedef[0], repeat, target.special);
+		}
+		if (!repeat) target.special = 0;
+		return true;
+	}
+	return false;
 }
 
 //==========================================================================
@@ -294,6 +361,12 @@ bool D64_ExecuteLineSpecial(FLevelLocals *Level, line_t *line, AActor *activator
 		return false;
 	case 125:
 		return activator != nullptr && activator->player == nullptr && D64_Teleport(Level, line, activator, tag);
+
+	// Artifact switches
+	case 90:
+	case 91:
+	case 92:
+		return D64_ArtifactSwitch(Level, activator, tag, number - 90);
 
 	// Exits
 	case 52:	return D64_Exit(Level, Level->levelnum + 1, false);

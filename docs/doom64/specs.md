@@ -204,7 +204,12 @@ et 164 actions par macro.
   sont pas atteignables depuis le sol juste devant eux : il faut d'abord qu'un sol bouge [données].
 - **Tirer** : toute ligne « tir » traversée par un tir instantané.
 - Monstres sans THINGTRIGGER : seulement use+1, cross+4/10/39/125, shoot+2.
-- Specials 90 / 91 / 92 : exigent les artefacts 1 / 2 / 4.
+- Specials 90 / 91 / 92 : exigent le premier / deuxième / troisième artefact (Kex `1401624f0` ;
+  RE ne teste que le premier pour les trois, bogue corrigé par Kex). Sans lui : message
+  `$p_need_artifact`, **sans son** (RE : « oof »). Avec lui : la première ligne de tag + 1 est
+  jouée comme si le joueur l'utilisait, quelle que soit son activation (special, interrupteur si
+  ligne « utiliser » ou « tir », special effacé s'il ne se répète pas). Monstres : rien.
+  UZDoom-64 : étape 3.8 (`d64_specials.cpp`).
 - Clé manquante (joueur) : message de `Doom64.kpf` (« You need a red key. »…) et son « oof »
   [Ghidra].
 - Après succès : l'interrupteur bascule (retour après **15 tics** [Ghidra] ; RE compte 30 demi-tics
@@ -243,7 +248,7 @@ sol 3, plafond 2, porte 2 (rapide 8), plateforme 2 [RE].
 | 56 / 57 | sol écrasant jusqu'au plafond − 8 / arrêt des écraseurs |
 | 58 / 59 | sol + 24 (59 : + copie) |
 | 66 / 67 | sol + 24 / + 32 avec copie du sol, vitesse 1 |
-| 90 / 91 / 92 | porte d'artefact : active la ligne taggée tag + 1 |
+| 90 / 91 / 92 | interrupteur d'artefact : joue la ligne taggée tag + 1 (MAP39 : sols 19 ; MAP28 : chaîne 90 → 91 → 92 sans ligne finale) |
 | 93 / 94 | retire le « pas de combat » / réveille les objets de tid = tag |
 | 100 | escalier turbo, marches de 16, vitesse 6 |
 | 108 / 109 / 110 | porte rapide : ouvrir-attendre / ouvrir / fermer |
@@ -468,6 +473,14 @@ Specials de secteur présents dans les cartes Kex : 1, 2, 3, 8, 9, 11, 13, 17, 1
   et d'armure (+2, Doom +1) ; message du medikit selon la santé d'avant (sous 25) ; sons 24 (objets)
   et 78 (supercharge, mégasphère, bonus de pouvoir). UZDoom-64 : classes `Doom64…` dérivées des
   objets de Doom (étape 3.7a, `doom64items.zs`).
+- Clés et artefacts [Ghidra] (étape 3.8, `doom64keys.zs`) :
+  - clés : rayon 20, taille 16, pas en deathmatch, ne tombent pas ; image A puis A en pleine
+    lumière, 5 tics chacune ; nouvelle clé : message, compteur de flash mis à 4 puis + 4 ; clé déjà
+    possédée : ramassée sans message (son et + 4) ; son 24 ; carte **ou** crâne sur les verrous ;
+  - artefacts (1042-1044) : rayon 20, taille 16, ABCDEDCB en pleine lumière, 4 tics chacune ;
+    toujours ramassés, même possédés, message à chaque fois, son 24, + 4 au flash ; textes de Kex
+    croisés : `ART2` → `$p_got_artifact3`, `ART3` → `$p_got_artifact2` ; gardés toute la partie ;
+    Kex range leur message dans une ligne d'interface à part (phase 6).
 - Bonus de pouvoir [Ghidra] : invulnérabilité 900 tics, invisibilité 1800 (joueur à l'alpha 127,
   clignotant pendant les 61 derniers tics), combinaison 1800, visière 3600 (lumière des cartes à
   plus grand de 300 et de la luminosité, plus 100, puis − 4 par tic une fois finie), furie (santé

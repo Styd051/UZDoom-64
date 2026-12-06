@@ -1964,3 +1964,55 @@ lecture seule (`analyses.md` § 8) a trouvé deux régressions par rapport à UZ
   renommage, le sélecteur ne présélectionne donc plus Doom 64 une première fois.
 
 - Test de l'utilisateur : validé (« Test OK », 06/12/2026).
+
+### Étape 3.8 — Clés, verrous et artefacts (06/12/2026)
+
+**Vérifié avant de coder**, d'abord dans **Kex** (notes Kex, « Clés, verrous et artefacts ») :
+- **Kex** :
+  - fonctions : ramassage `14015de30`, verrous `14017a910`, interrupteurs d'artefact `1401624f0` ;
+  - états lus dans la table de l'exécutable : clés en A puis A en pleine lumière, 5 tics chacune ;
+    artefacts ABCDEDCB en pleine lumière, 4 tics ;
+  - clé déjà possédée : ramassée sans message ; nouvelle clé : flash mis à 4 puis + 4 ;
+  - artefacts : toujours ramassés, message par type avec ceux du 2e et du 3e croisés, son 24 ;
+  - interrupteurs 90-92 : bon artefact testé, sinon `$p_need_artifact` sans son ; sinon la ligne de
+    tag + 1 est jouée.
+- **RE** : artefacts refusés si possédés ; message selon le nombre d'artefacts ; 90-92 ne testent
+  que le premier artefact (bogue) et jouent « oof ».
+- **Doom64EX** : comme Kex (message par type, bon artefact).
+- **DZDoom** : idées seulement.
+
+**Ce qui a changé**
+- Nouveau `filter/doom64/zscript/actors/doom64/doom64keys.zs` (mode Doom 64 seulement) :
+  - six clés `Doom64…` dérivées de celles de Doom, avec leur nom en `Species` : les verrous
+    d'UZDoom (LOCKDEFS, ACS) les acceptent aussi ;
+  - un mixin `Doom64KeyPickup` pour le ramassage de Kex ;
+  - `Doom64Artifact` et ses trois artefacts, gardés toute la partie.
+- `mapinfo/doom64.txt` : numéros 5, 6, 13, 38-40 et 1042-1044 vers ces classes. Les artefacts ne
+  sont plus des objets inconnus, et la clé de MAP12 ne disparaît plus une image sur deux.
+- `d64_specials.cpp` : les clés sont reconnues par classe ou par `Species` ; nouveaux interrupteurs
+  d'artefact 90, 91 et 92.
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement.
+- Mini-mod de test (scratchpad, jamais commité) :
+  - nouvelle clé bleue : message, flash 0 → 8 ; la même clé ensuite : pas de message, + 4 ;
+  - crâne rouge : flash remis à 8 ;
+  - artefact 2 : texte de l'artefact 3, deux fois (même déjà possédé) ; artefacts 1 et 3 : leurs
+    textes de Kex ;
+  - verrous d'UZDoom 129 / 4 / 2 acceptés, 1 refusé, comme attendu ;
+  - animations conformes aux états de Kex.
+- MAP01, porte bleue (ligne 131) : sans clé, « Une clé bleue est nécessaire. » et « oof » ; avec le
+  crâne bleu, la porte s'ouvre.
+- MAP39 :
+  - sans artefact, ligne 1612 : « Vous ne possédez pas l'aptitude pour l'activer. », sans son ;
+  - avec l'artefact 2 : 1612 refusée, 1628 lance la ligne 1718 (sols de tag 17) ;
+  - avec l'artefact 1 : 1612 lance 1703, et les sols de tag 15 descendent à 0 et −16.
+- 40 cartes : mêmes objets qu'avant (7 794), mêmes clés ; les 5 artefacts ont leur classe.
+- 61 cartes de DOOM64RR sans erreur.
+- Non-régression : Doom, Doom II, Heretic, Hexen, Strife, Strife Veteran Edition ; DOOM 64 CE et
+  Unseen Evil démarrent ; sélecteur sans fenêtre d'erreur ; `check_mod_names.py` sans collision
+  fatale.
+- Reste pour la phase 6 : clignotement de la clé manquante dans l'interface ; lignes de messages à
+  part de Kex (artefacts, objet secret).
+
+- Test de l'utilisateur : validé (« tout semble oki pour l'instant », 06/12/2026).

@@ -201,15 +201,15 @@ DoomEdNums
 	2050 = Doom64DartLauncher		// dart launcher spot
 
 	// Keys and artifacts
-	5 = BlueCard
-	6 = YellowCard
-	13 = RedCard
-	38 = RedSkull
-	39 = YellowSkull
-	40 = BlueSkull
-	1042 = Unknown		// artifact 1
-	1043 = Unknown		// artifact 2
-	1044 = Unknown		// artifact 3
+	5 = Doom64BlueCard
+	6 = Doom64YellowCard
+	13 = Doom64RedCard
+	38 = Doom64RedSkull
+	39 = Doom64YellowSkull
+	40 = Doom64BlueSkull
+	1042 = Doom64Artifact1
+	1043 = Doom64Artifact2
+	1044 = Doom64Artifact3
 
 	// Health, armor and powerups
 	83 = Doom64Megasphere
