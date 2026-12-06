@@ -1432,7 +1432,8 @@ static int DamageMobj (AActor *target, AActor *inflictor, AActor *source, int da
 		}
 		player->LastDamageType = mod;
 		player->attacker = source;
-		player->damagecount += damage;	// add damage after armor / invuln
+		// [UZDoom-64] Twice the damage in DOOM 64 (Kex engine 14015ec10): it is the red flash.
+		player->damagecount += (target->flags9 & MF9_D64PHYSICS) ? damage * 2 : damage;	// add damage after armor / invuln
 		if (player->damagecount > 100)
 		{
 			player->damagecount = 100;	// teleport stomp does 10k points...

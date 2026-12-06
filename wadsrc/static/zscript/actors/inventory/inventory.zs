@@ -903,7 +903,9 @@ class Inventory : Actor
 				give.PlayPickupSound (player.mo);
 				if (!bNoScreenFlash && player.playerstate != PST_DEAD)
 				{
-					player.bonuscount = BONUSADD;
+					// [UZDoom-64] DOOM 64 adds 4 for each pickup (Kex engine 14015de30).
+					if (player.mo && player.mo.bD64PHYSICS) player.bonuscount += 4;
+					else player.bonuscount = BONUSADD;
 				}
 			}
 			else

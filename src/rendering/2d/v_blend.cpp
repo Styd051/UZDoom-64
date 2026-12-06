@@ -112,7 +112,11 @@ void V_AddPlayerBlend (player_t *CPlayer, float blend[4], float maxinvalpha, int
 			if (invalpha > maxinvalpha) maxinvalpha = invalpha;
 		}
 	}
-	if (CPlayer->bonuscount)
+	// [UZDoom-64] DOOM 64 players get the Kex engine's flashes instead of the pickup and pain
+	// blends (D64_DrawFlash, src/playsim/doom64/d64_colors.cpp).
+	const bool d64flash = CPlayer->mo != nullptr && (CPlayer->mo->flags9 & MF9_D64PHYSICS);
+
+	if (CPlayer->bonuscount && !d64flash)
 	{
 		cnt = CPlayer->bonuscount << 3;
 
@@ -131,7 +135,7 @@ void V_AddPlayerBlend (player_t *CPlayer, float blend[4], float maxinvalpha, int
 		VMCall(func, &param, 1, &ret, 1);
 	}
 
-	if (painFlash.a != 0)
+	if (painFlash.a != 0 && !d64flash)
 	{
 		cnt = DamageToAlpha[min (CPlayer->damagecount * painFlash.a / 255, (uint32_t)113)];
 

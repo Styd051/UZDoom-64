@@ -63,6 +63,60 @@ class Doom64Decoration : Actor
 	}
 }
 
+extend class PlayerPawn
+{
+	// True while the invulnerability's grey flash is shown: its counter above 61,
+	// or with bit 8 during the last 61 tics. The Kex engine then also leaves out
+	// its display brightness (14018a490), so the view is the scene plus the grey,
+	// not twice that (D64_DrawDisplayBrightness).
+	clearscope bool D64InvulnerabilityFlash()
+	{
+		let invul = Powerup(FindInventory("PowerInvulnerable", true));
+		return invul != null && (invul.EffectTics > 61 || (invul.EffectTics & 8));
+	}
+
+	// The colour that the Kex engine adds to the whole 3D view (140197240, the
+	// ST_UpdateFlash of DOOM64-RE with the values of Doom64EX), drawn for the
+	// players with D64PHYSICS instead of UZDoom's pickup and pain blends
+	// (D64_DrawFlash, src/playsim/doom64/d64_colors.cpp). The first that applies:
+	// - invulnerability: grey 128, blinking every 8 tics during the last 61;
+	// - BFG: green (step 3.14);
+	// - damage (twice the damage taken, at most 100, down by 1 per tic) or
+	//   berserk (its counter, at most 32): red, the greater of the two;
+	// - radiation suit: (0, 32, 4), blinking like the invulnerability;
+	// - pickups (4 each, down by 1 per tic): n = (count + 8) / 8, (10n, 10n, n).
+	clearscope Color D64FlashColor()
+	{
+		if (player == null)
+		{
+			return 0;
+		}
+		if (D64InvulnerabilityFlash())
+		{
+			return Color(255, 128, 128, 128);
+		}
+		int red = min(player.damagecount, 160);
+		let strength = Doom64PowerStrength(FindInventory("Doom64PowerStrength", true));
+		int berserk = strength != null && strength.Fade > 1 ? min(strength.Fade, 32) : 0;
+		if (red > 0 || berserk > 0)
+		{
+			return Color(255, max(red, berserk), 0, 0);
+		}
+		let suit = Powerup(FindInventory("PowerIronFeet", true));
+		if (suit != null && (suit.EffectTics > 61 || (suit.EffectTics & 8)))
+		{
+			return Color(255, 0, 32, 4);
+		}
+		if (player.bonuscount > 0)
+		{
+			int n = min((player.bonuscount + 8) >> 3, 100);
+			int c = (n * 10) & 255;
+			return Color(255, c, c, n);
+		}
+		return 0;
+	}
+}
+
 extend class Actor
 {
 	// Radius attack of the DOOM 64 explosions (Kex engine 140161360), from this

@@ -1407,7 +1407,8 @@ void D_Display ()
 		}, true);
 
 		twod->Begin(screen->GetWidth(), screen->GetHeight());
-		D64_DrawDisplayBrightness(twod);	// [UZDoom-64] DOOM 64: Kex display brightness over the 3D view
+		D64_DrawFlash(twod, &players[consoleplayer]);	// [UZDoom-64] DOOM 64: Kex flash colour added to the 3D view
+		D64_DrawDisplayBrightness(twod, &players[consoleplayer]);	// [UZDoom-64] DOOM 64: Kex display brightness over the 3D view
 		if (!hud_toggled)
 		{
 			V_DrawBlend(viewsec);

@@ -1852,3 +1852,54 @@ visière), qui ont des effets à l'écran à vérifier à part.
   3.13) ; la visière ne retombe pas sur la carte suivante (le facteur repart de 0 à chaque carte).
 
 - Test de l'utilisateur : validé (« Test OK »).
+
+### Étape 3.7c — Flashs d'écran de Kex (05/12/2026)
+
+**Vérifié avant de coder** (notes Kex, « Flashs d'écran ») :
+- **Kex** (`140197240`) : une couleur ajoutée à chaque pixel de la vue 3D par le shader de la scène,
+  la première qui s'applique : invulnérabilité (gris 128, clignotant sur les 61 derniers tics), BFG
+  (vert), dégâts ou furie (rouge, le plus grand ; dégâts × 2 jusqu'à 100, furie 90 → 1 au plus 32),
+  combinaison (0, 32, 4, clignotante), ramassages (+ 4 par objet ; (10n, 10n, n)) ;
+- **RE** (`ST_UpdateFlash`) : même ordre, rouge ≤ 144, ramassages arrondis autrement ;
+  **Doom64EX** : valeurs de Kex, plus un mode de superposition ; **DZDoom** : flashs de GZDoom en
+  mode additif (idées seulement) ;
+- **UZDoom** : voiles mélangés (rouge, or) et couleurs des bonus de pouvoir (`V_DrawBlend`).
+
+**Ce qui a changé**
+- `doom64base.zs` : `PlayerPawn.D64FlashColor` calcule la couleur de Kex.
+- `d64_colors.cpp` : `D64_DrawFlash` l'ajoute à toute la vue (couche additive), avant la luminosité
+  d'écran de la 2.4b, qui l'éclaircit aussi comme dans Kex (`d_main.cpp`).
+- Pour les joueurs `D64PHYSICS` seulement : compteur de dégâts × 2 (`p_interaction.cpp`), + 4 par
+  ramassage (`inventory.zs`), sans les voiles de ramassage et de douleur d'UZDoom (`v_blend.cpp`) ;
+  `Doom64PowerStrength` compte de 90 à 1.
+- Le vert du BFG viendra avec le BFG (3.14).
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement.
+- Mini-mod de test (scratchpad, jamais commité), tic par tic : 10 de dégâts → compteur 20, rouge 19,
+  18… 0 ; un ramassage → (10, 10, 1) pendant 4 tics, trois → (20, 20, 2) ; furie : rouge 32 jusqu'à
+  ce que le compteur passe sous 32, puis 31… 2, puis 0 ; combinaison et invulnérabilité sur leurs 66
+  derniers tics : couleur jusqu'à 56, rien de 55 à 48, couleur de 47 à 40, etc., rien de 7 à 1.
+- Captures : furie et dégâts + 64 et + 76 sur le rouge, combinaison + 64 sur le vert et + 8 sur le
+  bleu (couleur × 2 par la luminosité d'écran) ; invulnérabilité : vue presque blanche.
+- Doom II : compteur de dégâts et voile rouge d'UZDoom inchangés.
+- 40 cartes de l'IWAD et 61 cartes de DOOM64RR sans erreur ; non-régression : Doom, Doom II,
+  Heretic, Hexen, Strife et Strife Veteran Edition sans erreur ; sélecteur sans fenêtre
+  d'assertion.
+- Remarque : la configuration des tests automatiques avait gardé `d64_displaybrightness 2` depuis la
+  2.4b ; remise à 1 (valeur par défaut) pour ces captures.
+
+**Correction après le test de l'utilisateur (06/12/2026)**
+- Constat (captures dans les deux moteurs, même endroit) : avec l'invulnérabilité, UZDoom-64 donnait
+  un écran entièrement blanc ; Kex une vue délavée, grisée, mais lisible.
+- Cause, vérifiée dans Kex : la luminosité d'écran de la 2.4b (`14018a490`) n'est dessinée que si le
+  compteur d'invulnérabilité du joueur est sous 62 avec le bit 8 à 0, donc jamais pendant le flash
+  blanc. Kex montre alors la scène + gris 128, sans la doubler.
+- Correction : `PlayerPawn.D64InvulnerabilityFlash` (`doom64base.zs`), utilisée par
+  `D64FlashColor` et par `D64_DrawDisplayBrightness`, qui ne dessine plus sa couche pendant ce flash
+  (`d64_colors.cpp`, `d_main.cpp`).
+- Résultats : sol sombre de MAP01 ≈ (137, 134, 131) au lieu de 255 ; pendant les clignotements de fin
+  (compteur 55 à 48), image normale, doublée, sans flash ; furie, combinaison, dégâts inchangés.
+  40 cartes, 61 cartes de DOOM64RR, 5 jeux et sélecteur sans erreur.
+
+- Test de l'utilisateur : validé (captures de l'invulnérabilité dans les deux moteurs, au même endroit : même vue délavée ; la différence de netteté vient du filtre 3 points de Kex, prévu en phase 5).

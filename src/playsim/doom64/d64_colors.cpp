@@ -55,6 +55,7 @@
 #include "serializer.h"
 #include "dthinker.h"
 #include "actor.h"
+#include "d_player.h"
 #include "vm.h"
 
 // The light amplification visor's factor (0 without the visor).
@@ -304,13 +305,51 @@ DEFINE_ACTION_FUNCTION(AActor, D64SetInfraredFactor)
 
 //==========================================================================
 //
+// D64_DrawFlash
+//
+// The Kex engine adds a colour to every pixel of the 3D view (its scene
+// shader: texel x colour + flash), chosen each tic by 140197240 from the
+// player's state (PlayerPawn.D64FlashColor in ZScript). Drawn here as an
+// additive layer over the view, before the display brightness, which
+// brightens it too as in the Kex engine.
+//
+//==========================================================================
+
+void D64_DrawFlash(F2DDrawer *drawer, player_t *player)
+{
+	if (player == nullptr || player->mo == nullptr || !(player->mo->flags9 & MF9_D64PHYSICS)) return;
+
+	PalEntry color = 0;
+	IFVM(PlayerPawn, D64FlashColor)
+	{
+		color = CallVM<int>(func, player->mo);
+	}
+	if ((color.d & 0xffffff) == 0) return;
+
+	drawer->AddColorOnlyQuad(0, 0, drawer->GetWidth(), drawer->GetHeight(), PalEntry(255, color.r, color.g, color.b), &LegacyRenderStyles[STYLE_Add]);
+}
+
+//==========================================================================
+//
 // D64_DrawDisplayBrightness
 //
 //==========================================================================
 
-void D64_DrawDisplayBrightness(F2DDrawer *drawer)
+void D64_DrawDisplayBrightness(F2DDrawer *drawer, player_t *player)
 {
 	if (!(gameinfo.flags & GI_DOOM64)) return;
+
+	// Not while the invulnerability's grey flash is shown (Kex engine 14018a490: the player's
+	// invulnerability counter must be under 62 with bit 8 clear): the view is then the scene
+	// plus the grey, washed out but readable.
+	if (player != nullptr && player->mo != nullptr)
+	{
+		IFVM(PlayerPawn, D64InvulnerabilityFlash)
+		{
+			if (CallVM<int>(func, player->mo)) return;
+		}
+	}
+
 
 	FRenderStyle style;
 	style.BlendOp = STYLEOP_Add;

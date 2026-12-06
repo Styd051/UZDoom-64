@@ -376,6 +376,9 @@ avec RE (`p_spec.c`, `p_doors.c`, `p_floor.c`, `p_ceilng.c`, `p_plats.c`, `p_tel
 - `r_brightness` (`140728e30`, 0-2, défaut « 1.0 ») : `14018a390` / `14018a490`, appelé après la scène
   3D et avant l'interface (`14017f280`) : rectangle plein écran gris `min(r, 1) × 255`, mélange
   source `DST_COLOR`, destination `ONE` (table `1400cd9b0`), puis une seconde passe avec `r − 1`.
+  **Pas dessiné pendant le flash d'invulnérabilité** (vu à l'étape 3.7c) : `14018a390` passe le
+  compteur d'invulnérabilité du joueur (`+0x3c`) et `14018a490` ne dessine que s'il est sous 62
+  avec le bit 8 à 0.
 - `r_filtering` : défaut « 1 » (filtre 3 points).
 
 ## Acteurs (analyse de la phase 3)
@@ -764,6 +767,29 @@ nouvelle action tout de suite, sans enchaîner les états à 0 tic. Le joueur fa
   - les voiles d'écran (blanc d'invulnérabilité, rouge de furie, vert de combinaison) font partie
     des flashs additifs (`ST_UpdateFlash` de RE, voir étape 3.7c).
 - Alpha de l'arme du joueur invisible : RE 144 ; fonction de Kex pas encore trouvée (étape 3.13).
+
+### Flashs d'écran (`140197240`, vérifiés à l'étape 3.7c)
+- Couleur ajoutée par le shader de la scène à chaque pixel (`texel × couleur + flash`), puis la
+  luminosité d'écran `r_brightness` s'applique aussi au flash. Valeur rangée en `1405415b8`, la
+  première qui s'applique :
+  - invulnérabilité (compteur > 61 ou bit 8) : gris 128 ;
+  - BFG (compteur du joueur `+0x110`, − 6 par tic) : vert = compteur ;
+  - dégâts (`+0x108` : + 2 × dégâts après l'armure, au plus 100, − 1 par tic ; plafond 160 dans
+    le flash, celui de Doom64EX) ou furie (compteur 90 → 1 ; 1 compte pour 0, au plus 32) : rouge,
+    le plus grand des deux ;
+  - combinaison (compteur > 61 ou bit 8) : (0, 32, 4) ;
+  - ramassages (`+0x10c` : + 4 par objet, − 1 par tic) : n = (compteur + 8) / 8, au plus 100,
+    couleur (10n, 10n, n) avec 10n sur 8 bits ;
+  - sinon la valeur de `14053ad54` (0xff000000), soit aucune couleur.
+- RE (`ST_UpdateFlash`) : même ordre, rouge plafonné à 144, ramassage `(n + 7) / 8` ; Doom64EX :
+  valeurs de Kex, et un mode de superposition (`st_flashoverlay`) que Kex n'a pas. DZDoom : flashs
+  de GZDoom en mode additif (`blend_type`), idées seulement.
+- Le flash est dans le shader de la scène (`doomSceneMain.shader` : `final.rgb += out_flash.rgb`,
+  après `× couleur`, avant le brouillard), passé par sommet aux murs, sols, plaques, sprites et à
+  l'arme (`140184e10`, `1401854a0`, `140186e40`, `14018fe90`, `140191220`).
+- Pendant le flash d'invulnérabilité, la luminosité d'écran n'est pas appliquée (voir
+  « Luminosité ») : la vue est la scène + gris 128, délavée mais lisible, et non × 2 (toute
+  blanche).
 
 ### Dégâts, mort, joueur
 - Dégâts (`14015ec10`) : joueur ÷ 2 en difficulté 0 ; armure 1/3 ou 1/2 ; invulnérable = aucun

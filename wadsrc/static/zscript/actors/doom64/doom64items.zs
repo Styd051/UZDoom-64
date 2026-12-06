@@ -423,9 +423,37 @@ class Doom64Berserk : Berserk
 	}
 }
 
-// The strength of the berserk: without Doom's red tint (step 3.7c).
+// The strength of the berserk. Instead of Doom's red tint, its counter starts
+// at 90 and goes down by 1 per tic to 1: the red flash of the Kex engine
+// (PlayerPawn.D64FlashColor, doom64base.zs) is this counter, at most 32.
 class Doom64PowerStrength : PowerStrength
 {
+	int Fade;
+
+	override void InitEffect()
+	{
+		Super.InitEffect();
+		Fade = 90;
+	}
+
+	override bool HandlePickup(Inventory item)
+	{
+		if (item.GetClass() == GetClass())
+		{
+			Fade = 90;
+		}
+		return Super.HandlePickup(item);
+	}
+
+	override void Tick()
+	{
+		Super.Tick();
+		if (Fade > 1)
+		{
+			Fade--;
+		}
+	}
+
 	override color GetBlend()
 	{
 		return 0;

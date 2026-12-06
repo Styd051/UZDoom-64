@@ -307,8 +307,13 @@ Specials de secteur présents dans les cartes Kex : 1, 2, 3, 8, 9, 11, 13, 17, 1
   `alpha = alpha_texel × alpha_objet`. Le shader de Kex fait les mêmes opérations dans le même ordre,
   mais **sans saturer** `texel + luminosité` avant la multiplication [données] : écart à trancher
   par comparaison de captures (étape 2.4).
-- **Flashs d'écran additifs** : invulnérabilité (128, 128, 128) ; BFG vert décroissant ; dégâts
-  rouge ≤ 144 ; berserk ≤ 32 ; combinaison anti-radiation (0, 32, 4).
+- **Flashs d'écran additifs** [RE] [Ghidra] : invulnérabilité (128, 128, 128) ; BFG vert
+  décroissant ; dégâts rouge (RE ≤ 144, Kex ≤ 160 ; compteur de Kex + 2 × dégâts, ≤ 100) ; berserk
+  ≤ 32 ; combinaison anti-radiation (0, 32, 4) ; ramassages (10n, 10n, n), n = (compteur + 8) / 8,
+  compteur + 4 par objet. Ajoutés à toute la vue 3D avant la luminosité d'écran, qui n'est pas
+  appliquée pendant le flash d'invulnérabilité (vue délavée mais lisible). UZDoom-64 :
+  `PlayerPawn.D64FlashColor` et `D64_DrawFlash` (étape 3.7c), à la place des voiles d'UZDoom pour
+  les joueurs `D64PHYSICS`.
 - **Murs** : sans BLENDING, couleur « objets » ; avec BLENDING, couleur haute au plafond avant et
   basse au sol avant, interpolées par section sauf BLENDFULL* ; INVERSEBLEND inverse la section haute.
 - **Sprites et arme** : couleur « objets », ou blanc s'ils sont en pleine lumière.
@@ -453,7 +458,7 @@ Specials de secteur présents dans les cartes Kex : 1, 2, 3, 8, 9, 11, 13, 17, 1
 - Bonus de pouvoir [Ghidra] : invulnérabilité 900 tics, invisibilité 1800 (joueur à l'alpha 127,
   clignotant pendant les 61 derniers tics), combinaison 1800, visière 3600 (lumière des cartes à
   plus grand de 300 et de la luminosité, plus 100, puis − 4 par tic une fois finie), furie (santé
-  100, poing), carte refusée si déjà connue. Voiles d'écran : flashs additifs (étape 3.7c).
+  100, poing), carte refusée si déjà connue. Voiles d'écran : flashs additifs (§ 12, étape 3.7c).
   UZDoom-64 : étape 3.7b.
 - Hasard : table `rndtable` vanilla [Ghidra], réinitialisée au chargement d'un niveau [RE].
 
