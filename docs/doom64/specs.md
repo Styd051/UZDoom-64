@@ -408,6 +408,28 @@ Specials de secteur présents dans les cartes Kex : 1, 2, 3, 8, 9, 11, 13, 17, 1
   69 Hell Knight 500 · 3003 Baron 1000 · 68 Arachnotron 500 · 71 Pain Elemental 400 ·
   67 Mancubus 600 · 16 Cyberdemon 4000 · 3013 Mother Demon 5000 · 3014 Cyberdemon titre ·
   3008-3010 bots marines.
+- **IA des monstres** [Ghidra] (étape 3.9a, `d64_enemy.cpp` : `A_D64Look`, `A_D64Chase`,
+  `A_D64FaceTarget`) :
+  - vue seulement à la passe de vue de chaque tic, au dernier tic de chaque état, avant les
+    mouvements ;
+  - cible par défaut : le joueur 0 ; réveil quand il est vu, sauf de dos à plus de 80 unités, ou au
+    bruit du secteur ;
+  - mêlée à moins de 80 unités du centre ;
+  - missile selon la distance (− 64, ou − 192 sans mêlée, au plus 200 sur 256) ;
+  - 0 à 7 pas avant de choisir une direction (Doom : 0 à 15) ;
+  - un monstre bloqué n'utilise que la ligne qui l'a bloqué (porte « utiliser ») ;
+  - diagonales à 47000 / 65536.
+- **Tirs instantanés** [Ghidra] (`D64_LineAttack`) :
+  - départ à 12 unités au-dessus du milieu du tireur, fenêtre verticale ± 0,75 qui se resserre à
+    chaque ouverture ;
+  - premier objet tirable dans la fenêtre, touché au milieu de sa partie visible ; sinon arrêt sur
+    la ligne qui ferme la fenêtre, puff à la hauteur de départ ;
+  - pas de puff sur un côté avec `BLANK` ni sur le ciel ;
+  - 3 gouttes de sang (petites sous 9 de dégâts) ;
+  - lignes « tir » traversées activées.
+  - UZDoom-64 : Zombieman (`A_D64PosAttack`, 3 à 24, ± 22°, 2048) ; les armes du joueur en 3.13.
+- Mort [Ghidra] : objets lâchés à la mort, au sol, sans tomber ensuite (UZDoom : quand le cadavre
+  cesse de bloquer) ; seuil de changement de cible 90 (Doom 100).
 - Marqueurs : 0 caméra, 14 destination de téléport, 2050 lanceur de fléchettes, 89 déclencheur
   invisible, 90 marqueur laser.
 - Décorations et restes [RE] [Ghidra] : 42 types (34, 1003-1051, 2051, 24).

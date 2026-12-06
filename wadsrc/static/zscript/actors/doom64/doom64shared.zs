@@ -94,6 +94,38 @@ extend class Inventory
 
 extend class Actor
 {
+	// Monster AI of the Kex engine (src/playsim/doom64/d64_enemy.cpp). It needs
+	// D64LATECALL: the monsters see their target only at the vision pass of each
+	// tic, on the last tic of a state, before anything moves.
+	// - A_D64Look: waits; wakes up when it sees player 0 (not behind it more than
+	//   80 units away) or when a sound woke its sector; sight sound, See state;
+	// - A_D64Chase: melee within 80 units of its centre, missile attack less often
+	//   with the distance, else walks towards the target (0 to 7 steps before
+	//   choosing again), opening the "use" doors that block it; active sound one
+	//   time in 85;
+	// - A_D64FaceTarget: turns to the target (up to 45 degrees off if it is
+	//   invisible);
+	// - A_D64PosAttack: the Zombieman's shot (3 to 24 damage, angle off by up to
+	//   22 degrees), with the puff given.
+	native void A_D64Look();
+	native void A_D64Chase();
+	native void A_D64FaceTarget();
+	native void A_D64PosAttack(class<Actor> pufftype = "BulletPuff");
+
+	// Death sound from the place of the thing, also for the bosses (Kex engine
+	// A_Scream; the random choice between the death sounds is in the SNDINFO).
+	void A_D64Scream()
+	{
+		A_StartSound(DeathSound, CHAN_VOICE, CHANF_DEFAULT, 1, ATTN_NORM);
+	}
+
+	// The corpse stops blocking (Kex engine A_Fall). Unlike A_NoBlocking, it drops
+	// nothing: DOOM 64 drops the items at the death (Doom64Monster.Die).
+	void A_D64Fall()
+	{
+		bSolid = false;
+	}
+
 	// Radius attack of the DOOM 64 explosions (Kex engine 140161360), from this
 	// thing on behalf of its target. Returns the number of things hurt.
 	native int A_D64Explode(int damage = 128);

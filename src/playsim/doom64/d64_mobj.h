@@ -30,6 +30,11 @@ bool D64_AdvanceState(AActor *mo);
 // thinkers have run. Called each tic by P_Ticker.
 void D64_RunLateCalls(FLevelLocals *Level);
 
+// Vision pass of the Kex engine, before the things move: each living monster
+// with D64LATECALL on the last tic of its state checks whether it sees its
+// target (d64_enemy.cpp). Called each tic by P_Ticker.
+void D64_UpdateSight(FLevelLocals *Level);
+
 // Removes a solid map thing that has no room where it was spawned, as the Kex
 // engine does, and returns null; otherwise returns the thing. atload: the map
 // is being loaded (the players are not spawned yet in the Kex engine).

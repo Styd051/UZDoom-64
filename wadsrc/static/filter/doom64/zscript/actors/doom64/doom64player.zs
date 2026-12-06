@@ -45,6 +45,7 @@ class Doom64Player : DoomPlayer
 		Player.UseRange 64;
 		Player.ForwardMove 2, 2;
 		Player.SideMove 2, 2;
+		BloodType "Doom64Blood";
 		+D64PHYSICS
 	}
 

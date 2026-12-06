@@ -32,6 +32,11 @@
 **
 */
 
+// Kex engine (P_DamageMobj 14015ec10, P_KillMobj 14015ea20): a monster hurt by
+// another follows it for 90 tics before it may change target; its blood is that
+// of DOOM 64; what it drops (DropItem) falls at its death, on the floor below
+// it, and does not fall afterwards (UZDoom drops them when the corpse stops
+// blocking, A_NoBlocking).
 class Doom64Monster : Actor
 {
 	Default
@@ -39,6 +44,27 @@ class Doom64Monster : Actor
 		Monster;
 		+D64PHYSICS
 		+D64LATECALL
+		DefThreshold 90;
+		BloodType "Doom64Blood";
+	}
+
+	override void Die(Actor source, Actor inflictor, int dmgflags, Name MeansOfDeath)
+	{
+		Super.Die(source, inflictor, dmgflags, MeansOfDeath);
+		for (let di = GetDropItems(); di != null; di = di.Next)
+		{
+			if (di.Name == 'None')
+			{
+				continue;
+			}
+			class<Actor> cls = di.Name;
+			let mo = A_DropItem(cls, di.Amount, di.Probability);
+			if (mo != null)
+			{
+				mo.SetZ(mo.floorz);
+				mo.bNoGravity = mo.Default.bNoGravity;
+			}
+		}
 	}
 }
 

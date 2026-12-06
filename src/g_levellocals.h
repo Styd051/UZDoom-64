@@ -545,6 +545,7 @@ public:
 	TArray<PalEntry> Doom64Lights;			// light table: 256 greys, then the colours of the LIGHTS lump
 	TArray<uint16_t> Doom64SectorLights;	// 5 light table entries per sector (D64_LIGHT_FLOOR...)
 	TArray<uint32_t> Doom64LineFlags;		// DOOM 64 flags of each line
+	TArray<uint8_t> Doom64BlankSides;		// 1 for each side with a BLANK texture (top, bottom or middle): shots leave no puff there
 	TArray<uint16_t> Doom64SectorFlags;		// DOOM 64 flags of each sector (D64_MS_...)
 	TArray<TObjPtr<AActor *>> D64LateCalls;	// things whose action or removal waits for the end of the tic (D64LATECALL)
 	int Doom64BlockmapOrigin[2] = {};		// origin of the map's own BLOCKMAP lump (stuck things, d64_mobj.cpp)

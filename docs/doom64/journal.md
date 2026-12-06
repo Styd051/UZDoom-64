@@ -2016,3 +2016,74 @@ lecture seule (`analyses.md` § 8) a trouvé deux régressions par rapport à UZ
   part de Kex (artefacts, objet secret).
 
 - Test de l'utilisateur : validé (« tout semble oki pour l'instant », 06/12/2026).
+
+### Étape 3.9 — IA des monstres : vérification et découpage (06/12/2026)
+
+**Vérifié d'abord dans Kex** (notes Kex, « IA des monstres et tirs instantanés ») :
+- fonctions relues :
+  - `A_Look`, `A_Chase`, `A_FaceTarget`, `P_LookForPlayers`, `P_CheckMeleeRange`, `P_Move`,
+    `P_TryWalk`, `P_NewChaseDir` ;
+  - la passe de vue du tic de jeu ;
+  - `A_PosAttack`, `P_LineAttack`, `PTR_ShootTraverse`, `P_SpawnPuff`, `P_SpawnBlood`, `A_Pain` ;
+- `A_Scream`, `A_XScream` et `A_Fall`, absents de l'export, ont été décodés à la main ;
+- tables lues dans l'exécutable : états, objets (sons dans la numérotation de Kex), directions,
+  volumes.
+
+Kex suit RE, sauf trois points : les côtés `BLANK` sans puff, les petites gouttes de sang seulement
+sous 9 de dégâts, et la vue libre du joueur. Doom64EX fait viser les monstres ; DZDoom garde l'IA de
+GZDoom. Aucun de ces deux n'est retenu.
+
+**Découpage** :
+- **3.9a** : IA et Zombieman ;
+- **3.9b** : Imp, avec sa boule de feu et l'impact mis en attente jusqu'à la fin du tic ;
+- **3.9c** : Demon.
+
+### Étape 3.9a — IA de Kex, tirs instantanés et Zombieman (06/12/2026)
+
+**Ce qui a changé**
+- **Passe de vue** (`d64_enemy.cpp`, appelée par `P_Ticker` avant `RunThinkers`) :
+  - pour les monstres `D64LATECALL` vivants, au dernier tic de leur état ;
+  - le résultat est gardé dans le drapeau interne `MF9_D64SEETARGET`.
+- **Natifs exportés** (`doom64shared.zs`, utilisables par tous les jeux) :
+  - `A_D64Look`, `A_D64Chase` et `A_D64FaceTarget`, avec la vue, la mêlée, le missile et la marche
+    de Kex ;
+  - `A_D64PosAttack`, sur le nouveau `D64_LineAttack` : le parcours de Kex, avec sa fenêtre ± 0,75
+    qui se resserre, ses lignes « tir », son puff et ses 3 gouttes de sang.
+- **En ZScript** : `A_D64Scream` et `A_D64Fall`.
+- **`Doom64Monster`** : seuil de changement de cible 90, sang `Doom64Blood`, objets lâchés à la
+  mort, au sol. Le joueur saigne aussi `Doom64Blood`.
+- **Nouveau `doom64monsters1.zs`** : `Doom64ZombieMan` (3004), `Doom64BulletPuff`, `Doom64Blood`.
+- **Sons** dans `filter/doom64/sndinfo.txt` (facteurs de volume de Kex) : vue, attaque, douleur,
+  mort, activité, gibs.
+- **`Doom64BlankSides`** : le chargeur garde les côtés qui ont `BLANK`, une information que le rendu
+  perd en partie.
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement.
+- Mini-mod de test (scratchpad, jamais commité), MAP01 :
+  - **Réveil** : le Zombieman prend le joueur pour cible au tic 15 sans le voir, la passe de vue le
+    voit au tic 24, et il se réveille au tic 25 avec son son de vue. Il marche ensuite de 8 unités
+    par appel.
+  - **Tir** : derrière une marche de 64 unités, le tir passe au-dessus et touche le joueur (− 9, puis
+    − 12), avec 3 gouttes de sang au milieu de sa partie visible. Les tirs manqués laissent un puff
+    sur le mur du fond, à la hauteur du tir.
+  - **Douleur, mort, lâcher** :
+    - la douleur est suivie d'une riposte ;
+    - à la mort, le chargeur tombe aussitôt, au sol (z = 64), sans tomber ensuite ;
+    - le corps ne bloque plus à l'image J ;
+    - au-delà de 100 de dégâts, état XDeath.
+  - **Porte manuelle** (lignes 54 / 55) : le Zombieman bloqué l'ouvre (sol 64 → 4, plafond 64 →
+    124) et passe.
+- 4 cartes jouées pendant 900 tics, joueur invulnérable : aucune erreur.
+- 40 cartes : mêmes 7 794 objets, dont les 90 Zombiemen. 61 cartes de DOOM64RR sans erreur.
+- Non-régression : Doom, Doom II, Heretic, Hexen, Strife et Strife Veteran Edition sans erreur.
+  DOOM 64 CE et Unseen Evil démarrent, le sélecteur s'ouvre sans fenêtre d'erreur, et
+  `check_mod_names.py` ne trouve aucune collision.
+- **Écarts restants** :
+  - la vue passe par le test d'UZDoom et non par le REJECT et le BSP de Kex ;
+  - le hasard d'UZDoom remplace la table de Kex (étape 3.16) ;
+  - les armes d'UZDoom ne font encore qu'une goutte de sang (armes Doom 64 en 3.13) ;
+  - les déclencheurs à la mort viendront en 3.15 ;
+  - l'Imp et le Demon restent provisoires (3.9b, 3.9c).
+
+- Test de l'utilisateur : validé (« Test OK », 06/12/2026).

@@ -261,6 +261,7 @@ void P_Ticker (void)
 		// [ZZ] call the WorldTick hook
 		Level->localEventManager->WorldTick();
 		Level->Tick();			// [RH] let the level tick
+		D64_UpdateSight(Level);	// [UZDoom-64] vision of the DOOM 64 monsters, before anything moves
 		Level->Thinkers.RunThinkers(Level);
 		D64_RunLateCalls(Level);	// [UZDoom-64] actions of the DOOM 64 things, once all have moved
 

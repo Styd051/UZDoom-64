@@ -801,6 +801,81 @@ nouvelle action tout de suite, sans enchaîner les états à 0 tic. Le joueur fa
 - Données : 89 clés et 7 artefacts (MAP29, MAP30, MAP31, MAP39) ; interrupteurs 90-92 dans MAP28
   (90 → 91 → 92, sans ligne de tag 42) et MAP39 (sols 19 de tags 15, 17, 19).
 
+### IA des monstres et tirs instantanés (vérifiés à l'étape 3.9)
+- **Passe de vue** (`14017f4c0`, avant les mouvements) : pour chaque objet qui compte comme ennemi
+  (`COUNTKILL`), pas un cadavre, dont l'état en est à son dernier tic (`tics == 1`), le drapeau
+  « cible visible » (`0x4000000`) est effacé, puis remis si `P_CheckSight` (`140179ed0`) voit la
+  cible. Les attaques s'en servent ; aucune ne refait de test de vue.
+- **`P_LookForPlayers`** (`14015a910`) :
+  - sans cible vivante et vue, le monstre prend le **joueur 0** s'il est vivant, sans le voir, et
+    rend « non » ; les bots (types 1-3) prennent le monstre vivant le plus proche ;
+  - avec une cible vue : « oui », sauf si elle est derrière (entre 90° et 270°) à plus de 80 unités,
+    quand le secteur n'a pas entendu de bruit et sans `allaround`.
+- **`A_Look`** (`14015ac70`) :
+  - sinon, le bruit du secteur réveille, sauf une embuscade ; seuil remis à 0 ;
+  - son de vue 27-29 → 27 ou 28, 30-31 → 30 ou 31 ; à pleine puissance pour le Cyberdemon (16) et
+    la Mother Demon (19) ;
+  - puis l'état « See ».
+- **`A_Chase`** (`14015ada0`) :
+  - réaction − 1 ; seuil − 1, ou 0 sans cible vivante ;
+  - virage de 45° vers `movedir` ;
+  - sans cible tirable : nouvelle recherche, sinon état « Spawn » ;
+  - après une attaque : nouvelle direction, sauf en difficulté 4 ou avec `-fast` ;
+  - mêlée si `P_CheckMeleeRange` (`14015a4f0` : cible vue, distance approchée < 80 du centre, sans
+    hauteur), avec le son d'attaque ;
+  - missile si état de missile, (difficulté 4, `-fast` ou `movecount` à 0) et cible vue :
+    - aussitôt si le monstre vient d'être touché ;
+    - sinon si la réaction est à 0 : distance approchée − 64 (− 192 sans mêlée), moitié pour le Lost
+      Soul (type 14), au plus 200, et tir si ce nombre ≤ `P_Random` ;
+  - sinon `movecount − 1` et `P_Move`, ou une nouvelle direction ;
+  - son d'activité si `P_Random` < 3.
+- **`P_Move`** (`14015a550`) :
+  - un objet avec gravité hors de son sol ne marche pas ;
+  - vitesses par direction en `0x10000` / `47000` (diagonales) ;
+  - un objet qui flotte et ne passe pas monte ou descend de 4 ;
+  - sinon, si la ligne qui l'a bloqué (`blockline`) a un special : `movedir` = aucune, et
+    `P_UseSpecialLine` si c'est une ligne « utiliser » (`0x4000`).
+  - **`P_TryWalk`** (`14015a640`) : `movecount` = `P_Random & 7` (Doom : `& 15`).
+  - **`P_NewChaseDir`** (`14015a690`) : l'algorithme de Doom (seuil 10 unités, diagonale, axe
+    principal ou l'autre une fois sur 5, ancienne direction, les autres, demi-tour en dernier).
+- **`A_FaceTarget`** (`14015b070`) : retire l'embuscade ; angle vers la cible, ± `(r2 − r1) << 21`
+  si elle a `SHADOW`.
+- **`A_Pain`** (`14015c890`) : son de douleur, à pleine puissance pour la Mother Demon.
+- **`A_Scream`, `A_XScream`, `A_Fall`** : absents de l'export Ghidra, décodés à la main dans
+  l'exécutable :
+  - `A_Scream` : son de mort 40-42 → 40 ou 41, 43-44 → 43 ou 44, avec origine, pour tous ;
+  - `A_XScream` : son 23 ;
+  - `A_Fall` : retire `SOLID` seulement.
+  - **Les objets lâchés** le sont dans `P_KillMobj`, au sol.
+- **`A_PosAttack`** (`14015b3a0`) : son 1, `A_FaceTarget`, angle ± `(r2 − r1) << 20`, dégâts
+  `((P_Random & 7) + 1) × 3`, portée 2048, pente « maximale ».
+- **`P_LineAttack`** (`1401799d0`) :
+  - départ à 12 unités au-dessus du milieu du tireur ;
+  - pente « maximale » : fenêtre ± 0,75 (avec la vue libre du joueur, pente tirée de son angle de
+    vue) ;
+  - portée 4096 = laser : position seulement.
+- **`PTR_ShootTraverse`** (`140179640`) :
+  - ligne avec un special « tir » (`0x2000`) traversée : `P_UseSpecialLine` ;
+  - ligne à deux faces : la fenêtre se resserre sur l'ouverture (sols ou plafonds différents) ; le
+    tir continue tant qu'elle reste ouverte ;
+  - sinon arrêt, 4 unités avant la ligne, à la hauteur du milieu de la fenêtre de départ ;
+  - pas de puff si une des trois textures du côté avant est `BLANK` (différence avec RE), ni sur
+    le ciel (au-dessus du plafond, ou deux plafonds de ciel) ;
+  - objet tirable dans la fenêtre : touché au milieu de sa partie visible, 10 unités avant lui ;
+    sang, ou puff s'il a `NOBLOOD` ; puis les dégâts.
+- **`P_SpawnPuff`** (`140163800`) : `MT_SMOKE_SMALL`, hauteur ± `(r2 − r1) << 10`, montée de 1 par
+  tic, tics − `P_Random & 1` ; image C (`S_490`) à la portée de mêlée (80).
+- **`P_SpawnBlood`** (`1401638b0`) :
+  - trois gouttes, chacune décalée de la précédente (`<< 11` en hauteur, `<< 12` en x et y) ;
+  - montée de 2, tics − `P_Random & 1` ;
+  - image C sous 9 de dégâts (RE : aussi B de 9 à 12).
+- **Table** : Zombieman 20 de santé, rayon 32, taille 87, vitesse 8, douleur 200 ; sons vue 27,
+  attaque 1, douleur 22, mort 40, activité 49. Imp : vue 30, douleur 22, mort 43, activité 50.
+  Demon : vue 32, attaque 37, douleur 21, mort 45, activité 51. Boule de l'Imp : vitesse 10,
+  dégâts 3, sons 91 et 12.
+- **RE** : mêmes fonctions (sauf les gouttes de 9 à 12 et les côtés `BLANK`). **Doom64EX** : vise
+  les monstres. **DZDoom** : IA de GZDoom.
+
 ### Flashs d'écran (`140197240`, vérifiés à l'étape 3.7c)
 - Couleur ajoutée par le shader de la scène à chaque pixel (`texel × couleur + flash`), puis la
   luminosité d'écran `r_brightness` s'applique aussi au flash. Valeur rangée en `1405415b8`, la

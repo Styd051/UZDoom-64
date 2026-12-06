@@ -84,6 +84,33 @@ misc/teleport		SFX_058		// 26, both teleport fogs
 
 world/barrelx		SFX_084		// 52, explosion (barrel: 14015c900)
 
+// Gibs (A_XScream, crushed corpses): Kex sound 23.
+misc/gibbed			SFX_055		// 23
+
+//===========================================================================
+//
+// Monsters (sounds of the thing table of the Kex engine, in its numbering).
+// A_Look plays the sight sound 27 or 28 at random for 27 to 29, 30 or 31 for
+// 30 and 31; A_Scream the death sound 40 or 41 for 40 to 42, 43 or 44 for 43
+// and 44 (the $random below).
+//
+//===========================================================================
+
+doom64/monster/pain			SFX_054		// 22, Zombieman, Imp
+$volume	doom64/monster/pain	0.901
+
+// Zombieman
+doom64/possessed/sight1		SFX_059		// 27
+doom64/possessed/sight2		SFX_060		// 28
+$random	doom64/possessed/sight	{ doom64/possessed/sight1 doom64/possessed/sight2 }
+$volume	doom64/possessed/sight1	0.901
+doom64/possessed/attack		SFX_033		// 1, also the pistol
+$volume	doom64/possessed/attack	0.557
+doom64/possessed/death1		SFX_072		// 40
+doom64/possessed/death2		SFX_073		// 41
+$random	doom64/possessed/death	{ doom64/possessed/death1 doom64/possessed/death2 }
+doom64/possessed/active		SFX_081		// 49
+
 //===========================================================================
 //
 // Pickups (14015de30): Kex sound 24 for the items, the keys and the backpack,

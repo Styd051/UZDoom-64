@@ -1,7 +1,8 @@
 /*
 ** d64_enemy.cpp
 **
-** [UZDoom-64] Actions of DOOM 64 things: explosions.
+** [UZDoom-64] Actions of DOOM 64 things: explosions, monster AI and hitscan
+** attacks (the last two are described further down).
 **
 ** Behaviour of the Kex engine (radius attack 140161360, barrel 14015c900,
 ** docs/doom64/kex/kex-notes.md, "Tonneau et explosions"), which is that of
@@ -41,10 +42,18 @@
 #include "actor.h"
 #include "info.h"
 #include "p_local.h"
+#include "p_spec.h"
+#include "p_checkposition.h"
+#include "p_maputl.h"
+#include "m_random.h"
+#include "r_sky.h"
+#include "d_player.h"
 #include "s_sound.h"
 #include "g_levellocals.h"
 #include "actorinlines.h"
 #include "vm.h"
+
+#include "d64_mobj.h"
 
 //==========================================================================
 //
@@ -172,5 +181,656 @@ DEFINE_ACTION_FUNCTION(AActor, A_D64BarrelExplode)
 		Spawn(self->Level, spawntype, self->Pos() + DVector3(1, 1, self->Height * 2), ALLOW_REPLACE);
 	}
 	D64_RadiusAttack(self, self->target, 128);
+	return 0;
+}
+
+//==========================================================================
+//
+// Monster AI of the Kex engine
+//
+// Behaviour of the Kex engine (docs/doom64/kex/kex-notes.md, "IA des
+// monstres"), which is that of DOOM64-RE: A_Look 14015ac70, A_Chase
+// 14015ada0, A_FaceTarget 14015b070, P_LookForPlayers 14015a910,
+// P_CheckMeleeRange 14015a4f0, P_Move 14015a550, P_TryWalk 14015a640,
+// P_NewChaseDir 14015a690 (Doom's algorithm), vision pass in the game tic
+// 14017f4c0. Written for UZDoom: no code is copied. What differs from Doom:
+// - the monsters see their target only at the vision pass, on the last tic of
+//   each state, before anything moves (MF9_D64SEETARGET); the missile and
+//   melee attacks need it;
+// - a monster without a living, visible target takes player 0, without seeing
+//   it; it wakes up when it sees it, unless it is behind it more than 80
+//   units away (or when a sound woke its sector, as in Doom);
+// - melee: within 80 units of the centre, no height check;
+// - after a move, 0 to 7 moves before choosing again (Doom: 0 to 15);
+// - a monster in the air does not walk; a blocked monster only uses the line
+//   that blocked it, if it is a "use" line (Doom: every special line it
+//   touched);
+// - diagonal speed 47000 / 65536 (Doom: 0.7071).
+//
+//==========================================================================
+
+static FRandom pr_d64look("D64Look");
+static FRandom pr_d64chase("D64Chase");
+static FRandom pr_d64newdir("D64NewChaseDir");
+static FRandom pr_d64face("D64FaceTarget");
+static FRandom pr_d64posattack("D64PosAttack");
+
+enum
+{
+	D64_DI_EAST, D64_DI_NORTHEAST, D64_DI_NORTH, D64_DI_NORTHWEST,
+	D64_DI_WEST, D64_DI_SOUTHWEST, D64_DI_SOUTH, D64_DI_SOUTHEAST,
+	D64_DI_NODIR
+};
+
+static const double D64Diagonal = 47000. / 65536.;
+static const double D64XSpeed[8] = { 1, D64Diagonal, 0, -D64Diagonal, -1, -D64Diagonal, 0, D64Diagonal };
+static const double D64YSpeed[8] = { 0, D64Diagonal, 1, D64Diagonal, 0, -D64Diagonal, -1, -D64Diagonal };
+static const int D64Opposite[9] = { 4, 5, 6, 7, 0, 1, 2, 3, 8 };
+static const int D64Diagonals[4] = { D64_DI_NORTHWEST, D64_DI_NORTHEAST, D64_DI_SOUTHWEST, D64_DI_SOUTHEAST };
+
+// Approximate distance of the Kex engine: the larger of |dx| and |dy| plus
+// half of the smaller one.
+static double D64_ApproxDistance(AActor *a, AActor *b)
+{
+	const DVector2 d = a->Vec2To(b);
+	const double ax = fabs(d.X), ay = fabs(d.Y);
+	return ax + ay - std::min(ax, ay) / 2;
+}
+
+static bool D64_SeesTarget(AActor *self)
+{
+	return (self->flags9 & MF9_D64SEETARGET) != 0;
+}
+
+//==========================================================================
+//
+// D64_UpdateSight
+//
+// Vision pass of the Kex engine (14017f4c0), before the things move: a living
+// monster (counted as a kill, not a corpse) on the last tic of its state
+// forgets its target, then sees it again if the sight check succeeds. The Kex
+// engine checks the sight with the REJECT and the BSP; UZDoom's check is used.
+//
+//==========================================================================
+
+void D64_UpdateSight(FLevelLocals *Level)
+{
+	auto it = Level->GetThinkerIterator<AActor>(NAME_None, STAT_DEFAULT);
+	AActor *mo;
+	while ((mo = it.Next()) != nullptr)
+	{
+		if (!(mo->flags9 & MF9_D64LATECALL) || !(mo->flags & MF_COUNTKILL) || (mo->flags & MF_CORPSE) || mo->tics != 1)
+		{
+			continue;
+		}
+		mo->flags9 &= ~MF9_D64SEETARGET;
+		if (mo->target != nullptr && P_CheckSight(mo, mo->target, SF_IGNOREVISIBILITY | SF_IGNOREWATERBOUNDARY))
+		{
+			mo->flags9 |= MF9_D64SEETARGET;
+		}
+	}
+}
+
+//==========================================================================
+//
+// D64_LookForPlayers
+//
+// Without a living target seen at the last vision pass, the monster takes
+// player 0 if it is alive (the Kex engine knows only player 0 for this) and
+// returns false. With one, it returns true, unless the target is behind it
+// (more than 90 degrees aside) more than 80 units away while its sector heard
+// no sound and allaround is false.
+//
+//==========================================================================
+
+static bool D64_LookForPlayers(AActor *self, bool allaround)
+{
+	AActor *target = self->target;
+	if (target == nullptr || target->health <= 0 || !D64_SeesTarget(self))
+	{
+		FLevelLocals *Level = self->Level;
+		if (Level->PlayerInGame(0))
+		{
+			AActor *pmo = Level->Players[0]->mo;
+			if (pmo != nullptr && pmo->health > 0)
+			{
+				self->target = pmo;
+			}
+		}
+		return false;
+	}
+
+	if (self->Sector->SoundTarget == nullptr && !allaround)
+	{
+		const DAngle an = absangle(self->AngleTo(target), self->Angles.Yaw);
+		if (an > DAngle::fromDeg(90) && D64_ApproxDistance(self, target) > 80)
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
+//==========================================================================
+//
+// D64_CheckMeleeRange
+//
+//==========================================================================
+
+static bool D64_CheckMeleeRange(AActor *self)
+{
+	return D64_SeesTarget(self) && self->target != nullptr && D64_ApproxDistance(self, self->target) < 80;
+}
+
+//==========================================================================
+//
+// D64_Move
+//
+// One step in the direction of movedir, at the speed of the thing. A thing
+// that falls and is not on its floor does not walk. A floating thing that does
+// not fit goes up or down by 4 units. Otherwise, if the line that blocked it
+// has a special, the thing stops choosing this direction and, if it is a
+// "use" line, uses it (manual doors).
+//
+//==========================================================================
+
+static bool D64_Move(AActor *self)
+{
+	if (self->movedir >= D64_DI_NODIR)
+	{
+		self->movedir = D64_DI_NODIR;
+		return false;
+	}
+	if (!(self->flags & MF_NOGRAVITY) && self->Z() != self->floorz)
+	{
+		return false;
+	}
+
+	const DVector2 trypos = self->Pos().XY() + DVector2(self->Speed * D64XSpeed[self->movedir], self->Speed * D64YSpeed[self->movedir]);
+	FCheckPosition tm;
+	tm.FromPMove = true;
+	const bool ok = P_TryMove(self, trypos, 0, nullptr, tm);
+	spechit.Clear();
+	if (ok)
+	{
+		return true;
+	}
+
+	if ((self->flags & MF_FLOAT) && tm.floatok)
+	{
+		self->AddZ(self->Z() < tm.floorz ? 4. : -4.);
+		return true;
+	}
+
+	line_t *line = self->BlockingLine;
+	if (line == nullptr || line->special == 0)
+	{
+		return false;
+	}
+	self->movedir = D64_DI_NODIR;
+	if (!(line->activation & SPAC_Use))
+	{
+		return false;
+	}
+	return P_ActivateLine(line, self, 0, SPAC_Use);
+}
+
+static bool D64_TryWalk(AActor *self)
+{
+	if (!D64_Move(self))
+	{
+		return false;
+	}
+	self->movecount = pr_d64newdir() & 7;
+	return true;
+}
+
+//==========================================================================
+//
+// D64_NewChaseDir
+//
+// Doom's choice of direction: straight at the target, else along the axis
+// with the larger distance (or the other, one time in five), else the old
+// direction, else any other one, else back; never back first.
+//
+//==========================================================================
+
+static void D64_NewChaseDir(AActor *self)
+{
+	if (self->target == nullptr)
+	{
+		return;
+	}
+
+	const int olddir = self->movedir;
+	const int turnaround = D64Opposite[olddir < D64_DI_NODIR ? olddir : D64_DI_NODIR];
+	const DVector2 delta = self->Vec2To(self->target);
+
+	int d1 = delta.X > 10 ? D64_DI_EAST : delta.X < -10 ? D64_DI_WEST : D64_DI_NODIR;
+	int d2 = delta.Y < -10 ? D64_DI_SOUTH : delta.Y > 10 ? D64_DI_NORTH : D64_DI_NODIR;
+
+	// try straight at the target
+	if (d1 != D64_DI_NODIR && d2 != D64_DI_NODIR)
+	{
+		self->movedir = D64Diagonals[((delta.Y < 0) << 1) + (delta.X > 0)];
+		if (self->movedir != turnaround && D64_TryWalk(self))
+		{
+			return;
+		}
+	}
+
+	// try the other directions
+	if (pr_d64newdir() > 200 || fabs(delta.Y) > fabs(delta.X))
+	{
+		std::swap(d1, d2);
+	}
+	if (d1 == turnaround) d1 = D64_DI_NODIR;
+	if (d2 == turnaround) d2 = D64_DI_NODIR;
+
+	if (d1 != D64_DI_NODIR)
+	{
+		self->movedir = d1;
+		if (D64_TryWalk(self)) return;
+	}
+	if (d2 != D64_DI_NODIR)
+	{
+		self->movedir = d2;
+		if (D64_TryWalk(self)) return;
+	}
+
+	// no direct path to the target: the old direction, then any other one
+	if (olddir != D64_DI_NODIR)
+	{
+		self->movedir = olddir;
+		if (D64_TryWalk(self)) return;
+	}
+	if (pr_d64newdir() & 1)
+	{
+		for (int dir = D64_DI_EAST; dir <= D64_DI_SOUTHEAST; dir++)
+		{
+			if (dir == turnaround) continue;
+			self->movedir = dir;
+			if (D64_TryWalk(self)) return;
+		}
+	}
+	else
+	{
+		for (int dir = D64_DI_SOUTHEAST; dir >= D64_DI_EAST; dir--)
+		{
+			if (dir == turnaround) continue;
+			self->movedir = dir;
+			if (D64_TryWalk(self)) return;
+		}
+	}
+	if (turnaround != D64_DI_NODIR)
+	{
+		self->movedir = turnaround;
+		if (D64_TryWalk(self)) return;
+	}
+	self->movedir = D64_DI_NODIR;
+}
+
+//==========================================================================
+//
+// A_D64FaceTarget
+//
+// Turns to the target; a target with SHADOW (the invisibility) makes the
+// angle err by up to 45 degrees.
+//
+//==========================================================================
+
+static void D64_FaceTarget(AActor *self)
+{
+	if (self->target == nullptr)
+	{
+		return;
+	}
+	self->flags &= ~MF_AMBUSH;
+	self->Angles.Yaw = self->AngleTo(self->target);
+	if (self->target->flags & MF_SHADOW)
+	{
+		const int r1 = pr_d64face();
+		const int r2 = pr_d64face();
+		self->Angles.Yaw += DAngle::fromBam(unsigned(r2 - r1) << 21);
+	}
+}
+
+DEFINE_ACTION_FUNCTION(AActor, A_D64FaceTarget)
+{
+	PARAM_SELF_PROLOGUE(AActor);
+	D64_FaceTarget(self);
+	return 0;
+}
+
+//==========================================================================
+//
+// A_D64Look
+//
+// Waits for the target: wakes up when it sees it, or when a sound woke its
+// sector (unless it is an ambush), with its sight sound (from the place of
+// the monster, also for the bosses), then goes to its See state.
+//
+//==========================================================================
+
+DEFINE_ACTION_FUNCTION(AActor, A_D64Look)
+{
+	PARAM_SELF_PROLOGUE(AActor);
+
+	if (!D64_LookForPlayers(self, false))
+	{
+		self->threshold = 0;	// any shot will wake up
+		AActor *heard = self->Sector->SoundTarget;
+		if (heard == nullptr || !(heard->flags & MF_SHOOTABLE) || (self->flags & MF_AMBUSH))
+		{
+			return 0;
+		}
+		self->target = heard;
+	}
+
+	if (self->SeeSound.isvalid())
+	{
+		S_Sound(self, CHAN_VOICE, 0, self->SeeSound, 1, ATTN_NORM);
+	}
+	self->SetState(self->SeeState);
+	return 0;
+}
+
+//==========================================================================
+//
+// A_D64Chase
+//
+//==========================================================================
+
+DEFINE_ACTION_FUNCTION(AActor, A_D64Chase)
+{
+	PARAM_SELF_PROLOGUE(AActor);
+
+	if (self->reactiontime)
+	{
+		self->reactiontime--;
+	}
+	if (self->threshold)
+	{
+		if (self->target == nullptr || self->target->health <= 0) self->threshold = 0;
+		else self->threshold--;
+	}
+
+	// turn towards the direction of movement, 45 degrees at a time
+	if (self->movedir < D64_DI_NODIR)
+	{
+		unsigned bam = self->Angles.Yaw.BAMs() & 0xe0000000u;
+		const int delta = int(bam - unsigned(self->movedir) * 0x20000000u);
+		if (delta > 0) bam -= 0x20000000u;
+		else if (delta < 0) bam += 0x20000000u;
+		self->Angles.Yaw = DAngle::fromBam(bam);
+	}
+
+	if (self->target == nullptr || !(self->target->flags & MF_SHOOTABLE))
+	{
+		// look for a new target
+		if (!D64_LookForPlayers(self, true))
+		{
+			self->SetState(self->SpawnState);
+		}
+		return 0;
+	}
+
+	// do not attack twice in a row
+	if (self->flags & MF_JUSTATTACKED)
+	{
+		self->flags &= ~MF_JUSTATTACKED;
+		if (!self->isFast())
+		{
+			D64_NewChaseDir(self);
+		}
+		return 0;
+	}
+
+	// melee attack
+	if (self->MeleeState != nullptr && D64_CheckMeleeRange(self))
+	{
+		if (self->AttackSound.isvalid())
+		{
+			S_Sound(self, CHAN_WEAPON, 0, self->AttackSound, 1, ATTN_NORM);
+		}
+		self->SetState(self->MeleeState);
+		return 0;
+	}
+
+	// missile attack: the farther the target, the less often (at most 200 in 256)
+	if (self->MissileState != nullptr && (self->isFast() || self->movecount == 0) && D64_SeesTarget(self))
+	{
+		bool attack = false;
+		if (self->flags & MF_JUSTHIT)
+		{
+			self->flags &= ~MF_JUSTHIT;
+			attack = true;
+		}
+		else if (self->reactiontime == 0)
+		{
+			// MissileChanceMult 0.5: the Lost Soul (Kex engine: half the distance);
+			// MinMissileChance: 200 by default, as in the Kex engine.
+			const double dist = (D64_ApproxDistance(self, self->target) - (self->MeleeState != nullptr ? 64 : 192)) * self->missilechancemult;
+			const int idist = std::min(int(floor(dist)), int(self->MinMissileChance));
+			attack = idist <= pr_d64chase();
+		}
+		if (attack)
+		{
+			self->SetState(self->MissileState);
+			self->flags |= MF_JUSTATTACKED;
+			return 0;
+		}
+	}
+
+	// chase towards the target
+	if (--self->movecount < 0 || !D64_Move(self))
+	{
+		D64_NewChaseDir(self);
+	}
+
+	if (self->ActiveSound.isvalid() && pr_d64chase() < 3)
+	{
+		S_Sound(self, CHAN_VOICE, 0, self->ActiveSound, 1, ATTN_NORM);
+	}
+	return 0;
+}
+
+//==========================================================================
+//
+// Hitscan attacks of the Kex engine
+//
+// P_LineAttack 1401799d0, PTR_ShootTraverse 140179640, P_SpawnPuff
+// 140163800, P_SpawnBlood 1401638b0 (DOOM64-RE p_shoot.c and p_mobj.c, with
+// the differences noted). Written for UZDoom: no code is copied.
+//
+// The shot starts 12 units above the middle of the shooter and keeps a
+// vertical window, slope 0.75 above and below without a given slope. Each
+// two-sided line crossed narrows the window to its opening; the shot stops
+// on the first line whose opening closes it, or on the first shootable thing
+// inside it, hit in the middle of its visible part. A line with a "shoot"
+// special is activated when the shot crosses it. On a line, the puff is
+// placed 4 units before it, at the height of the middle of the first window;
+// there is none on the sky, nor on a side with a BLANK texture. A thing
+// bleeds 3 drops, or gets a puff if it does not bleed, 10 units before it.
+//
+//==========================================================================
+
+static FRandom pr_d64puff("D64SpawnPuff");
+static FRandom pr_d64blood("D64SpawnBlood");
+
+static void D64_SpawnPuff(AActor *shooter, PClassActor *pufftype, DVector3 pos, double range)
+{
+	if (pufftype == nullptr) return;
+	const int r1 = pr_d64puff();
+	const int r2 = pr_d64puff();
+	pos.Z += (r2 - r1) / 64.;
+	AActor *puff = Spawn(shooter->Level, pufftype, pos, ALLOW_REPLACE);
+	if (puff == nullptr) return;
+	puff->target = shooter;
+	puff->Vel.Z = 1;
+	puff->tics = std::max(1, puff->tics - (pr_d64puff() & 1));
+	if (range == 80 && puff->MeleeState != nullptr)
+	{
+		puff->SetState(puff->MeleeState);	// fists and chainsaw
+	}
+}
+
+static void D64_SpawnBlood(AActor *bleeder, DVector3 pos, int damage)
+{
+	PClassActor *bloodtype = bleeder->GetBloodType();
+	if (bloodtype == nullptr) return;
+	for (int i = 0; i < 3; i++)
+	{
+		int r1 = pr_d64blood(), r2 = pr_d64blood();
+		pos.Z += (r1 - r2) / 32.;
+		r1 = pr_d64blood(); r2 = pr_d64blood();
+		pos.X += (r1 - r2) / 16.;
+		r1 = pr_d64blood(); r2 = pr_d64blood();
+		pos.Y += (r1 - r2) / 16.;
+		AActor *blood = Spawn(bleeder->Level, bloodtype, pos, ALLOW_REPLACE);
+		if (blood == nullptr) continue;
+		blood->Vel.Z = 2;
+		blood->tics = std::max(1, blood->tics - (pr_d64blood() & 1));
+		if (damage < 9)
+		{
+			blood->SetState(blood->SpawnState + 2);	// small drops (DOOM64-RE: also from 9 to 12)
+		}
+	}
+}
+
+static bool D64_BlankSide(FLevelLocals *Level, const line_t *line)
+{
+	const side_t *side = line->sidedef[0];
+	if (side == nullptr) return false;
+	const unsigned index = side->Index();
+	return index < Level->Doom64BlankSides.Size() && Level->Doom64BlankSides[index] != 0;
+}
+
+static AActor *D64_LineAttack(AActor *shooter, DAngle angle, double range, int damage, PClassActor *pufftype)
+{
+	FLevelLocals *Level = shooter->Level;
+	const double shootz = shooter->Z() + shooter->Height / 2 + 12;
+	double topslope = 0.75, bottomslope = -0.75;
+	const double aimslope = (topslope + bottomslope) / 2;
+	const DVector2 start = shooter->Pos().XY();
+	const DVector2 move = angle.ToVector(range);
+
+	FPathTraverse it(Level, start.X, start.Y, start.X + move.X, start.Y + move.Y, PT_ADDLINES | PT_ADDTHINGS);
+	intercept_t *in;
+	while ((in = it.Next()) != nullptr)
+	{
+		const double dist = range * in->frac;
+
+		if (in->isaline)
+		{
+			line_t *li = in->d.line;
+			if (li->special != 0 && (li->activation & SPAC_Impact))
+			{
+				P_ActivateLine(li, shooter, P_PointOnLineSide(start, li), SPAC_Impact);
+			}
+
+			const sector_t *front = li->frontsector;
+			const sector_t *back = li->backsector;
+			if (back != nullptr && dist > 0)
+			{
+				FLineOpening open;
+				P_LineOpening(open, nullptr, li, it.InterceptPoint(in));
+				if (front->floorplane.ZatPoint(li->v1) != back->floorplane.ZatPoint(li->v1))
+				{
+					bottomslope = std::max(bottomslope, (open.bottom - shootz) / dist);
+				}
+				if (front->ceilingplane.ZatPoint(li->v1) != back->ceilingplane.ZatPoint(li->v1))
+				{
+					topslope = std::min(topslope, (open.top - shootz) / dist);
+				}
+				if (bottomslope < topslope)
+				{
+					continue;	// the shot goes on
+				}
+			}
+
+			// the shot stops on this line
+			const double frac = in->frac - 4 / range;
+			const DVector3 pos(start + move * frac, shootz + aimslope * frac * range);
+			if (D64_BlankSide(Level, li))
+			{
+				return nullptr;
+			}
+			if (front->GetTexture(sector_t::ceiling) == skyflatnum)
+			{
+				if (pos.Z > front->ceilingplane.ZatPoint(pos.XY())) return nullptr;
+				if (back != nullptr && back->GetTexture(sector_t::ceiling) == skyflatnum) return nullptr;
+			}
+			D64_SpawnPuff(shooter, pufftype, pos, range);
+			return nullptr;
+		}
+
+		AActor *th = in->d.thing;
+		if (th == shooter || !(th->flags & MF_SHOOTABLE) || dist <= 0)
+		{
+			continue;
+		}
+		double thingtopslope = (th->Top() - shootz) / dist;
+		if (thingtopslope < bottomslope)
+		{
+			continue;	// over it
+		}
+		double thingbottomslope = (th->Z() - shootz) / dist;
+		if (thingbottomslope > topslope)
+		{
+			continue;	// under it
+		}
+		thingtopslope = std::min(thingtopslope, topslope);
+		thingbottomslope = std::max(thingbottomslope, bottomslope);
+
+		const double frac = in->frac - 10 / range;
+		const DVector3 pos(start + move * frac, shootz + (thingtopslope + thingbottomslope) / 2 * frac * range);
+		if (th->flags & MF_NOBLOOD)
+		{
+			D64_SpawnPuff(shooter, pufftype, pos, range);
+		}
+		else
+		{
+			D64_SpawnBlood(th, pos, damage);
+		}
+		if (damage > 0)
+		{
+			P_DamageMobj(th, shooter, shooter, damage, NAME_Hitscan);
+		}
+		return th;
+	}
+	return nullptr;
+}
+
+//==========================================================================
+//
+// A_D64PosAttack
+//
+// The Zombieman's shot (Kex engine 14015b3a0): attack sound, turn to the
+// target, angle off by up to 22 degrees, 3 to 24 damage, range 2048, with
+// the hitscan of the Kex engine (D64_LineAttack).
+//
+//==========================================================================
+
+DEFINE_ACTION_FUNCTION(AActor, A_D64PosAttack)
+{
+	PARAM_SELF_PROLOGUE(AActor);
+	PARAM_CLASS(pufftype, AActor);
+
+	if (self->target == nullptr)
+	{
+		return 0;
+	}
+	if (self->AttackSound.isvalid())
+	{
+		S_Sound(self, CHAN_WEAPON, 0, self->AttackSound, 1, ATTN_NORM);
+	}
+	D64_FaceTarget(self);
+
+	const int r1 = pr_d64posattack();
+	const int r2 = pr_d64posattack();
+	const DAngle angle = self->Angles.Yaw + DAngle::fromBam(unsigned(r2 - r1) << 20);
+	const int damage = ((pr_d64posattack() & 7) + 1) * 3;
+	D64_LineAttack(self, angle, MISSILERANGE, damage, pufftype);
 	return 0;
 }
