@@ -265,3 +265,53 @@ copient dans le `Doom64.kpf` et le `BNet.kpf` du jeu (avec 7-Zip, copie `.bak` a
 | Codes de mise en forme des textes (`/r`, `/l`), images `gfx/`, menus | phase 6 |
 | Musique MIDI et OGG, sons stéréo placés dans l'espace | phase 7 |
 | `-skill 5` (difficulté nightmare cachée), `-fast`, dossier `mods/` | phases 3 et 8 |
+
+## 8. Mods UZDoom inspirés de Doom 64 : DOOM 64 CE et Unseen Evil (analysés le 06/12/2026)
+
+**Statut** (règle du projet, rappelée par l'utilisateur le 06/12/2026) : le moteur Kex est **la**
+référence. Ces mods ne sont **ni des références ni des sources** : ce sont des tests de
+compatibilité, que UZDoom-64 doit continuer à faire tourner comme UZDoom officiel. Copies de
+l'utilisateur, hors dépôt, analysées en lecture seule (fichiers ouverts en mémoire, rien
+d'exécuté, rien de copié).
+
+**DOOM 64 CE 4.0.0** (molecicco, 11/09/2026, `D:\UZDOOM64\DOOM64.CE-4.0.0`)
+- Conversion totale pour UZDoom 5.0+, en ZScript. Elle s'appuie sur Doom 64 Retribution, et une
+  partie de son code est adaptée de DZDoom. Son readme dit qu'elle ne vise pas l'exactitude.
+- Fichiers : `DOOM64.CE.ipk3` (7 340 entrées : 790 classes `D64…`, 175 cvars `ce_*`…, cartes UDMF
+  converties, shaders, ACS), 7 add-ons (musique, sons, brightmaps, PBR…), un UZDoom 5.0.1 officiel
+  et un patcher.
+- **Installation** :
+  - `doom64-install.bat` applique `patcher/DOOM64.bps` au DOOM64.WAD de Steam, qu'il lit sans le
+    modifier (SHA-256 attendu `05ec…5365`). Le résultat est un `DOOM64.IWAD` : MAPINFO, ANIMDEFS,
+    `T_START`/`T_END` et MOUNTx de Kex renommés en `XMAPINFO`, `XNIMDEFS`, `TX_START`… ; 12 musiques
+    et MAP35/MAP37 retouchées ; une IWADINFO ajoutée, « DOOM 64 (Steam/Unsupported) ».
+  - Le patcher assemble aussi les Lost Levels (MAP34-40) en pk3.
+  - L'ipk3 a sa propre IWADINFO : `Name = "DOOM 64"`,
+    `Required = "DOOM 64 (Steam/Unsupported)"`, `Load` des add-ons.
+- **Ce que cela montre (idées seulement)** :
+  - 35 Hz avec des durées mises à l'échelle (`D64_TICRATE = 30`, `SCALE_FRAME`) ;
+  - clés à deux images (`BKEY A` / `BKEY B` en pleine lumière), alors que Kex utilise `A` puis `A`
+    en pleine lumière ;
+  - verrous 129-131 en `Any { carte crâne }` ;
+  - filtre 3 points tiré de mupen64plus-libretro ;
+  - menus « Features » à préréglages (Faithful… Experimental).
+- **Licence** : aucune pour son propre code (seuls les fichiers Nashgore sont sous MIT) ; données
+  dérivées de Doom 64. Rien n'est repris.
+
+**Doom 64: Unseen Evil 1.0.3** (DrPyspy, 10/2024, `D:\UZDOOM64\D64UnseenEvil-v1.0.3`)
+- Mod pour GZDoom 4.12.2+ qui donne l'ambiance de Doom 64 aux cartes de **Doom / Doom II** : armes,
+  monstres, textures. Ce n'est pas un portage de Doom 64.
+- Un pk3 : 318 classes, presque toutes `D64UE_…`, plus **`Doom64ArmorBonus`** ; il référence aussi
+  `Doom64StatusScreen` dans son MAPINFO. Pas de licence trouvée.
+
+**Collisions trouvées avec UZDoom-64, et corrections** (étape « Compatibilité avec les mods
+UZDoom »)
+
+| Collision | Cause | Correction |
+|---|---|---|
+| DOOM 64 CE ne démarrait plus | notre entrée iwadinfo s'appelait « DOOM 64 » comme l'IWADINFO de l'ipk3 ; UZDoom garde alors l'entrée du moteur (`d_iwad.cpp`, `CheckIWADInfo`) : l'ipk3 devenait notre Doom 64 Kex (kpf et DLS exigés, `Required` perdu) | entrée renommée « DOOM 64 (Kex) » |
+| Unseen Evil ne démarrait plus | sa classe `Doom64ArmorBonus` existait déjà dans `uzdoom.pk3` (étape 3.7a) : erreur fatale « Class name … already exists » | les classes Doom 64 ne sont compilées qu'en mode Doom 64 (`filter/doom64/zscript.zs`) ; ce qui sert à tous les jeux est dans `doom64shared.zs` |
+
+- Aucune autre collision : cvars, commandes, drapeaux `D64PHYSICS` / `D64LATECALL`, fonctions natives.
+- À éviter pour la suite : `Doom64StatusScreen` (Unseen Evil). Un script privé compare nos noms
+  globaux à ceux de ces mods à chaque étape qui en ajoute.

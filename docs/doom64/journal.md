@@ -1903,3 +1903,64 @@ visière), qui ont des effets à l'écran à vérifier à part.
   40 cartes, 61 cartes de DOOM64RR, 5 jeux et sélecteur sans erreur.
 
 - Test de l'utilisateur : validé (captures de l'invulnérabilité dans les deux moteurs, au même endroit : même vue délavée ; la différence de netteté vient du filtre 3 points de Kex, prévu en phase 5).
+
+### Avant la 3.8 — Compatibilité avec les mods UZDoom : DOOM 64 CE et Unseen Evil (06/12/2026)
+
+**Question de l'utilisateur** : DOOM 64 CE et Doom 64: Unseen Evil (mods UZDoom/GZDoom en ZScript)
+serviraient-ils au projet ? Il les a téléchargés (`D:\UZDOOM64\DOOM64.CE-4.0.0`,
+`D:\UZDOOM64\D64UnseenEvil-v1.0.3`).
+
+**Règle de référence rappelée par l'utilisateur** : le moteur Doom 64 Kex est **la** référence du
+portage. RE aide à lire Kex ; EX et DZDoom sont des appuis ; les mods ne sont pas des références.
+La règle est notée en tête de `specs.md` et dans la mémoire du projet.
+
+**Réponse** : ils servent comme **tests de compatibilité**, pas comme références. L'analyse en
+lecture seule (`analyses.md` § 8) a trouvé deux régressions par rapport à UZDoom officiel :
+- **DOOM 64 CE ne démarrait plus** (depuis l'étape 1.1) :
+  - l'IWADINFO de son ipk3 s'appelle « DOOM 64 », comme notre entrée ;
+  - UZDoom garde alors l'entrée du moteur (`CheckIWADInfo`, `d_iwad.cpp`), et l'ipk3 devenait notre
+    Doom 64 Kex (kpf et DLS exigés, dépendance vers son `DOOM64.IWAD` perdue).
+- **Unseen Evil ne démarrait plus** (depuis l'étape 3.7a) : sa classe `Doom64ArmorBonus` existait
+  déjà dans `uzdoom.pk3`, d'où l'erreur fatale « Class name … already exists ».
+
+**Choix de l'utilisateur** : nom « DOOM 64 (Kex) » ; classes Doom 64 compilées en mode Doom 64 seulement.
+
+**Ce qui a changé**
+- `wadsrc_extra/static/iwadinfo.txt` : entrée renommée « DOOM 64 (Kex) » (nom et ordre du sélecteur).
+- Les cinq fichiers de classes (`doom64base`, `doom64player`, `doom64decorations`, `doom64markers`,
+  `doom64items`) passent dans `wadsrc/static/filter/doom64/zscript/actors/doom64/`.
+  - Ils sont inclus par un second script du moteur, `filter/doom64/zscript.zs`.
+  - Les fichiers d'un filtre sont placés après les autres : ce script est compilé après `zscript.txt`,
+    avec les droits du moteur, et seulement pour l'IWAD Doom 64 (filtre `doom64` de
+    `Autoname = "doom64.kex"`).
+- Nouveau `zscript/actors/doom64/doom64shared.zs`, pour tous les jeux, sans nommer de classe Doom 64 :
+  - actions natives, poussée des dégâts, flashs de `PlayerPawn` ;
+  - nouveau virtuel `Inventory.D64RedFlash`, que `Doom64PowerStrength` redéfinit pour le rouge de la
+    furie ;
+  - `A_D64BarrelExplode` ne fait plus apparaître d'objet par défaut ; le tonneau Doom 64 passe
+    `Doom64BarrelExplosion`.
+  - Une extension (`extend class`) doit rester dans le même script que la classe étendue ; le code C++
+    appelle `D64FlashColor` pour tout joueur `D64PHYSICS`.
+- README : « DOOM 64 (Kex) » dans le sélecteur. Provenance, analyses et specs mises à jour.
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement ; `uzdoom.pk3` contient le filtre.
+- Doom 64 (Kex), MAP01 : mêmes messages qu'avant (21 avertissements, 10 erreurs de menu déjà connues).
+  - Furie : rouge 32 puis 29, 28… avec le compteur, comme à la 3.7c.
+  - Tonneau : explosion `Doom64BarrelExplosion`, 55 de dégâts au joueur, comme à la 3.5b.
+- **DOOM 64 CE** : démarre avec notre build et charge MAP01 « Staging Area » (capture) ; seul message,
+  `i_discordrpc` inconnu, qui vient de l'amont (cvar retirée dans `trunk`).
+  - Le `DOOM64.IWAD` du test a été produit par un script privé qui applique le patch BPS de CE au WAD
+    de Steam, sans exécuter les outils du mod. Il reste dans le scratchpad.
+- **Unseen Evil** + DOOM2.WAD : démarre, MAP01 (capture). Ses 4 erreurs non bloquantes viennent de
+  fichiers manquants du mod (brightmaps, matériaux).
+- Sélecteur : « DOOM 64 (Kex) » et le « DOOM 64 » de CE côte à côte, sans fenêtre d'erreur.
+- 40 cartes de l'IWAD (classes Doom 64 présentes) et 61 cartes de DOOM64RR sans erreur.
+- Non-régression : Doom, Doom II, Heretic, Hexen, Strife et Strife Veteran Edition sans erreur.
+- Script privé `check_mod_names.py` : aucune collision fatale.
+  - Il reste `Doom64ArmorBonus`, qui ne compte qu'en mode Doom 64, où Unseen Evil ne se joue pas.
+  - À relancer à chaque étape qui ajoute des noms globaux.
+- Remarque : le dernier jeu choisi dans le sélecteur est retenu par son nom (`defaultiwad`). Après le
+  renommage, le sélecteur ne présélectionne donc plus Doom 64 une première fois.
+
+- Test de l'utilisateur : validé (« Test OK », 06/12/2026).

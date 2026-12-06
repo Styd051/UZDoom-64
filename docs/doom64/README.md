@@ -22,7 +22,7 @@ S'il en manque un, le jeu refuse de démarrer et indique le fichier manquant.
 1456611261) sont trouvées automatiquement. Pour une autre boutique, ou pour une copie, il suffit
 de mettre les trois fichiers dans un des dossiers de recherche d'UZDoom (par exemple à côté de
 `uzdoom.exe`) ou d'ajouter leur dossier sous `[IWADSearch.Directories]` dans `uzdoom.ini`, puis de
-choisir « DOOM 64 » dans le sélecteur (ou de lancer `uzdoom -iwad <dossier>/DOOM64.WAD`).
+choisir « DOOM 64 (Kex) » dans le sélecteur (ou de lancer `uzdoom -iwad <dossier>/DOOM64.WAD`).
 
 **Sons** : les sons de `DOOM64.WAD` sont des fichiers WAV, décodés par la bibliothèque libsndfile
 (`sndfile.dll` sous Windows), livrée avec les versions officielles d'UZDoom. Pour une compilation

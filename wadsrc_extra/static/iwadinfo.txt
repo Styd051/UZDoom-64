@@ -275,7 +275,7 @@ IWad
 // DOOM 64 (Kex remaster, 2020). Must be checked before the Doom 2 entries, which only need MAP01.
 IWad
 {
-	Name = "DOOM 64"
+	Name = "DOOM 64 (Kex)"
 	Autoname = "doom64.kex"
 	Game = "Doom"
 	Config = "Doom64"
@@ -750,7 +750,7 @@ Order
 	"Final Doom: Plutonia Experiment: Unity Edition"
 	"Final Doom: Plutonia Experiment: KEX Edition"
 	// Doom 64
-	"DOOM 64"
+	"DOOM 64 (Kex)"
 	// Freedoom
 	"Freedoom: Phase 1" // Treated like "Doom" by the engine.
 	"Freedoom: Phase 2" // Treated like "Doom" by the engine.

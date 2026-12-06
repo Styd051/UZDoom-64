@@ -1,7 +1,8 @@
 /*
-** doom64base.zs
+** doom64shared.zs
 **
-** [UZDoom-64] Base classes of the DOOM 64 things.
+** [UZDoom-64] The DOOM 64 actions, thrust and screen flashes, available in
+** every game.
 **
 **---------------------------------------------------------------------------
 **
@@ -11,57 +12,17 @@
 **
 **---------------------------------------------------------------------------
 **
-** Checked in the Kex engine (game tic 14017f4c0, P_SetMobjState 140162af0,
-** thing table 1403e9540), DOOM64-RE (p_base.c, p_mobj.c, doominfo.c),
-** Doom64EX and DZDoom:
-** - D64PHYSICS: the Kex gravity (-2, then -0.75 per tic), thing collision,
-**   pickup reach and floor friction (src/playsim/p_mobj.cpp, p_map.cpp), and
-**   the damage thrust (D64ApplyKickback below);
-** - D64LATECALL: the Kex state timing (src/playsim/doom64/d64_mobj.cpp): one
-**   state change per tic, the action played once all the things have moved,
-**   a state of 0 tics lasting 1 tic, 0 or 1 tic less on the first death
-**   state;
-** - in the DOOM 64 thing table, the monsters fall (except the Cacodemon, the
-**   Lost Soul and the Pain Elemental), the missiles and the other things do
-**   not (except the floor fire of the Mother Demon).
+** The DOOM 64 classes (Doom64Monster, Doom64Player, the items...) are only
+** compiled in DOOM 64 mode (filter/doom64/zscript.zs): their sprites and sounds
+** only exist in DOOM64.WAD, and a mod made for another game may use the same
+** names (Doom 64: Unseen Evil has a Doom64ArmorBonus).
 **
-** Mods can inherit from these classes in ZScript or DECORATE, or set the two
-** flags on their own actors.
-**
-** The DOOM 64 actions are native (src/playsim/doom64/d64_enemy.cpp) and can be
-** used by any actor.
+** What is here does not name any of these classes, so that every game can use
+** it: the D64PHYSICS and D64LATECALL flags (src/scripting/thingdef_data.cpp),
+** the native actions (src/playsim/doom64/d64_enemy.cpp), the damage thrust and
+** the screen flashes of the Kex engine.
 **
 */
-
-class Doom64Monster : Actor
-{
-	Default
-	{
-		Monster;
-		+D64PHYSICS
-		+D64LATECALL
-	}
-}
-
-class Doom64Missile : Actor
-{
-	Default
-	{
-		Projectile;
-		+D64PHYSICS
-		+D64LATECALL
-	}
-}
-
-class Doom64Decoration : Actor
-{
-	Default
-	{
-		+NOGRAVITY
-		+D64PHYSICS
-		+D64LATECALL
-	}
-}
 
 extend class PlayerPawn
 {
@@ -82,7 +43,7 @@ extend class PlayerPawn
 	// - invulnerability: grey 128, blinking every 8 tics during the last 61;
 	// - BFG: green (step 3.14);
 	// - damage (twice the damage taken, at most 100, down by 1 per tic) or
-	//   berserk (its counter, at most 32): red, the greater of the two;
+	//   berserk (Inventory.D64RedFlash, at most 32): red, the greater of the two;
 	// - radiation suit: (0, 32, 4), blinking like the invulnerability;
 	// - pickups (4 each, down by 1 per tic): n = (count + 8) / 8, (10n, 10n, n).
 	clearscope Color D64FlashColor()
@@ -96,8 +57,11 @@ extend class PlayerPawn
 			return Color(255, 128, 128, 128);
 		}
 		int red = min(player.damagecount, 160);
-		let strength = Doom64PowerStrength(FindInventory("Doom64PowerStrength", true));
-		int berserk = strength != null && strength.Fade > 1 ? min(strength.Fade, 32) : 0;
+		int berserk = 0;
+		for (let item = Inv; item != null; item = item.Inv)
+		{
+			berserk = max(berserk, min(item.D64RedFlash(), 32));
+		}
 		if (red > 0 || berserk > 0)
 		{
 			return Color(255, max(red, berserk), 0, 0);
@@ -117,15 +81,27 @@ extend class PlayerPawn
 	}
 }
 
+extend class Inventory
+{
+	// Red that this item adds to the DOOM 64 screen flash of its owner
+	// (PlayerPawn.D64FlashColor), at most 32 counted. In the Kex engine, only the
+	// strength of the berserk does it (Doom64PowerStrength).
+	virtual clearscope int D64RedFlash()
+	{
+		return 0;
+	}
+}
+
 extend class Actor
 {
 	// Radius attack of the DOOM 64 explosions (Kex engine 140161360), from this
 	// thing on behalf of its target. Returns the number of things hurt.
 	native int A_D64Explode(int damage = 128);
 
-	// Barrel explosion (Kex engine 14015c900): death sound, explosion thing,
+	// Barrel explosion (Kex engine 14015c900): death sound, the explosion thing
+	// given (none by default; the barrel of DOOM 64 gives Doom64BarrelExplosion),
 	// radius attack of 128.
-	native void A_D64BarrelExplode(class<Actor> spawntype = "Doom64BarrelExplosion");
+	native void A_D64BarrelExplode(class<Actor> spawntype = null);
 
 	// Light factor of the light amplification visor (300 when picked up, then
 	// lowered by 4 per tic once it runs out; 0 without it). The DOOM 64 map

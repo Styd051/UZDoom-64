@@ -3,6 +3,19 @@
 Référence pour l'implémentation dans UZDoom-64. Unités : distances en unités de carte, vitesses par
 tic à **30 Hz**, `fixed` = virgule fixe 16.16. Marques de fiabilité : voir le [README](README.md).
 
+**Règle de référence** (rappelée par l'utilisateur le 06/12/2026) : **le moteur Doom 64 Kex est LA
+référence**. Elle couvre son exécutable analysé avec Ghidra (notes de comportement seulement), ses
+données et ses shaders. Le mode Doom 64 reproduit ce que fait Kex, même quand Kex diffère de la N64.
+
+| Source | Rôle |
+|---|---|
+| Kex | la référence : c'est elle qui décide |
+| DOOM64-RE (N64) | aide à lire le code de Kex, qui en descend ; base d'une option « comme la N64 » ; ne l'emporte jamais sur Kex |
+| Doom64EX, DZDoom | appui : formats, idées d'intégration dans un moteur GZDoom |
+| Mods (DOOM 64 CE, Unseen Evil, DOOM64RR…) | pas des références : tests de compatibilité seulement |
+
+Un point introuvable dans Kex est signalé avant de coder, avec un repli proposé.
+
 ---
 
 ## 1. Conteneur des cartes [données]

@@ -773,7 +773,7 @@ class Doom64ExplosiveBarrel : Doom64Decoration
 		BAR1 B 5;
 		BAR1 C 5;
 		BAR1 D 5;
-		BAR1 E 5 Bright A_D64BarrelExplode;
+		BAR1 E 5 Bright A_D64BarrelExplode("Doom64BarrelExplosion");
 		// Removed at the end of this frame, as in the Kex engine. UZDoom's option
 		// sv_barrelrespawn brings it back 30 seconds later instead.
 		TNT1 A 900 A_BarrelDestroy;

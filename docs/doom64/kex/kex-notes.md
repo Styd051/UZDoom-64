@@ -574,7 +574,7 @@ nouvelle action tout de suite, sans enchaîner les états à 0 tic. Le joueur fa
   ± 16, appliquée à tous les objets. **DZDoom** : règle de GZDoom 1.9.1 sans changement (dégâts
   × 12,5 × recul de l'arme / 100 / masse, au plus 32, chute en avant seulement sous 10 et pour un
   objet qui tombe).
-- UZDoom-64 (`D64ApplyKickback`, `doom64base.zs`) : règle de Kex pour les objets `D64PHYSICS`. Le
+- UZDoom-64 (`D64ApplyKickback`, `doom64shared.zs`) : règle de Kex pour les objets `D64PHYSICS`. Le
   « recul » de l'arme d'UZDoom (`Weapon.Kickback`, 100 par défaut, 0 pour la tronçonneuse) est
   gardé comme facteur. Écarts : pas de débordement (UZDoom n'applique aucune poussée au
   télé-écrasement) ; angle en virgule flottante au lieu de la table de 8 192 angles.
