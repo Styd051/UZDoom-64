@@ -876,6 +876,57 @@ nouvelle action tout de suite, sans enchaîner les états à 0 tic. Le joueur fa
 - **RE** : mêmes fonctions (sauf les gouttes de 9 à 12 et les côtés `BLANK`). **Doom64EX** : vise
   les monstres. **DZDoom** : IA de GZDoom.
 
+### Imp, missiles des monstres et impact en fin de tic (vérifiés à l'étape 3.9b)
+- **`A_TroopMelee`** (`14015b6e0`) : `A_FaceTarget`, puis, à portée de mêlée, son 38 et
+  `((P_Random & 7) + 1) × 3`.
+- **`A_TroopAttack`** (`14015b750`) : `A_FaceTarget`, puis l'attaque de missile `14015ab10` (direction
+  0 / 1 / 2 = 0, + 45°, − 45°), dont le tableau par type donne le missile, la hauteur au-dessus des
+  pieds et le décalage en avant :
+  - Mancubus : 69, 50 en avant ;
+  - Imp et Nightmare Imp : 64 ;
+  - Cacodemon : 46 ;
+  - Baron et Hell Knight : 48 ;
+  - Arachnotron : 28, 20 en avant, non visé ;
+  - Cyberdemon (et celui du titre) : 88, 45 en avant.
+- **`P_SpawnMissile`** (`1401639d0`) :
+  - le missile part du point donné, avec le son de départ joué par le missile ;
+  - il est visé vers la cible (ou suit l'angle du tireur), à ± 22° si la cible a `SHADOW` ;
+  - vitesse de la table ; × 2 et drapeau nightmare si le tireur est nightmare ; avec `-fast`, 20
+    pour l'Imp, le Baron et le Hell Knight, 25 pour le Cacodemon ;
+  - vitesse verticale vers le milieu de la hauteur de la cible, en distance / vitesse tics (au moins
+    1) ;
+  - s'il n'a pas de place au départ (`P_CheckPosition` seulement, sans avancer : `140164fe0`), il
+    explose aussitôt.
+- **Impact** :
+  - `P_XYMovement` (`1401538f0`, pas de 16 au plus) et `P_ZMovement` (`140153bb0`) ne font pas
+    exploser le missile qui touche ;
+  - ils mettent de côté son action (`+0xd8`) : impact `140162d00` contre un mur ou un objet, en
+    gardant l'objet touché ; explosion contre le sol ou un plafond ; suppression contre un plafond
+    de ciel, un mur de ciel plus bas que lui, ou une ligne à une face dont le milieu est `BLANK` ;
+  - après un impact du mouvement XY, ni mouvement vertical ni décompte ce tic ;
+  - la dernière passe du tic joue l'action.
+- **`140162d00`** :
+  - dégâts `((P_Random & 7) + 1) × dégâts` à l'objet touché (source : le tireur) ;
+  - fléchettes : sang ou puff et son 84 ;
+  - puis l'explosion.
+- **`P_ExplodeMissile`** (`140162bb0`) :
+  - état de mort, vitesses à 0, tics − `P_Random & 1`, plus missile ;
+  - arrête les sons venant du missile, puis joue son son de mort.
+- **Table** :
+  - Imp : santé 60, rayon 42, taille 94, vitesse 8, douleur 200 ; sons 30 (vue), 22, 43, 50 ;
+  - boule de l'Imp : rayon 6, taille 8, vitesse 10, dégâts 3, sons 91 (départ) et 12 (impact),
+    images `BAL1` ABC 4, puis DEFGHI 1, en pleine lumière.
+
+| Point | Kex | DOOM64-RE | Doom64EX | DZDoom (idées) |
+|---|---|---|---|---|
+| Griffe | se tourne, portée vue < 80, son 38, 3 à 24 | idem | ne se tourne pas | `A_CustomMeleeAttack` de GZDoom |
+| Départ de la boule | 64 au-dessus des pieds, visée, vers le milieu de la cible | idem | idem | `A_CustomMissile` 64 |
+| Son de départ | joué par la boule | joué par l'Imp | joué par la boule | GZDoom |
+| Vitesse | 10 ; 20 avec `-fast` ; × 2 nightmare | 10 | 10 ; × 2 nightmare | 10, `FastSpeed` 20 |
+| Départ bloqué | test de place, explosion | idem | essai de déplacement | GZDoom (avance d'une demi-vitesse) |
+| Impact | en fin de tic, ni mouvement vertical ni décompte | idem | appelé juste après le mouvement de l'objet | immédiat (GZDoom) |
+| Explosion | tics − (0 ou 1) | idem | idem | `-RANDOMIZE` |
+
 ### Flashs d'écran (`140197240`, vérifiés à l'étape 3.7c)
 - Couleur ajoutée par le shader de la scène à chaque pixel (`texel × couleur + flash`), puis la
   luminosité d'écran `r_brightness` s'applique aussi au flash. Valeur rangée en `1405415b8`, la

@@ -111,6 +111,21 @@ doom64/possessed/death2		SFX_073		// 41
 $random	doom64/possessed/death	{ doom64/possessed/death1 doom64/possessed/death2 }
 doom64/possessed/active		SFX_081		// 49
 
+// Imp
+doom64/imp/sight1			SFX_062		// 30
+doom64/imp/sight2			SFX_063		// 31
+$random	doom64/imp/sight		{ doom64/imp/sight1 doom64/imp/sight2 }
+doom64/imp/melee			SFX_070		// 38, claw
+$volume	doom64/imp/melee		0.724
+doom64/imp/fireball			SFX_123		// 91, launch of the fireball
+$volume	doom64/imp/fireball	0.901
+doom64/imp/impact			SFX_044		// 12, explosion of the fireball
+$volume	doom64/imp/impact		0.823
+doom64/imp/death1			SFX_075		// 43
+doom64/imp/death2			SFX_076		// 44
+$random	doom64/imp/death		{ doom64/imp/death1 doom64/imp/death2 }
+doom64/imp/active			SFX_082		// 50
+
 //===========================================================================
 //
 // Pickups (14015de30): Kex sound 24 for the items, the keys and the backpack,

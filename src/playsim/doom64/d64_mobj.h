@@ -17,6 +17,7 @@
 #pragma once
 
 class AActor;
+struct line_t;
 struct FLevelLocals;
 struct FMapThing;
 
@@ -29,6 +30,15 @@ bool D64_AdvanceState(AActor *mo);
 // Plays the actions and removals waiting for the end of the tic, after all the
 // thinkers have run. Called each tic by P_Ticker.
 void D64_RunLateCalls(FLevelLocals *Level);
+
+// Called where a missile hits something while it moves: for a D64LATECALL
+// missile, keeps the thing hit and makes the impact (damage, then explosion)
+// wait for the end of the tic, and returns true; otherwise returns false.
+bool D64_DeferMissileImpact(AActor *mo, AActor *hit);
+
+// The explosion of a DOOM 64 missile: P_ExplodeMissile, then its first image
+// shortened by 0 or 1 tic, as in the Kex engine.
+void D64_ExplodeMissile(AActor *mo, line_t *line, AActor *hit);
 
 // Vision pass of the Kex engine, before the things move: each living monster
 // with D64LATECALL on the last tic of its state checks whether it sees its

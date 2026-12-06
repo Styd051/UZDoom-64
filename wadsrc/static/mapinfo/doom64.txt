@@ -181,7 +181,7 @@ DoomEdNums
 	68 = Arachnotron
 	69 = Unknown		// hell knight (Doom sprite BOS2 missing)
 	71 = PainElemental
-	3001 = DoomImp
+	3001 = Doom64Imp
 	3002 = Demon
 	3003 = BaronOfHell
 	3004 = Doom64ZombieMan

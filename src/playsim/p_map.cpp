@@ -1677,7 +1677,11 @@ bool PIT_CheckThing(FMultiBlockThingsIterator &it, FMultiBlockThingsIterator::Ch
 			}
 		}
 
-		P_DoMissileDamage(tm.thing, thing);
+		// [UZDoom-64] A DOOM 64 missile hurts what it hit at the end of the tic (d64_mobj.cpp).
+		if (!(tm.thing->flags9 & MF9_D64LATECALL) || tm.thing->player != nullptr)
+		{
+			P_DoMissileDamage(tm.thing, thing);
+		}
 
 		if ((thing->flags7 & MF7_THRUREFLECT) && (thing->flags2 & MF2_REFLECTIVE) && (tm.thing->flags & MF_MISSILE))
 		{

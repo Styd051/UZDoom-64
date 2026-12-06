@@ -112,6 +112,16 @@ extend class Actor
 	native void A_D64FaceTarget();
 	native void A_D64PosAttack(class<Actor> pufftype = "BulletPuff");
 
+	// Attacks of the Kex engine:
+	// - A_D64MeleeAttack: turns to the target; in melee range (seen, under 80
+	//   units from the centre), the sound and (1 to 8) x damage (Imp: 3);
+	// - A_D64MissileAttack: the missile starts height units above the feet and
+	//   offset units ahead (turned by angle degrees), towards the target if aim
+	//   is set; it flies to the middle of the target's height, explodes at once
+	//   if it has no room, and (with D64LATECALL) hits at the end of the tic.
+	native void A_D64MeleeAttack(int damage = 3, sound hitsound = "");
+	native void A_D64MissileAttack(class<Actor> missiletype, double height = 64, double offset = 0, double angle = 0, bool aim = true);
+
 	// Death sound from the place of the thing, also for the bosses (Kex engine
 	// A_Scream; the random choice between the death sounds is in the SNDINFO).
 	void A_D64Scream()

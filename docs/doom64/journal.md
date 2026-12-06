@@ -2087,3 +2087,53 @@ GZDoom. Aucun de ces deux n'est retenu.
   - l'Imp et le Demon restent provisoires (3.9b, 3.9c).
 
 - Test de l'utilisateur : validé (« Test OK », 06/12/2026).
+
+### Étape 3.9b — Imp, missiles des monstres et impact en fin de tic (06/12/2026)
+
+**Règle rappelée par l'utilisateur** : à chaque étape, vérifier d'abord Kex et, dans le même temps,
+DOOM64-RE, Doom64EX et DZDoom, puis montrer la comparaison. Kex décide.
+
+**Vérifié dans les quatre moteurs** (notes Kex, « Imp, missiles des monstres et impact en fin de
+tic », avec le tableau comparatif) :
+- **Kex** : griffe `14015b6e0`, attaque de missile `14015b750` / `14015ab10`, `P_SpawnMissile`
+  `1401639d0`, impact mis de côté par les mouvements (`1401538f0`, `140153bb0`) et joué en fin de tic
+  (`140162d00`, `140162bb0`).
+- **RE** : identique, sauf le son de départ, joué par l'Imp.
+- **Doom64EX** : la griffe ne tourne pas l'Imp ; l'impact est appelé juste après le mouvement de
+  l'objet.
+- **DZDoom** : mêmes états et dégâts en DECORATE, avec l'impact immédiat de GZDoom (données GEC :
+  idées seulement).
+
+**Ce qui a changé**
+- **Moteur** : un missile `D64LATECALL` qui touche pendant son mouvement est mis en attente
+  (`D64_DeferMissileImpact`, drapeau interne `MF9_D64LATEIMPACT`).
+  - Points d'accroche dans `P_XYMovement`, au sol et au plafond de `P_ZMovement` ; arrêt du tic dans
+    `AActor::Tick`.
+  - Pas de dégâts au contact dans `PIT_CheckThing`.
+  - En fin de tic : dégâts à l'objet touché, puis explosion avec tics − 0 ou 1
+    (`D64_ExplodeMissile`).
+  - Contre une ligne à une face au milieu `BLANK`, le missile disparaît. `Doom64BlankSides` garde
+    maintenant les trois textures séparément.
+- **Natifs exportés** : `A_D64MeleeAttack` (griffe, morsure, coups) et `A_D64MissileAttack`
+  (hauteur, décalage, angle, visée), sur `D64_SpawnMissile` (`P_SpawnMissile` de Kex).
+- **`Doom64Missile`** : `+BLOODLESSIMPACT`, pas de sang d'UZDoom sur les murs.
+- **`Doom64Imp` (3001) et `Doom64ImpBall`**, avec leurs sons (facteurs de volume de Kex).
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement.
+- Mini-mod de test (scratchpad), MAP01 :
+  - **Boule de feu** :
+    - elle part 64 unités au-dessus des pieds de l'Imp, vitesse 10, et monte de 1,23 par tic vers le
+      milieu du joueur ;
+    - au contact, elle s'arrête : dégâts (−9) et explosion en fin de tic, images D à I d'un tic ;
+    - contre un mur, elle explose sans dégâts, sans décompte au tic du choc.
+  - **Griffe** : −3 puis −24 ; le joueur est repoussé, l'Imp le poursuit.
+- 40 cartes : mêmes 7 794 objets, dont les 206 Imps ; 61 cartes de DOOM64RR ; 4 cartes jouées 900
+  tics sans erreur.
+- Non-régression : les 5 jeux pendant 300 tics, avec leurs propres missiles ; DOOM 64 CE et Unseen
+  Evil ; sélecteur ; aucune collision de noms.
+- **Écart restant** : le mouvement d'UZDoom avance par pas de « rayon − 1 » (5 unités pour la boule),
+  Kex par pas de 16 au plus. Au choc, la boule peut être 5 unités plus loin que dans Kex. Ce point
+  est à reprendre avec les collisions (étape BLOCKMAP).
+
+- Test de l'utilisateur : validé (« Test OK », 06/12/2026).

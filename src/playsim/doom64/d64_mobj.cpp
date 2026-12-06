@@ -45,11 +45,15 @@
 **
 */
 
+#include <algorithm>
+
 #include "actor.h"
 #include "info.h"
 #include "doomdata.h"
 #include "g_levellocals.h"
 #include "printf.h"
+#include "p_local.h"
+#include "m_random.h"
 
 #include "d64_defs.h"
 #include "d64_mobj.h"
@@ -98,6 +102,68 @@ bool D64_AdvanceState(AActor *mo)
 
 //==========================================================================
 //
+// D64_DeferMissileImpact
+//
+// Kex engine (P_XYMovement 1401538f0, P_ZMovement 140153bb0, the game tic
+// 14017f4c0): a missile that hits something while it moves does not explode
+// there. The thing it hit is kept (DOOM64-RE and the Kex engine keep it in
+// the same pointer as the seeker missiles' target, here tracer), and its
+// impact waits for the end of the tic (D64_RunLateCalls): damage, then
+// explosion. After a hit in its XY move, it neither moves vertically nor
+// counts its tics this tic (AActor::Tick). Against a one-sided line with a
+// BLANK middle texture, it vanishes at the end of the tic instead.
+//
+//==========================================================================
+
+bool D64_DeferMissileImpact(AActor *mo, AActor *hit)
+{
+	if (!(mo->flags9 & MF9_D64LATECALL) || mo->player != nullptr)
+	{
+		return false;
+	}
+
+	const line_t *line = mo->BlockingLine;
+	if (hit == nullptr && line != nullptr && line->sidedef[1] == nullptr && line->sidedef[0] != nullptr)
+	{
+		const unsigned side = line->sidedef[0]->Index();
+		auto &blank = mo->Level->Doom64BlankSides;
+		if (side < blank.Size() && (blank[side] & 4))
+		{
+			mo->flags9 |= MF9_D64LATEREMOVE;
+			D64_AddLateCall(mo);
+			return true;
+		}
+	}
+
+	mo->tracer = hit;
+	mo->flags9 |= MF9_D64LATEIMPACT;
+	D64_AddLateCall(mo);
+	return true;
+}
+
+//==========================================================================
+//
+// D64_ExplodeMissile
+//
+// The explosion of the Kex engine (P_ExplodeMissile 140162bb0): UZDoom's
+// explosion (death state, stopped, no longer a missile, death sound on the
+// channel of its flying sound), then its first image shortened by 0 or 1 tic.
+//
+//==========================================================================
+
+static FRandom pr_d64explode("D64ExplodeMissile");
+
+void D64_ExplodeMissile(AActor *mo, line_t *line, AActor *hit)
+{
+	P_ExplodeMissile(mo, line, hit);
+	if (!(mo->ObjectFlags & OF_EuthanizeMe) && mo->tics > 0)
+	{
+		mo->tics = std::max(1, mo->tics - (pr_d64explode() & 1));
+	}
+}
+
+//==========================================================================
+//
 // D64_RunLateCalls
 //
 // In the order the things thought, which is the order of the Kex engine's
@@ -121,6 +187,22 @@ void D64_RunLateCalls(FLevelLocals *Level)
 		{
 			mo->flags9 &= ~MF9_D64LATEREMOVE;
 			mo->Destroy();
+			continue;
+		}
+
+		if (mo->flags9 & MF9_D64LATEIMPACT)
+		{
+			// A missile that hit something: damage to the thing hit, then explosion.
+			mo->flags9 &= ~(MF9_D64LATEIMPACT | MF9_D64LATEACTION);
+			AActor *hit = mo->tracer;
+			if (hit != nullptr && !(hit->ObjectFlags & OF_EuthanizeMe))
+			{
+				P_DoMissileDamage(mo, hit);
+			}
+			if (!(mo->ObjectFlags & OF_EuthanizeMe))
+			{
+				D64_ExplodeMissile(mo, hit != nullptr ? nullptr : mo->BlockingLine, hit);
+			}
 			continue;
 		}
 

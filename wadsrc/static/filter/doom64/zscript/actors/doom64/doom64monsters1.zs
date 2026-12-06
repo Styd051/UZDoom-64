@@ -1,8 +1,8 @@
 /*
 ** doom64monsters1.zs
 **
-** [UZDoom-64] DOOM 64 monsters (1): the Zombieman, the bullet puff and the
-** blood.
+** [UZDoom-64] DOOM 64 monsters (1): the Zombieman, the Imp and its fireball,
+** the bullet puff and the blood.
 **
 **---------------------------------------------------------------------------
 **
@@ -74,6 +74,95 @@ class Doom64ZombieMan : Doom64Monster
 		POSS PQRS 5;
 		POSS T 5;	// the death trigger comes with step 3.15
 		POSS U -1;
+		Stop;
+	}
+}
+
+// 3001, MT_IMP1: 60 health, radius 42, height 94, speed 8, pain 200 in 256;
+// claw (3 to 24) and fireball (from 64 units above its feet). Kex engine
+// A_TroopMelee 14015b6e0, A_TroopAttack 14015b750.
+class Doom64Imp : Doom64Monster
+{
+	Default
+	{
+		Health 60;
+		Radius 42;
+		Height 94;
+		Mass 100;
+		Speed 8;
+		PainChance 200;
+		SeeSound "doom64/imp/sight";
+		PainSound "doom64/monster/pain";
+		DeathSound "doom64/imp/death";
+		ActiveSound "doom64/imp/active";
+		Obituary "$OB_IMP";
+		HitObituary "$OB_IMPHIT";
+		Tag "$FN_IMP";
+	}
+	States
+	{
+	Spawn:
+		TROO AB 10 A_D64Look;
+		Loop;
+	See:
+		TROO AABBCCDD 3 A_D64Chase;
+		Loop;
+	Melee:
+		TROO EF 8 A_D64FaceTarget;
+		TROO G 6 A_D64MeleeAttack(3, "doom64/imp/melee");
+		Goto See;
+	Missile:
+		TROO IJ 8 A_D64FaceTarget;
+		TROO K 6
+		{
+			A_D64FaceTarget();
+			A_D64MissileAttack("Doom64ImpBall", 64);
+		}
+		Goto See;
+	Pain:
+		TROO H 2;
+		TROO H 2 A_Pain;
+		Goto See;
+	Death:
+		TROO L 8;
+		TROO M 8 A_D64Scream;
+		TROO N 6 A_D64Fall;
+		TROO O 6;	// the death trigger comes with step 3.15
+		TROO P -1;
+		Stop;
+	XDeath:
+		TROO Q 5;
+		TROO R 5 A_XScream;
+		TROO S 5;
+		TROO T 5 A_D64Fall;
+		TROO UV 5;
+		TROO W 5;	// the death trigger comes with step 3.15
+		TROO X -1;
+		Stop;
+	}
+}
+
+// MT_PROJ_IMP1: radius 6, height 8, speed 10 (20 with fast monsters), damage
+// (1 to 8) x 3; full bright.
+class Doom64ImpBall : Doom64Missile
+{
+	Default
+	{
+		Radius 6;
+		Height 8;
+		Speed 10;
+		FastSpeed 20;
+		Damage 3;
+		SeeSound "doom64/imp/fireball";
+		DeathSound "doom64/imp/impact";
+	}
+	States
+	{
+	Spawn:
+		BAL1 ABC 4 Bright;
+		Loop;
+	Death:
+		BAL1 DEFGHI 1 Bright;
 		Stop;
 	}
 }

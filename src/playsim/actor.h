@@ -442,6 +442,7 @@ enum ActorFlag9
 	MF9_COMPATSOULCOUNT			= 0x00000200,	// Lost Soul monster counting is governed by compat_nocountlost
 
 	// [UZDoom-64] DOOM 64 flags at the top of the word, away from the flags UZDoom adds from the bottom
+	MF9_D64LATEIMPACT			= 0x04000000,	// [UZDoom-64] Internal: a missile hit something; damage and explosion wait for the end of the tic (D64LATECALL)
 	MF9_D64SEETARGET			= 0x08000000,	// [UZDoom-64] Internal: the target was in sight at the last vision pass (D64LATECALL monsters)
 	MF9_D64LATEREMOVE			= 0x10000000,	// [UZDoom-64] Internal: removal waiting for the end of the tic (D64LATECALL)
 	MF9_D64LATEACTION			= 0x20000000,	// [UZDoom-64] Internal: action of the new state waiting for the end of the tic (D64LATECALL)

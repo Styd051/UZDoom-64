@@ -68,6 +68,8 @@ class Doom64Monster : Actor
 	}
 }
 
+// The DOOM 64 missiles hit at the end of the tic (D64LATECALL: damage, then
+// explosion, d64_mobj.cpp) and leave no blood on the walls behind what they hit.
 class Doom64Missile : Actor
 {
 	Default
@@ -75,6 +77,7 @@ class Doom64Missile : Actor
 		Projectile;
 		+D64PHYSICS
 		+D64LATECALL
+		+BLOODLESSIMPACT
 	}
 }
 

@@ -430,6 +430,14 @@ Specials de secteur présents dans les cartes Kex : 1, 2, 3, 8, 9, 11, 13, 17, 1
   - UZDoom-64 : Zombieman (`A_D64PosAttack`, 3 à 24, ± 22°, 2048) ; les armes du joueur en 3.13.
 - Mort [Ghidra] : objets lâchés à la mort, au sol, sans tomber ensuite (UZDoom : quand le cadavre
   cesse de bloquer) ; seuil de changement de cible 90 (Doom 100).
+- **Missiles des monstres** [Ghidra] (étape 3.9b, `A_D64MissileAttack`, `d64_mobj.cpp`) :
+  - départ à une hauteur fixe au-dessus des pieds (Imp 64), visé vers le milieu de la cible ;
+  - son de départ joué par le missile ;
+  - explosion aussitôt s'il n'a pas de place ;
+  - **impact en fin de tic** : dégâts `(1 à 8) × dégâts` à l'objet touché, puis explosion
+    (tics − 0 ou 1) ; ni mouvement vertical ni décompte le tic du choc ;
+  - disparition contre une ligne à une face au milieu `BLANK`.
+  - Imp : griffe 3 à 24 à portée de mêlée, boule vitesse 10 (20 avec `-fast`), dégâts 3.
 - Marqueurs : 0 caméra, 14 destination de téléport, 2050 lanceur de fléchettes, 89 déclencheur
   invisible, 90 marqueur laser.
 - Décorations et restes [RE] [Ghidra] : 42 types (34, 1003-1051, 2051, 24).

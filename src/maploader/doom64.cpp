@@ -410,12 +410,13 @@ void MapLoader::LoadDoom64SideDefs(MapData *map)
 		sd->SetTexture(side_t::mid, D64Texture(LittleShort(msd->midtexture)));
 
 		// The Kex engine leaves no bullet puff on a side that has BLANK in any of
-		// its three textures (PTR_ShootTraverse 140179640); the renderer loses
-		// part of this information, so it is kept here.
-		Level->Doom64BlankSides[i] =
-			Doom64Textures.FindHash(LittleShort(msd->toptexture)) == D64_TEX_BLANK ||
-			Doom64Textures.FindHash(LittleShort(msd->bottomtexture)) == D64_TEX_BLANK ||
-			Doom64Textures.FindHash(LittleShort(msd->midtexture)) == D64_TEX_BLANK;
+		// its three textures (PTR_ShootTraverse 140179640), and a missile vanishes
+		// against a one-sided line with a BLANK middle (P_XYMovement 1401538f0);
+		// the renderer loses part of this information, so it is kept here.
+		Level->Doom64BlankSides[i] = uint8_t(
+			(Doom64Textures.FindHash(LittleShort(msd->toptexture)) == D64_TEX_BLANK ? 1 : 0) |
+			(Doom64Textures.FindHash(LittleShort(msd->bottomtexture)) == D64_TEX_BLANK ? 2 : 0) |
+			(Doom64Textures.FindHash(LittleShort(msd->midtexture)) == D64_TEX_BLANK ? 4 : 0));
 	}
 }
 

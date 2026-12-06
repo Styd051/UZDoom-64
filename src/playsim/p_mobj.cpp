@@ -2811,6 +2811,11 @@ static double P_XYMovement (AActor *mo, DVector2 scroll)
 				{
 					P_ProjectileHitPlane(mo, SECPART_Floor);
 				}
+				// [UZDoom-64] A DOOM 64 missile explodes at the end of the tic.
+				if (!onsky && D64_DeferMissileImpact(mo, BlockingMobj))
+				{
+					return Oldfloorz;
+				}
 				P_ExplodeMissile (mo, mo->BlockingLine, BlockingMobj, onsky);
 				return Oldfloorz;
 			}
@@ -3154,6 +3159,10 @@ static void P_ZMovement (AActor *mo, double oldfloorz)
 					P_HitFloor (mo);
 					// hit floor: direct damage callback
 					P_ProjectileHitPlane(mo, SECPART_Floor);
+					if (!onsky && D64_DeferMissileImpact(mo, nullptr))	// [UZDoom-64]
+					{
+						return;
+					}
 					P_ExplodeMissile (mo, NULL, NULL, onsky);
 					return;
 				}
@@ -3270,6 +3279,10 @@ static void P_ZMovement (AActor *mo, double oldfloorz)
 				}
 				// hit ceiling: direct damage callback
 				P_ProjectileHitPlane(mo, SECPART_Ceiling);
+				if (!onsky && D64_DeferMissileImpact(mo, nullptr))	// [UZDoom-64]
+				{
+					return;
+				}
 				P_ExplodeMissile (mo, NULL, NULL, onsky);
 				return;
 			}
@@ -5048,6 +5061,12 @@ void AActor::Tick ()
 		double oldfloorz = P_XYMovement (this, cumm);
 		if (ObjectFlags & OF_EuthanizeMe)
 		{ // actor was destroyed
+			return;
+		}
+		if (flags9 & (MF9_D64LATEIMPACT | MF9_D64LATEREMOVE))
+		{
+			// [UZDoom-64] A DOOM 64 missile hit something: no vertical move and no
+			// countdown this tic, its impact waits for the end of the tic (Kex engine).
 			return;
 		}
 		// [ZZ] trigger hit floor/hit ceiling actions from XY movement

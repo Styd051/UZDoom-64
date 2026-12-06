@@ -834,3 +834,134 @@ DEFINE_ACTION_FUNCTION(AActor, A_D64PosAttack)
 	D64_LineAttack(self, angle, MISSILERANGE, damage, pufftype);
 	return 0;
 }
+
+//==========================================================================
+//
+// A_D64MeleeAttack
+//
+// Melee attacks of the Kex engine (A_TroopMelee 14015b6e0; A_SargAttack and
+// A_BruisAttack follow the same pattern): turn to the target, then, if it is
+// in melee range (seen, under 80 units from the centre), the sound and
+// ((P_Random & 7) + 1) x damage. DOOM64-RE: the same; Doom64EX does not turn.
+//
+//==========================================================================
+
+static FRandom pr_d64melee("D64MeleeAttack");
+
+DEFINE_ACTION_FUNCTION(AActor, A_D64MeleeAttack)
+{
+	PARAM_SELF_PROLOGUE(AActor);
+	PARAM_INT(damage);
+	PARAM_SOUND(hitsound);
+
+	if (self->target == nullptr)
+	{
+		return 0;
+	}
+	D64_FaceTarget(self);
+	if (D64_CheckMeleeRange(self))
+	{
+		if (hitsound.isvalid())
+		{
+			S_Sound(self, CHAN_WEAPON, 0, hitsound, 1, ATTN_NORM);
+		}
+		P_DamageMobj(self->target, self, self, ((pr_d64melee() & 7) + 1) * damage, NAME_Melee);
+	}
+	return 0;
+}
+
+//==========================================================================
+//
+// D64_SpawnMissile
+//
+// P_SpawnMissile of the Kex engine (1401639d0), which is that of DOOM64-RE
+// with the launch sound from the missile (DOOM64-RE: from the monster), like
+// Doom64EX:
+// - the missile starts offset from its source, height above its feet;
+// - it flies towards dest when aim is set (else the source's angle), up to 22
+//   degrees off if dest is invisible (SHADOW);
+// - its speed is its own (FastSpeed with fast monsters: -fast in the Kex
+//   engine, 20 for the Imp's fireball);
+// - its vertical speed brings it to the middle of dest's height after
+//   distance / speed tics (at least 1);
+// - if it has no room where it starts, it explodes at once.
+//
+//==========================================================================
+
+static FRandom pr_d64missile("D64SpawnMissile");
+
+static AActor *D64_SpawnMissile(AActor *source, AActor *dest, PClassActor *type, double xoffs, double yoffs, double height, bool aim)
+{
+	if (type == nullptr)
+	{
+		return nullptr;
+	}
+	const DVector3 pos(source->X() + xoffs, source->Y() + yoffs, source->Z() + height);
+	AActor *th = Spawn(source->Level, type, pos, ALLOW_REPLACE);
+	if (th == nullptr)
+	{
+		return nullptr;
+	}
+	if (th->SeeSound.isvalid())
+	{
+		S_Sound(th, CHAN_VOICE, 0, th->SeeSound, 1, ATTN_NORM);
+	}
+	th->target = source;
+
+	DAngle an = (aim && dest != nullptr) ? (dest->Pos().XY() - pos.XY()).Angle() : source->Angles.Yaw;
+	if (dest != nullptr && (dest->flags & MF_SHADOW))
+	{
+		const int r1 = pr_d64missile();
+		const int r2 = pr_d64missile();
+		an += DAngle::fromBam(unsigned(r2 - r1) << 20);
+	}
+	th->Angles.Yaw = an;
+	const double speed = th->Speed;
+	th->Vel = DVector3(an.ToVector(speed), 0);
+
+	if (dest != nullptr && speed > 0)
+	{
+		const DVector2 d = dest->Pos().XY() - pos.XY();
+		const double ax = fabs(d.X), ay = fabs(d.Y);
+		const double dist = ax + ay - std::min(ax, ay) / 2;
+		const double tics = std::max(1., floor(dist / speed));
+		th->Vel.Z = (dest->Z() + dest->Height / 2 - pos.Z) / tics;
+	}
+
+	if (!P_TestMobjLocation(th))
+	{
+		D64_ExplodeMissile(th, th->BlockingLine, th->BlockingMobj);
+	}
+	return th;
+}
+
+//==========================================================================
+//
+// A_D64MissileAttack
+//
+// The missile attack of the Kex engine (14015ab10, called by A_TroopAttack,
+// A_HeadAttack, A_BruisAttack...): the missile given starts height units above
+// the monster's feet and offset units ahead of it (turned by angle degrees,
+// for the Mancubus' sides), towards its target when aim is set. The values of
+// the Kex engine: Imp 64; Cacodemon 46; Baron and Hell Knight 48; Mancubus 69,
+// 50 ahead; Arachnotron 28, 20 ahead, not aimed; Cyberdemon 88, 45 ahead.
+//
+//==========================================================================
+
+DEFINE_ACTION_FUNCTION(AActor, A_D64MissileAttack)
+{
+	PARAM_SELF_PROLOGUE(AActor);
+	PARAM_CLASS(missiletype, AActor);
+	PARAM_FLOAT(height);
+	PARAM_FLOAT(offset);
+	PARAM_ANGLE(angle);
+	PARAM_BOOL(aim);
+
+	if (self->target == nullptr)
+	{
+		return 0;
+	}
+	const DVector2 offs = (self->Angles.Yaw + angle).ToVector(offset);
+	D64_SpawnMissile(self, self->target, missiletype, offs.X, offs.Y, height, aim);
+	return 0;
+}
