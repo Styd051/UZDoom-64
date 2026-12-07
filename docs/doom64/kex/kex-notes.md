@@ -956,6 +956,38 @@ nouvelle action tout de suite, sans enchaîner les états à 0 tic. Le joueur fa
 | Mort | chute à l'image L (rien n'est lâché), déclencheur à M | idem | idem | `A_NoBlocking`, ACS | `A_NoBlocking` | `A_NoBlocking` |
 | Mode rapide | `-fast` seul : états 46-58 ÷ 2 (au moins 1), Demon et Spectre ; réaction 0 | N64 : aucun ; ajout GEC : nightmare = morsure 4 tics, vitesse 17 | `-fast` ou nightmare : états 44-58 (attente comprise) ÷ 2 sauf 1 tic ; réaction 0 en nightmare seulement | pas de mode rapide | course, E, F et douleur rapides, mais pas G | course, morsure et douleur rapides |
 
+### Sergent, Nightmare Imp et Spectre (vérifiés à l'étape 3.10a)
+- **Sergent** (9, type 8) : santé 30, rayon 32, taille 87, vitesse 8, douleur 170, palette 1
+  (`POS1`) ; sons 28 (vue, tirée au hasard avec 27), 22, 41 (mort, avec 40), 49 ; attente A B
+  10 tics, course AABBCCDD 3 tics, tir E 10 (`A_FaceTarget`), F 10 (`A_SPosAttack`), E 10 ;
+  douleur G 3, G 3 ; mort et éclatement comme le Zombieman. `P_KillMobj` lâche un fusil (type 84,
+  marqué « lâché »).
+- **`A_SPosAttack`** (`14015b430`) : son 2 (`SFX_034`, facteur 0,557) joué par le Sergent,
+  `A_FaceTarget`, puis 3 plombs : angle + (premier tirage − second) × 2^20 (l'inverse du
+  Zombieman), dégâts `(P_Random % 5 + 1) × 3` (3 à 15), portée 2048, tir de Kex.
+- **Nightmare Imp** (3007, type 10) : l'Imp (mêmes états, sons, griffe et `A_TroopAttack`) avec
+  santé 60, vitesse 16, douleur 128, palette 1 (`TRO1`), opacité 180 et `SHADOW` (`0x40000000`) ;
+  sa boule (type 30) : vitesse 20, opacité 100, `BAL3` ABC 4 tics puis DEFGHI 2 tics en pleine
+  lumière, dégâts 3, sons 91 / 12. `-fast` ne la change pas (seulement les types 29, 31, 32, 33).
+- **Spectre** (58, type 5) : le Demon avec un rayon de 50, la palette 1 (`SAR1`) et quatre états
+  d'entrée de 1 tic : 65 (vue, avant la course), 66 (morsure), 67 (douleur) avec `A_FadeOut`
+  (`14015c7d0`), 68 (mort) avec `A_FadeIn` (`14015c7e0`). Opacité de départ 255 : il est
+  **opaque tant qu'il attend**.
+- **`A_FadeOut` / `A_FadeIn`** : appel de `140164140(objet, −8, 48, 0)` / `(objet, 8, 255, 0)`,
+  sans condition ; elle crée un `kexDoomThinkerMobjFade` (pas, opacité visée, drapeaux à poser à la
+  fin). Son tic (`140164040`) : si l'opacité vaut celle visée, fin ; sinon le pas ; en montée,
+  arrivée → opacité visée, drapeaux posés, fin ; en descente, arrivée → opacité visée, objet retiré
+  si elle vaut 0 (et compte ajusté), fin. Chaque appel crée son fondu : deux fondus de même sens
+  s'ajoutent, et un fondu montant lancé pendant un fondu descendant l'annule.
+
+| Point | Kex | DOOM64-RE | Doom64EX | DZDoom (idées) | DOOM 64 CE (indicatif) | Unseen Evil (indicatif) |
+|---|---|---|---|---|---|---|
+| Tir du Sergent | 3 plombs de 3 à 15, sans visée verticale | idem | plombs visés en hauteur | `A_CustomBulletAttack` | — | `A_SPosAttack` de Doom |
+| Nightmare Imp | vitesse 16, opacité 180, `SHADOW` | idem | idem | opacité 180, sans `SHADOW` | opacité 180, sans `SHADOW` | opacité 180, sprite à part |
+| Sa boule avec `-fast` | 20 (inchangée) | — | 35 | 40 | 35 | 20 × réglage du mod |
+| Spectre en attente | opaque | opaque | opaque | opaque | opaque, puis vers 0,19 | opaque, puis vers 0,2 |
+| Fondu du Spectre | − 8 jusqu'à 48 à chaque vue, morsure et douleur ; + 8 à la mort ; fondus cumulés | seulement s'il est opaque, avec `SHADOW` ; la mort repart de 48 | comme Kex | `A_FadeTo` de GZDoom | une seule cible de fondu, mise à l'échelle de 35 Hz | ± 0,025 par tic selon l'état (opaque en attente et mort) |
+
 ### Flashs d'écran (`140197240`, vérifiés à l'étape 3.7c)
 - Couleur ajoutée par le shader de la scène à chaque pixel (`texel × couleur + flash`), puis la
   luminosité d'écran `r_brightness` s'applique aussi au flash. Valeur rangée en `1405415b8`, la

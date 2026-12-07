@@ -2208,3 +2208,69 @@ tic », avec le tableau comparatif) :
   - aucune collision de noms (95 classes Doom 64).
 
 - Test de l'utilisateur : validé (« Test OK », 07/12/2026).
+
+### Étape 3.10 — Six monstres : vérification et découpage (07/12/2026)
+
+**Lu dans les tables de Kex** (`kexmobj.py` du scratchpad : fiches et suites d'états avec leurs
+actions) : Sergent (9), Spectre (58), Nightmare Imp (3007), Cacodemon (3005), Lost Soul (3006),
+Pain Elemental (71), avec 25 états à action. C'est trop pour une étape ; découpage :
+- **3.10a** : les variantes de monstres déjà faits. Le Sergent (tir à trois plombs), le Nightmare
+  Imp (l'Imp plus rapide, translucide, avec sa boule) et le Spectre (le Demon avec ses fondus).
+- **3.10b** : les monstres volants. Le Cacodemon (vol, boule), le Lost Soul (charge) et le Pain
+  Elemental (âmes lancées, mort qui s'efface).
+
+### Étape 3.10a — Sergent, Nightmare Imp et Spectre (07/12/2026)
+
+**Vérifié dans les six sources** (notes Kex, « Sergent, Nightmare Imp et Spectre », avec le
+tableau) :
+- **Kex** :
+  - `A_SPosAttack` `14015b430` : son 2, 3 plombs de 3 à 15 ;
+  - le Sergent lâche un fusil (`P_KillMobj` `14015ea20`) ;
+  - attaque de missile `14015ab10` : la boule du Nightmare Imp, type 30, à 64 ;
+  - fondus du Spectre `14015c7d0` / `14015c7e0`, absents de l'export Ghidra et décodés à la main :
+    ils appellent `140164140`, qui crée un fondu `kexDoomThinkerMobjFade` (tic en `140164040`).
+- **RE** : mêmes valeurs. Le fondu sortant ne part que d'un Spectre opaque et pose `SHADOW` ; le
+  fondu entrant repart de 48.
+- **Doom64EX** : fondus comme Kex ; les plombs du Sergent sont visés en hauteur ; la boule du
+  Nightmare Imp passe à 35 avec `-fast`.
+- **DZDoom** : boule à 40 avec `-fast`, Nightmare Imp sans `SHADOW`, fondus de GZDoom (idées
+  seulement).
+- **CE et Unseen Evil** (indicatif) : Nightmare Imp sans `SHADOW`. Leur Spectre est opaque en
+  attente, comme dans Kex, puis devient plus transparent (0,19 ou 0,2) avec leurs propres fondus.
+
+**Ce qui a changé**
+- **`A_D64SPosAttack`** (`d64_enemy.cpp`) : le tir du Sergent de Kex.
+- **`A_D64Fade(amount, alpha)`** et la classe **`Doom64MobjFade`** (`doom64shared.zs`, utilisables
+  dans tous les jeux) : le fondu de Kex.
+  - Il agit sur l'opacité sur 255, au pas donné, chaque tic.
+  - Un objet effacé jusqu'à 0 est retiré.
+  - Chaque appel crée son propre fondu, comme dans Kex.
+- **`doom64monsters2.zs`** (classes du mode Doom 64) :
+  - `Doom64ShotgunGuy` (9, sprites `POS1`) ;
+  - `Doom64NightmareImp` (3007, `TRO1`, opacité 180, `SHADOW`) et `Doom64NightmareImpBall` ;
+  - `Doom64Spectre` (58, `SAR1`, dérivé de `Doom64Demon`).
+- Son du fusil du Sergent ; numéros 9, 58 et 3007.
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement.
+- Mini-mod de test (scratchpad), MAP01, sous la plateforme de départ :
+  - **Sergent** : E 10, F 10 avec les trois plombs (un touche : −3 et 3 gouttes ; deux puffs sur
+    le mur derrière le joueur), E 10. Il lâche un fusil à sa mort.
+  - **Nightmare Imp** : opacité 180, pas de 16. Boule à 20 (opacité 100), aussi avec `-fast`.
+    Temps de réaction 0 avec `-fast`.
+  - **Spectre** :
+    - opaque en attente (B, D) ;
+    - au réveil, −8 par tic jusqu'à 48 (26 tics) ;
+    - morsure lancée à 48 : rien ne change ;
+    - à sa mort, +8 par tic jusqu'à 255 ;
+    - une douleur pendant le fondu ajoute un second fondu (−16 par tic), comme dans Kex.
+- 40 cartes : mêmes 7 793 objets, dont 243 Sergents, 228 Nightmare Imps et 54 Spectres. Il reste
+  135 objets provisoires « Unknown » au lieu de 606. 61 cartes de DOOM64RR ; 4 cartes jouées
+  900 tics sans erreur.
+- Non-régression :
+  - les 5 jeux pendant 300 tics, plus Doom II avec `-fast` ;
+  - DOOM 64 CE et Unseen Evil ;
+  - sélecteur ;
+  - aucune collision de noms (37 noms globaux, dont `Doom64MobjFade`).
+
+- Test de l'utilisateur : validé (« Test OK », 07/12/2026).

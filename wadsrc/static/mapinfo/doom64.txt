@@ -174,9 +174,9 @@ skill hard
 DoomEdNums
 {
 	// Monsters
-	9 = Unknown			// shotgun guy (Doom sprite SPOS missing)
+	9 = Doom64ShotgunGuy
 	16 = Cyberdemon
-	58 = Spectre
+	58 = Doom64Spectre
 	67 = Fatso			// mancubus
 	68 = Arachnotron
 	69 = Unknown		// hell knight (Doom sprite BOS2 missing)
@@ -187,7 +187,7 @@ DoomEdNums
 	3004 = Doom64ZombieMan
 	3005 = Cacodemon
 	3006 = LostSoul
-	3007 = Unknown		// nightmare imp
+	3007 = Doom64NightmareImp
 	3008 = Unknown		// marine bot 1
 	3009 = Unknown		// marine bot 2
 	3010 = Unknown		// marine bot 3

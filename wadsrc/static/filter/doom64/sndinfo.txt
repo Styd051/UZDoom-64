@@ -115,6 +115,10 @@ doom64/possessed/death2		SFX_073		// 41
 $random	doom64/possessed/death	{ doom64/possessed/death1 doom64/possessed/death2 }
 doom64/possessed/active		SFX_081		// 49
 
+// Shotgun guy: the sounds of the Zombieman, and the shotgun played by its attack
+doom64/shotguy/attack		SFX_034		// 2, also the shotgun
+$volume	doom64/shotguy/attack	0.557
+
 // Imp
 doom64/imp/sight1			SFX_062		// 30
 doom64/imp/sight2			SFX_063		// 31

@@ -440,6 +440,13 @@ Specials de secteur présents dans les cartes Kex : 1, 2, 3, 8, 9, 11, 13, 17, 1
   - Imp : griffe 3 à 24 à portée de mêlée, boule vitesse 10 (20 avec `-fast`), dégâts 3.
 - **Demon** [Ghidra] (étape 3.9c, `Doom64Demon`) : santé 150, rayon 44, taille 100, vitesse 12 ;
   attente sur les images B et D ; morsure 4 à 32 (`A_D64MeleeAttack(4)`).
+- **Sergent, Nightmare Imp, Spectre** [Ghidra] (étape 3.10a, `doom64monsters2.zs`) :
+  - Sergent : 3 plombs de 3 à 15 (`A_D64SPosAttack`), lâche un fusil ;
+  - Nightmare Imp : l'Imp en plus rapide (16), opacité 180, `SHADOW`, boule à 20 (opacité 100,
+    inchangée par `-fast`) ;
+  - Spectre : le Demon (rayon 50), opaque en attente, fondu à 48 sur 255 (− 8 par tic) quand il
+    voit, mord ou a mal, retour à 255 (+ 8 par tic) à sa mort (`A_D64Fade`, fondus cumulés comme
+    Kex).
 - **Option `-fast`** [Ghidra] : seulement par la ligne de commande (la difficulté nightmare cachée
   ne change que l'IA) :
   - Demon et Spectre : tics des états de course, de morsure et de douleur ÷ 2, au moins 1 (états

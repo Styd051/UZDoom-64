@@ -106,11 +106,13 @@ extend class Actor
 	// - A_D64FaceTarget: turns to the target (up to 45 degrees off if it is
 	//   invisible);
 	// - A_D64PosAttack: the Zombieman's shot (3 to 24 damage, angle off by up to
-	//   22 degrees), with the puff given.
+	//   22 degrees), with the puff given;
+	// - A_D64SPosAttack: the shotgun guy's shot, three pellets of 3 to 15 damage.
 	native void A_D64Look();
 	native void A_D64Chase();
 	native void A_D64FaceTarget();
 	native void A_D64PosAttack(class<Actor> pufftype = "BulletPuff");
+	native void A_D64SPosAttack(class<Actor> pufftype = "BulletPuff");
 
 	// Attacks of the Kex engine:
 	// - A_D64MeleeAttack: turns to the target; in melee range (seen, under 80
@@ -134,6 +136,21 @@ extend class Actor
 	void A_D64Fall()
 	{
 		bSolid = false;
+	}
+
+	// Fade of the Kex engine (P_FadeMobj 140164140, the Spectre's A_FadeOut
+	// 14015c7d0 and A_FadeIn 14015c7e0): starts a Doom64MobjFade that changes the
+	// opacity of this thing by amount (out of 255) each tic until it reaches alpha
+	// (out of 255); a thing faded out to 0 is removed. Each call starts its own
+	// fade, as in the Kex engine: two fades the same way add up, and a fade in
+	// started while a fade out still runs cancels it out. The thing needs a
+	// translucent render style.
+	void A_D64Fade(int amount, int alpha)
+	{
+		let fade = Doom64MobjFade(new("Doom64MobjFade"));
+		fade.mo = self;
+		fade.amount = amount;
+		fade.dest = alpha;
 	}
 
 	// Radius attack of the DOOM 64 explosions (Kex engine 140161360), from this
@@ -188,5 +205,43 @@ extend class Actor
 			Vel.X = clamp(Vel.X, -16., 16.);
 			Vel.Y = clamp(Vel.Y, -16., 16.);
 		}
+	}
+}
+
+// The fade of A_D64Fade (Kex engine kexDoomThinkerMobjFade, 140164040): each
+// tic, nothing more once the thing has the opacity sought; else the step, and
+// at the end the opacity sought (a thing faded out to 0 is removed). Doom64EX:
+// the same; DOOM64-RE does not start a fade out on a thing already fading.
+class Doom64MobjFade : Thinker
+{
+	Actor mo;
+	int amount;
+	int dest;
+
+	override void Tick()
+	{
+		if (mo == null)
+		{
+			Destroy();
+			return;
+		}
+		int alpha = int(round(mo.Alpha * 255));
+		if (alpha == dest)
+		{
+			Destroy();
+			return;
+		}
+		alpha += amount;
+		if (amount > 0 ? alpha < dest : alpha > dest)
+		{
+			mo.Alpha = alpha / 255.;
+			return;
+		}
+		mo.Alpha = dest / 255.;
+		if (amount <= 0 && dest == 0)
+		{
+			mo.Destroy();
+		}
+		Destroy();
 	}
 }

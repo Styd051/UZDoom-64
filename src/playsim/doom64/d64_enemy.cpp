@@ -837,6 +837,47 @@ DEFINE_ACTION_FUNCTION(AActor, A_D64PosAttack)
 
 //==========================================================================
 //
+// A_D64SPosAttack
+//
+// The shotgun guy's shot (Kex engine A_SPosAttack 14015b430): attack sound,
+// turn to the target, then three pellets, each one angle off by up to 22
+// degrees (the two draws the other way round from the Zombieman) and 3 to 15
+// damage, range 2048, with the hitscan of the Kex engine. DOOM64-RE: the same;
+// Doom64EX aims them up or down at the target.
+//
+//==========================================================================
+
+static FRandom pr_d64sposattack("D64SPosAttack");
+
+DEFINE_ACTION_FUNCTION(AActor, A_D64SPosAttack)
+{
+	PARAM_SELF_PROLOGUE(AActor);
+	PARAM_CLASS(pufftype, AActor);
+
+	if (self->target == nullptr)
+	{
+		return 0;
+	}
+	if (self->AttackSound.isvalid())
+	{
+		S_Sound(self, CHAN_WEAPON, 0, self->AttackSound, 1, ATTN_NORM);
+	}
+	D64_FaceTarget(self);
+
+	const DAngle bangle = self->Angles.Yaw;
+	for (int i = 0; i < 3; i++)
+	{
+		const int r1 = pr_d64sposattack();
+		const int r2 = pr_d64sposattack();
+		const DAngle angle = bangle + DAngle::fromBam(unsigned(r1 - r2) << 20);
+		const int damage = ((pr_d64sposattack() % 5) + 1) * 3;
+		D64_LineAttack(self, angle, MISSILERANGE, damage, pufftype);
+	}
+	return 0;
+}
+
+//==========================================================================
+//
 // A_D64MeleeAttack
 //
 // Melee attacks of the Kex engine (A_TroopMelee 14015b6e0; A_SargAttack and
