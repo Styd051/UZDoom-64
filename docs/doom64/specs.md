@@ -447,6 +447,14 @@ Specials de secteur présents dans les cartes Kex : 1, 2, 3, 8, 9, 11, 13, 17, 1
   - Spectre : le Demon (rayon 50), opaque en attente, fondu à 48 sur 255 (− 8 par tic) quand il
     voit, mord ou a mal, retour à 255 (+ 8 par tic) à sa mort (`A_D64Fade`, fondus cumulés comme
     Kex).
+- **Cacodemon, Lost Soul, Pain Elemental** [Ghidra] (étape 3.10b) :
+  - Cacodemon : morsure 8 à 64 de près, sinon boule à 46 (vitesse 20, 25 avec `-fast`, dégâts 5) ;
+  - vol : ± 4 par tic vers la cible, même pendant une charge (`D64_FloatTowardsTarget`) ;
+  - Lost Soul : charge à 40 ; bloqué par un mur ou un objet solide, choc en fin de tic (3 à 24),
+    puis retour à l'attente ; pas de rebond ; touché en charge, il reste suspendu ;
+  - Pain Elemental : deux âmes à ± 30°, trois à sa mort ; aucune au-delà de 17 âmes ; une âme sans
+    place ou derrière une ligne à une face est tuée et explose (128) ; à sa mort, opacité − 63
+    trois fois, puis il disparaît.
 - **Option `-fast`** [Ghidra] : seulement par la ligne de commande (la difficulté nightmare cachée
   ne change que l'IA) :
   - Demon et Spectre : tics des états de course, de morsure et de douleur ÷ 2, au moins 1 (états

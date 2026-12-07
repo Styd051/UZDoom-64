@@ -2,7 +2,8 @@
 ** doom64monsters2.zs
 **
 ** [UZDoom-64] DOOM 64 monsters (2): the shotgun guy, the Nightmare Imp and its
-** fireball, the Spectre.
+** fireball, the Spectre, the Cacodemon and its ball, the Lost Soul, the Pain
+** Elemental.
 **
 **---------------------------------------------------------------------------
 **
@@ -16,8 +17,12 @@
 ** sounds in its own numbering, A_SPosAttack 14015b430, the missile attack
 ** 14015ab10, P_SpawnMissile 1401639d0, the Spectre's fades 14015c7d0 and
 ** 14015c7e0 with the fade 140164140 / 140164040, the drops of P_KillMobj
-** 14015ea20), DOOM64-RE (doominfo.c, p_enemy.c, p_misc.c), Doom64EX and
-** DZDoom (docs/doom64/kex/kex-notes.md, "Sergent, Nightmare Imp et Spectre").
+** 14015ea20; A_HeadAttack 14015b7f0, A_SkullAttack 14015c3a0 and the bash
+** 140162df0, A_PainShootSkull 14015c4c0, A_PainAttack 14015c720, A_PainDie
+** 14015c770, P_ZMovement 140153bb0), DOOM64-RE (doominfo.c, p_enemy.c,
+** p_misc.c, p_base.c), Doom64EX and DZDoom (docs/doom64/kex/kex-notes.md,
+** "Sergent, Nightmare Imp et Spectre", "Cacodemon, Lost Soul et Pain
+** Elemental").
 ** Their palette 1 frames are the sprites POS1, TRO1 and SAR1 made at startup
 ** (src/gamedata/textures/d64_sprites.cpp).
 **
@@ -220,6 +225,205 @@ class Doom64Spectre : Doom64Demon
 		SAR1 L 4 A_D64Fall;
 		SAR1 M 4;	// the death trigger comes with step 3.15
 		SAR1 N -1;
+		Stop;
+	}
+}
+
+// 3005, MT_HEAD: 400 health, radius 55, height 90, speed 8, pain 128 in 256,
+// mass 400; flies (FLOAT, no gravity until its death). Its attack bites
+// (8 to 64) in melee range, else throws its ball from 46 units above its feet
+// (Kex engine A_HeadAttack 14015b7f0). It waits on four images.
+class Doom64Cacodemon : Doom64Monster
+{
+	Default
+	{
+		Health 400;
+		Radius 55;
+		Height 90;
+		Mass 400;
+		Speed 8;
+		PainChance 128;
+		+FLOAT
+		+NOGRAVITY
+		SeeSound "doom64/caco/sight";
+		PainSound "doom64/monster/pain2";
+		DeathSound "doom64/caco/death";
+		ActiveSound "doom64/monster/active";
+		Obituary "$OB_CACO";
+		HitObituary "$OB_CACOHIT";
+		Tag "$FN_CACO";
+	}
+	States
+	{
+	Spawn:
+		HEAD ABCD 15 A_D64Look;
+		Loop;
+	See:
+		HEAD AABBCCDD 3 A_D64Chase;
+		Loop;
+	Missile:
+		HEAD EFG 5 A_D64FaceTarget;
+		HEAD G 0 A_D64ComboAttack("Doom64CacodemonBall", 8, 46);
+		Goto See;
+	Pain:
+		HEAD B 3;
+		HEAD B 3 A_Pain;
+		HEAD B 6;
+		Goto See;
+	Death:
+		HEAD H 8;
+		HEAD I 8 A_D64Scream;
+		HEAD J 8;
+		HEAD K 8 A_D64Fall;
+		HEAD L 8;	// the death trigger comes with step 3.15
+		HEAD M -1;
+		Stop;
+	}
+}
+
+// MT_PROJ_HEAD: radius 6, height 8, speed 20 (25 with -fast), damage (1 to 8)
+// x 5; full bright; its explosion halves its opacity on its first image (Kex
+// engine 14015ca20).
+class Doom64CacodemonBall : Doom64Missile
+{
+	Default
+	{
+		Radius 6;
+		Height 8;
+		Speed 20;
+		FastSpeed 25;
+		Damage 5;
+		RenderStyle "Translucent";
+		Alpha 1;
+		SeeSound "doom64/imp/fireball";
+		DeathSound "doom64/imp/impact";
+	}
+	States
+	{
+	Spawn:
+		BAL2 ABC 4 Bright;
+		Loop;
+	Death:
+		BAL2 D 6 Bright { Alpha = (int(round(Alpha * 255)) >> 1) / 255.; }
+		BAL2 E 5 Bright;
+		BAL2 FGH 2 Bright;
+		Stop;
+	}
+}
+
+// 3006, MT_SKULL: 60 health, radius 28, height 64, speed 8, always in pain,
+// mass 50, opacity 192 of 255; flies (its corpse too), counts as a kill. Its
+// attack charges at 40 (A_D64SkullAttack); blocked by a wall or a solid thing
+// (not by the items: P_XYMovement's test 140153430 only sees solid things), it
+// bashes (3 to 24) at the end of the tic and waits again; hurt while
+// charging, it stops in the air and
+// stays there (Kex engine, which only moves things with a speed). Half as
+// eager to attack from afar (missile chance on half the distance). Its death
+// explodes, full bright, its opacity divided by 4 (14015c4a0), then it is gone.
+class Doom64LostSoul : Doom64Monster
+{
+	Default
+	{
+		Health 60;
+		Radius 28;
+		Height 64;
+		Mass 50;
+		Speed 8;
+		PainChance 256;
+		Damage 3;
+		MissileChanceMult 0.5;
+		RenderStyle "Translucent";
+		Alpha 192. / 255.;
+		+FLOAT
+		+NOGRAVITY
+		+DONTFALL
+		+NOAUTOOFFSKULLFLY
+		AttackSound "doom64/skull/attack";
+		PainSound "doom64/monster/pain2";
+		DeathSound "doom64/skull/death";
+		ActiveSound "doom64/monster/active";
+		Obituary "$OB_SKULL";
+		Tag "$FN_LOST";
+	}
+	States
+	{
+	Spawn:
+		SKUL ABC 5 A_D64Look;
+		Loop;
+	See:
+		SKUL ABC 3 A_D64Chase;
+		Loop;
+	Missile:
+		SKUL D 6 A_D64FaceTarget;
+		SKUL E 4 A_D64SkullAttack;
+	Charge:
+		SKUL DE 4;
+		Loop;
+	Pain:
+		SKUL F 3;
+		SKUL F 3 A_Pain;
+		Goto See;
+	Death:
+		SKUL G 5 Bright;
+		SKUL H 5 Bright A_D64Scream;
+		SKUL I 5 Bright A_D64Fall;
+		SKUL J 5 Bright;	// the death trigger comes with step 3.15
+		SKUL K 4 Bright { Alpha = (int(round(Alpha * 255)) >> 2) / 255.; }
+		SKUL L 3 Bright;
+		SKUL MN 2 Bright;
+		SKUL OP 1 Bright;
+		Stop;
+	}
+}
+
+// 71, MT_PAIN: 400 health, radius 60, height 112, speed 8, pain 128 in 256,
+// mass 400; flies. It throws two Lost Souls 30 degrees to each side, and three
+// at its death, when it fades out by 63 of 255 on three images before it is
+// gone (Kex engine A_PainAttack 14015c720, A_PainDie 14015c770, 14015c7c0).
+class Doom64PainElemental : Doom64Monster
+{
+	Default
+	{
+		Health 400;
+		Radius 60;
+		Height 112;
+		Mass 400;
+		Speed 8;
+		PainChance 128;
+		RenderStyle "Translucent";
+		Alpha 1;
+		+FLOAT
+		+NOGRAVITY
+		SeeSound "doom64/pain/sight";
+		PainSound "doom64/pain/pain";
+		DeathSound "doom64/pain/death";
+		ActiveSound "doom64/monster/active";
+		Tag "$FN_PAIN";
+	}
+	States
+	{
+	Spawn:
+		PAIN A 5 A_D64Look;
+		Loop;
+	See:
+		PAIN A 3 A_D64Chase;
+		Loop;
+	Missile:
+		PAIN BB 5 Bright A_D64FaceTarget;
+		PAIN C 5 Bright A_D64FaceTarget;
+		PAIN C 0 Bright A_D64PainAttack("Doom64LostSoul");
+		Goto See;
+	Pain:
+		PAIN D 6;
+		PAIN D 6 A_Pain;
+		Goto See;
+	Death:
+		PAIN E 8 Bright;
+		PAIN F 8 Bright A_D64Scream;
+		PAIN G 8 Bright A_D64PainDie("Doom64LostSoul");
+		PAIN H 8 Bright { Alpha = (int(round(Alpha * 255)) - 63) / 255.; }
+		PAIN IJ 5 Bright { Alpha = (int(round(Alpha * 255)) - 63) / 255.; }
+		PAIN KL 5 Bright;
 		Stop;
 	}
 }

@@ -1522,6 +1522,17 @@ bool PIT_CheckThing(FMultiBlockThingsIterator &it, FMultiBlockThingsIterator::Ch
 	// Check for skulls slamming into things
 	if (tm.thing->flags & MF_SKULLFLY)
 	{
+		// [UZDoom-64] A DOOM 64 skull is only stopped by solid things (Kex engine 140153430)
+		// and bashes at the end of the tic (D64_DeferSkullBash).
+		if (tm.thing->flags9 & MF9_D64LATECALL)
+		{
+			if (!(thing->flags & MF_SOLID))
+			{
+				tm.thing->BlockingMobj = nullptr;
+				return true;
+			}
+			return false;
+		}
 		bool res = tm.thing->CallSlam(tm.thing->BlockingMobj.ForceGet());
 		tm.thing->BlockingMobj = nullptr;
 		return res;

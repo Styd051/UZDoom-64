@@ -2274,3 +2274,72 @@ tableau) :
   - aucune collision de noms (37 noms globaux, dont `Doom64MobjFade`).
 
 - Test de l'utilisateur : validé (« Test OK », 07/12/2026).
+
+### Étape 3.10b — Cacodemon, Lost Soul et Pain Elemental (07/12/2026)
+
+**Vérifié dans les six sources** (notes Kex, « Cacodemon, Lost Soul et Pain Elemental », avec le
+tableau) :
+- **Kex** :
+  - `A_HeadAttack` `14015b7f0`, `A_SkullAttack` `14015c3a0`, `A_PainShootSkull` `14015c4c0`,
+    `A_PainAttack` `14015c720`, `A_PainDie` `14015c770` ;
+  - la charge dans `P_XYMovement` `1401538f0` et son test `140153430` (seuls les objets solides),
+    le choc en fin de tic `140162df0`, le vol et le sol dans `P_ZMovement` `140153bb0` ;
+  - l'arrêt d'une âme touchée dans `P_DamageMobj` `14015ec10` ;
+  - trois actions d'une instruction, décodées à la main : `14015c4a0` (opacité ÷ 4), `14015c7c0`
+    (− 63) et `14015ca20` (÷ 2).
+- **RE** : même charge (choc en fin de tic `L_SkullBash`), même vol (`P_FloatChange`). La limite est
+  de 17 âmes, et le chemin est vérifié avant la place.
+- **Doom64EX** : comme Kex (choc en fin de tic `P_SkullBash`, vol sans exception) ; boule du
+  Cacodemon à 30 avec `-fast`.
+- **DZDoom** : choc immédiat et vol de GZDoom (idées seulement).
+- **CE et Unseen Evil** (indicatif) : choc et vol d'UZDoom ; la morsure du Cacodemon de CE est
+  celle d'UZDoom.
+
+**Ce qui a changé**
+- **Moteur**, seulement pour `D64PHYSICS` / `D64LATECALL` :
+  - une charge bloquée attend la fin du tic (`D64_DeferSkullBash`, drapeau interne
+    `MF9_D64LATEBASH`) ;
+  - dans `PIT_CheckThing`, seuls les objets solides l'arrêtent ;
+  - dans `D64_RunLateCalls` : dégâts à l'objet touché, arrêt, état d'attente ;
+  - un nouvel état annule aussi un impact ou un choc en attente, comme dans Kex ;
+  - vol de Kex dans `P_ZMovement` (`D64_FloatTowardsTarget`), sans rebond au plafond.
+- **Natifs** : `A_D64ComboAttack`, `A_D64SkullAttack`, `A_D64PainAttack`, `A_D64PainDie`.
+  `D64_RadiusAttack` peut épargner deux classes (l'explosion d'une âme bloquée).
+- **`doom64monsters2.zs`** :
+  - `Doom64Cacodemon` (3005) et `Doom64CacodemonBall` ;
+  - `Doom64LostSoul` (3006, `NOAUTOOFFSKULLFLY` pour rester suspendu comme dans Kex) ;
+  - `Doom64PainElemental` (71).
+- Sons du Cacodemon, du Lost Soul et du Pain Elemental.
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement.
+- Mini-mod de test (scratchpad), MAP01, avec `-rngseed 7` :
+  - **Cacodemon** :
+    - il monte de 4 par tic vers le joueur placé sur la plateforme ;
+    - boule à 46 (vitesse 20) : −5 ; à l'explosion, opacité 127 et première image de 5 tics ;
+    - morsure de près : −64.
+  - **Lost Soul** :
+    - charge à 40 ;
+    - au premier essai, il s'arrêtait sur le fusil posé au sol. J'ai corrigé : dans Kex, seuls
+      les objets solides l'arrêtent, il traverse donc le fusil ;
+    - choc sur le joueur en fin de tic (−18, −12, −3), puis retour à l'attente ;
+    - touché en pleine charge, il s'arrête et reste suspendu dans ses images D et E, comme dans
+      Kex.
+  - **Pain Elemental** :
+    - âmes à 136 devant, ± 30°, 16 plus haut, qui chargent aussitôt ;
+    - avec 18 âmes, aucune de plus ; avec 17, une seule ;
+    - mort : recul, trois âmes, opacité 192, 129, 66, puis il disparaît ;
+    - âme derrière un mur : tuée, son explosion épargne les autres âmes ;
+    - âmes derrière les grilles de MAP01 (lignes à deux faces qui bloquent) : elles apparaissent
+      et se cognent dès leur premier pas, comme le veut la règle de Kex.
+- 40 cartes : mêmes 7 793 objets, dont 46 Cacodemons, 122 Lost Souls et 23 Pain Elementals, tous
+  en version Doom 64. Il reste 135 objets provisoires. 61 cartes de DOOM64RR ; 4 cartes jouées
+  900 tics sans erreur.
+- Non-régression :
+  - les 5 jeux pendant 300 tics, avec leurs propres Lost Souls et Cacodemons, plus Doom II avec
+    `-fast` ;
+  - DOOM 64 CE et Unseen Evil ;
+  - sélecteur ;
+  - aucune collision de noms (41 noms globaux).
+
+- Test de l'utilisateur : validé (« Test OK », 07/12/2026).

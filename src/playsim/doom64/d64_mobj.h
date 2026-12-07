@@ -36,6 +36,18 @@ void D64_RunLateCalls(FLevelLocals *Level);
 // wait for the end of the tic, and returns true; otherwise returns false.
 bool D64_DeferMissileImpact(AActor *mo, AActor *hit);
 
+// Kex engine (P_XYMovement 1401538f0, 140162df0): a charging skull (SKULLFLY)
+// blocked while it moves bashes at the end of the tic: damage (1 to 8) x its
+// damage to the thing hit, if any, then it stops and goes back to its spawn
+// state. Returns false if mo has no D64LATECALL.
+bool D64_DeferSkullBash(AActor *mo, AActor *hit);
+
+// Kex engine (P_ZMovement 140153bb0): a FLOAT thing rises or sinks by its float
+// speed towards its target, also while charging, when the target is within 3
+// times the height between them (its own half height above the target's feet,
+// approximate distance).
+void D64_FloatTowardsTarget(AActor *mo);
+
 // The explosion of a DOOM 64 missile: P_ExplodeMissile, then its first image
 // shortened by 0 or 1 tic, as in the Kex engine.
 void D64_ExplodeMissile(AActor *mo, line_t *line, AActor *hit);

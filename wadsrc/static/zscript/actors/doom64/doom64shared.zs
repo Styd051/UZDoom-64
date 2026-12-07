@@ -124,6 +124,22 @@ extend class Actor
 	native void A_D64MeleeAttack(int damage = 3, sound hitsound = "");
 	native void A_D64MissileAttack(class<Actor> missiletype, double height = 64, double offset = 0, double angle = 0, bool aim = true);
 
+	// - A_D64ComboAttack: turns to the target; in melee range, the sound and
+	//   (1 to 8) x damage, else the missile from height units above the feet
+	//   (Cacodemon: 8, its ball at 46);
+	// - A_D64SkullAttack: charges at speed units a tic towards the middle of
+	//   the target (SKULLFLY); a blocked charge bashes at the end of the tic
+	//   (with D64LATECALL): (1 to 8) x damage to the thing hit, then the spawn
+	//   state. Hurt while charging, the skull stops where it is;
+	// - A_D64PainAttack: turns to the target and throws two spawntype 30 degrees
+	//   to each side; A_D64PainDie: no longer solid, throws three (left, behind,
+	//   right). None when there are more than 17 of them; one with no room, or
+	//   behind a one-sided line, dies at once and explodes (128).
+	native void A_D64ComboAttack(class<Actor> missiletype, int damage, double height = 64, sound meleesound = "");
+	native void A_D64SkullAttack(double speed = 40);
+	native void A_D64PainAttack(class<Actor> spawntype = "LostSoul");
+	native void A_D64PainDie(class<Actor> spawntype = "LostSoul");
+
 	// Death sound from the place of the thing, also for the bosses (Kex engine
 	// A_Scream; the random choice between the death sounds is in the SNDINFO).
 	void A_D64Scream()

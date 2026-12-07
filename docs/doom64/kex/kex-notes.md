@@ -988,6 +988,59 @@ nouvelle action tout de suite, sans enchaîner les états à 0 tic. Le joueur fa
 | Spectre en attente | opaque | opaque | opaque | opaque | opaque, puis vers 0,19 | opaque, puis vers 0,2 |
 | Fondu du Spectre | − 8 jusqu'à 48 à chaque vue, morsure et douleur ; + 8 à la mort ; fondus cumulés | seulement s'il est opaque, avec `SHADOW` ; la mort repart de 48 | comme Kex | `A_FadeTo` de GZDoom | une seule cible de fondu, mise à l'échelle de 35 Hz | ± 0,025 par tic selon l'état (opaque en attente et mort) |
 
+### Cacodemon, Lost Soul et Pain Elemental (vérifiés à l'étape 3.10b)
+- **Cacodemon** (3005, type 11) : santé 400, rayon 55, taille 90, vitesse 8, douleur 128, masse
+  400, `FLOAT` sans gravité ; sons 33, 21, 46, 51 ; attente `HEAD` ABCD 15 tics ; attaque E F G
+  5 tics (`A_FaceTarget`), G 0 tic `A_HeadAttack` (`14015b7f0`) : `A_FaceTarget`, puis morsure
+  `(P_Random & 7 + 1) × 8` (8 à 64) à portée de mêlée, sinon la boule à 46. Douleur B 3, B 3, B 6 ;
+  mort H I J K L 8 tics, M.
+- **Boule du Cacodemon** (type 31) : rayon 6, taille 8, vitesse 20 (25 avec `-fast`), dégâts 5,
+  `BAL2` ABC 4 tics ; explosion D 6 tics avec `14015ca20` (opacité divisée par 2 : `sar` d'un
+  bit), E 5, F G H 2, en pleine lumière.
+- **Lost Soul** (3006, type 14) : santé 60, rayon 28, taille 64, vitesse 8, douleur 256, masse 50,
+  dégâts 3, opacité 192, `FLOAT`, compté parmi les monstres ; sons 36 (attaque), 21, 12, 51 ;
+  attente ABC 5 tics (pas en pleine lumière), course ABC 3 ; attaque D 6 (`A_FaceTarget`), E 4
+  `A_SkullAttack`, puis D E 4 tics en boucle ; douleur F 3, F 3 ; mort G H I J 5 tics (cri, chute,
+  déclencheur), K 4 avec `14015c4a0` (opacité divisée par 4), L 3, M N 2, O P 1, en pleine lumière,
+  puis retiré. Corps sans gravité (`P_KillMobj` : la gravité est ajoutée sauf pour lui).
+- **`A_SkullAttack`** (`14015c3a0`) : drapeau `SKULLFLY`, son d'attaque, `A_FaceTarget`, vitesse 40
+  dans la direction, vitesse verticale vers le milieu de la cible en distance approchée / 40 tics
+  (au moins 1).
+- **Fin de la charge** : `P_XYMovement` (`1401538f0`) met de côté le choc (`140162df0`) dès que le
+  mouvement est bloqué, par un objet ou un mur, et garde l'objet touché ; la dernière passe du tic
+  fait `(P_Random & 7 + 1) × 3` dégâts à cet objet, enlève `SKULLFLY`, arrête l'âme et la remet à
+  son état d'attente. Le test de `P_XYMovement` (`140153430`) ne voit que les objets **solides** :
+  la charge traverse les objets à ramasser. Pas de rebond au sol ni au plafond
+  (`P_ZMovement` `140153bb0` : vitesse verticale à 0). Touchée pendant la charge (`P_DamageMobj`
+  `14015ec10`), l'âme est arrêtée, sans douleur, et garde `SKULLFLY` : comme le tic ne déplace que
+  les objets qui ont une vitesse, elle reste suspendue dans ses images D et E.
+- **Vol** (`P_ZMovement`, comme `P_FloatChange` de RE) : un objet `FLOAT` qui a une cible monte ou
+  descend de 4 si la distance approchée est sous 3 fois l'écart entre sa cible (pieds + sa propre
+  demi-hauteur) et lui, **même pendant une charge**.
+- **Pain Elemental** (71, type 18) : santé 400, rayon 60, taille 112, vitesse 8, douleur 128, masse
+  400, `FLOAT` ; sons 61, 62, 63, 51 ; attente A 5, course A 3 ; attaque B B C 5 tics en pleine
+  lumière (`A_FaceTarget`), C 0 `A_PainAttack` (`14015c720` : `A_FaceTarget`, deux âmes à
+  ± `0x15550000`) ; douleur D 6, D 6 ; mort E F G H 8 tics (cri, `A_PainDie` `14015c770` : plus
+  solide, trois âmes à + 90°, 180°, − 90°, puis le déclencheur), H I J avec `14015c7c0` (opacité
+  − 63), I J K L 5 tics, puis retiré.
+- **`A_PainShootSkull`** (`14015c4c0`) : aucune âme s'il y a déjà plus de 17 Lost Souls ; départ à
+  (rayon du Pain Elemental + 28) × 3 / 2 + 4 = 136 unités devant, 16 au-dessus des pieds ; si elle
+  n'a pas de place (`P_TryMove` sur place, `140160e10`) ou si une ligne **à une face** est entre
+  eux (`140161a80`), elle reçoit 10 000 de dégâts du Pain Elemental et explose (`140161360`, 128,
+  qui n'atteint ni les Lost Souls ni les Pain Elementals quand la source est un Lost Soul) ; sinon
+  elle prend la cible du Pain Elemental, passe à son état d'attaque et charge aussitôt. Une ligne à
+  deux faces qui bloque (une grille) n'empêche pas l'âme d'apparaître derrière.
+
+| Point | Kex | DOOM64-RE | Doom64EX | DZDoom (idées) | DOOM 64 CE (indicatif) | Unseen Evil (indicatif) |
+|---|---|---|---|---|---|---|
+| Attaque du Cacodemon | morsure 8 à 64, sinon boule à 46 | idem | idem | `A_CustomComboAttack` 8 à 64, 46 | `A_HeadAttack` d'UZDoom | rayon 31 × 56 (cartes de Doom II) |
+| Fin de la charge | en fin de tic, retour à l'attente, seuls les objets solides l'arrêtent | idem (`L_SkullBash`) | idem (`P_SkullBash`) | choc immédiat de GZDoom | choc d'UZDoom, nouvelle cible | choc d'UZDoom |
+| Âme touchée en charge | arrêtée, reste suspendue | même arrêt aux dégâts | même arrêt aux dégâts | GZDoom (repart) | UZDoom | UZDoom |
+| Vol | ± 4, aussi en charge, demi-hauteur du monstre | idem (`P_FloatChange`) | idem | GZDoom (pas en charge) | UZDoom | UZDoom |
+| Limite d'âmes | aucune au-delà de 17 | 17 au plus | comme Kex | 17 | `A_DualPainAttack` d'UZDoom | 17 |
+| Âme bloquée | tuée, explosion de 128 qui épargne âmes et Pain Elementals | chemin vérifié avant la place | comme Kex | option de GZDoom | — | tuée sans explosion |
+| Mort du Pain Elemental | 3 âmes, opacité − 63 trois fois, retiré | idem | idem | − 0x3F | `A_FadeOut` 0,247 | — |
+
 ### Flashs d'écran (`140197240`, vérifiés à l'étape 3.7c)
 - Couleur ajoutée par le shader de la scène à chaque pixel (`texel × couleur + flash`), puis la
   luminosité d'écran `r_brightness` s'applique aussi au flash. Valeur rangée en `1405415b8`, la

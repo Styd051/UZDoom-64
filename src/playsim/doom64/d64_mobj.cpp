@@ -143,6 +143,29 @@ bool D64_DeferMissileImpact(AActor *mo, AActor *hit)
 
 //==========================================================================
 //
+// D64_DeferSkullBash
+//
+// Kex engine (P_XYMovement 1401538f0), like DOOM64-RE and Doom64EX: a charging
+// skull whose move is blocked, by a thing or a wall, keeps the thing hit and
+// bashes at the end of the tic (140162df0, D64_RunLateCalls). UZDoom slams at
+// once in PIT_CheckThing and goes to the See state.
+//
+//==========================================================================
+
+bool D64_DeferSkullBash(AActor *mo, AActor *hit)
+{
+	if (!(mo->flags9 & MF9_D64LATECALL))
+	{
+		return false;
+	}
+	mo->tracer = hit;
+	mo->flags9 |= MF9_D64LATEBASH;
+	D64_AddLateCall(mo);
+	return true;
+}
+
+//==========================================================================
+//
 // D64_ExplodeMissile
 //
 // The explosion of the Kex engine (P_ExplodeMissile 140162bb0): UZDoom's
@@ -152,6 +175,7 @@ bool D64_DeferMissileImpact(AActor *mo, AActor *hit)
 //==========================================================================
 
 static FRandom pr_d64explode("D64ExplodeMissile");
+static FRandom pr_d64skullbash("D64SkullBash");
 
 void D64_ExplodeMissile(AActor *mo, line_t *line, AActor *hit)
 {
@@ -202,6 +226,28 @@ void D64_RunLateCalls(FLevelLocals *Level)
 			if (!(mo->ObjectFlags & OF_EuthanizeMe))
 			{
 				D64_ExplodeMissile(mo, hit != nullptr ? nullptr : mo->BlockingLine, hit);
+			}
+			continue;
+		}
+
+		if (mo->flags9 & MF9_D64LATEBASH)
+		{
+			// A charging skull that hit something (Kex engine 140162df0): damage
+			// (1 to 8) x its damage to the thing hit, then stopped, back to its spawn
+			// state.
+			mo->flags9 &= ~(MF9_D64LATEBASH | MF9_D64LATEACTION);
+			AActor *hit = mo->tracer;
+			mo->tracer = nullptr;
+			if (hit != nullptr && !(hit->ObjectFlags & OF_EuthanizeMe))
+			{
+				const int damage = ((pr_d64skullbash() & 7) + 1) * mo->GetMissileDamage(0, 1);
+				P_DamageMobj(hit, mo, mo, damage, mo->DamageType);
+			}
+			if (!(mo->ObjectFlags & OF_EuthanizeMe))
+			{
+				mo->flags &= ~MF_SKULLFLY;
+				mo->Vel.Zero();
+				mo->SetState(mo->SpawnState);
 			}
 			continue;
 		}

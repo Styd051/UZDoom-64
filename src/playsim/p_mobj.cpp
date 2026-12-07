@@ -957,9 +957,9 @@ bool AActor::SetState (FState *newstate, bool nofunction)
 
 	if (d64latecall)
 	{
-		// [UZDoom-64] A new state cancels the action or removal waiting for the end of the tic
-		// (Kex engine 140162af0, DOOM64-RE: "make sure it doesn't come back to life").
-		flags9 &= ~(MF9_D64LATEACTION | MF9_D64LATEREMOVE);
+		// [UZDoom-64] A new state cancels the action, removal, impact or bash waiting for the end
+		// of the tic (Kex engine 140162af0, DOOM64-RE: "make sure it doesn't come back to life").
+		flags9 &= ~(MF9_D64LATEACTION | MF9_D64LATEREMOVE | MF9_D64LATEIMPACT | MF9_D64LATEBASH);
 	}
 
 	if (GetInfo()->LightAssociations.Size() || (state && state->Light > 0) || (oldstate && oldstate->Light > 0))
@@ -2821,6 +2821,11 @@ static double P_XYMovement (AActor *mo, DVector2 scroll)
 			}
 			else
 			{
+				// [UZDoom-64] A DOOM 64 charging skull bashes at the end of the tic.
+				if ((mo->flags & MF_SKULLFLY) && D64_DeferSkullBash(mo, BlockingMobj))
+				{
+					return Oldfloorz;
+				}
 				mo->Vel.X = mo->Vel.Y = 0;
 				steps = 0;
 			}
@@ -3056,7 +3061,11 @@ static void P_ZMovement (AActor *mo, double oldfloorz)
 //
 	if ((mo->flags & MF_FLOAT) && !(mo->flags2 & MF2_DORMANT) && mo->target)
 	{	// float down towards target if too close
-		if (!(mo->flags & (MF_SKULLFLY | MF_INFLOAT)))
+		if (mo->flags9 & MF9_D64PHYSICS)
+		{
+			D64_FloatTowardsTarget(mo);	// [UZDoom-64] also while charging (Kex engine)
+		}
+		else if (!(mo->flags & (MF_SKULLFLY | MF_INFLOAT)))
 		{
 			dist = mo->Distance2D (mo->target);
 			delta = (mo->target->Center()) - mo->Z();
@@ -3251,7 +3260,8 @@ static void P_ZMovement (AActor *mo, double oldfloorz)
 				mo->FloorBounceMissile(ff != nullptr ? *ff->bottom.plane : mo->ceilingsector->ceilingplane, ff != nullptr);
 				/* if (!CanJump(mo)) */ return;
 			}
-			if (!(mo->Level->i_compatflags2 & COMPATF2_NOSOULCEILBOUNCE) && (mo->flags & MF_SKULLFLY))
+			// [UZDoom-64] A DOOM 64 skull stops rising instead (Kex engine P_ZMovement 140153bb0).
+			if (!(mo->Level->i_compatflags2 & COMPATF2_NOSOULCEILBOUNCE) && (mo->flags & MF_SKULLFLY) && !(mo->flags9 & MF9_D64PHYSICS))
 			{	// the skull slammed into something
 				mo->Vel.Z = -mo->Vel.Z;
 			}
@@ -5063,10 +5073,11 @@ void AActor::Tick ()
 		{ // actor was destroyed
 			return;
 		}
-		if (flags9 & (MF9_D64LATEIMPACT | MF9_D64LATEREMOVE))
+		if (flags9 & (MF9_D64LATEIMPACT | MF9_D64LATEREMOVE | MF9_D64LATEBASH))
 		{
-			// [UZDoom-64] A DOOM 64 missile hit something: no vertical move and no
-			// countdown this tic, its impact waits for the end of the tic (Kex engine).
+			// [UZDoom-64] A DOOM 64 missile or charging skull hit something: no vertical
+			// move and no countdown this tic, its impact waits for the end of the tic
+			// (Kex engine).
 			return;
 		}
 		// [ZZ] trigger hit floor/hit ceiling actions from XY movement

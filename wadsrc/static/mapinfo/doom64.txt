@@ -180,13 +180,13 @@ DoomEdNums
 	67 = Fatso			// mancubus
 	68 = Arachnotron
 	69 = Unknown		// hell knight (Doom sprite BOS2 missing)
-	71 = PainElemental
+	71 = Doom64PainElemental
 	3001 = Doom64Imp
 	3002 = Doom64Demon
 	3003 = BaronOfHell
 	3004 = Doom64ZombieMan
-	3005 = Cacodemon
-	3006 = LostSoul
+	3005 = Doom64Cacodemon
+	3006 = Doom64LostSoul
 	3007 = Doom64NightmareImp
 	3008 = Unknown		// marine bot 1
 	3009 = Unknown		// marine bot 2

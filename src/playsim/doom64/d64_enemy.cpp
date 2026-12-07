@@ -63,7 +63,7 @@
 //
 //==========================================================================
 
-static int D64_RadiusAttack(AActor *spot, AActor *source, int damage)
+static int D64_RadiusAttack(AActor *spot, AActor *source, int damage, PClassActor *spare1 = nullptr, PClassActor *spare2 = nullptr)
 {
 	FLevelLocals *Level = spot->Level;
 	if (damage <= 0)
@@ -125,6 +125,10 @@ static int D64_RadiusAttack(AActor *spot, AActor *source, int damage)
 	{
 		AActor *thing = t.mo;
 		if ((thing->ObjectFlags & OF_EuthanizeMe) || !(thing->flags & MF_SHOOTABLE))
+		{
+			continue;
+		}
+		if ((spare1 != nullptr && thing->IsKindOf(spare1)) || (spare2 != nullptr && thing->IsKindOf(spare2)))
 		{
 			continue;
 		}
@@ -235,6 +239,37 @@ static double D64_ApproxDistance(AActor *a, AActor *b)
 	const DVector2 d = a->Vec2To(b);
 	const double ax = fabs(d.X), ay = fabs(d.Y);
 	return ax + ay - std::min(ax, ay) / 2;
+}
+
+//==========================================================================
+//
+// D64_FloatTowardsTarget
+//
+// Kex engine (P_ZMovement 140153bb0), which is DOOM64-RE's P_FloatChange and
+// Doom64EX: also while charging and while P_Move floats it, with the mover's
+// own half height above the target's feet and the approximate distance.
+// UZDoom: not while charging or floating, the target's centre, the exact
+// distance.
+//
+//==========================================================================
+
+void D64_FloatTowardsTarget(AActor *mo)
+{
+	AActor *target = mo->target;
+	if (target == nullptr)
+	{
+		return;
+	}
+	const double delta = target->Z() + mo->Height / 2 - mo->Z();
+	const double dist = D64_ApproxDistance(mo, target);
+	if (delta < 0 && dist < -3 * delta)
+	{
+		mo->AddZ(-mo->FloatSpeed);
+	}
+	else if (delta >= 0 && dist < 3 * delta)
+	{
+		mo->AddZ(mo->FloatSpeed);
+	}
 }
 
 static bool D64_SeesTarget(AActor *self)
@@ -1004,5 +1039,204 @@ DEFINE_ACTION_FUNCTION(AActor, A_D64MissileAttack)
 	}
 	const DVector2 offs = (self->Angles.Yaw + angle).ToVector(offset);
 	D64_SpawnMissile(self, self->target, missiletype, offs.X, offs.Y, height, aim);
+	return 0;
+}
+
+//==========================================================================
+//
+// Combo, charge and Pain Elemental attacks of the Kex engine
+//
+//==========================================================================
+
+//==========================================================================
+//
+// A_D64ComboAttack
+//
+// Kex engine A_HeadAttack 14015b7f0 (and A_BruisAttack): turn to the target;
+// in melee range, the sound and (1 to 8) x damage; else the missile, height
+// units above the feet, towards the target (the missile attack 14015ab10).
+// Cacodemon: 8, its ball at 46, no sound.
+//
+//==========================================================================
+
+static FRandom pr_d64combo("D64ComboAttack");
+
+DEFINE_ACTION_FUNCTION(AActor, A_D64ComboAttack)
+{
+	PARAM_SELF_PROLOGUE(AActor);
+	PARAM_CLASS(missiletype, AActor);
+	PARAM_INT(damage);
+	PARAM_FLOAT(height);
+	PARAM_SOUND(meleesound);
+
+	if (self->target == nullptr)
+	{
+		return 0;
+	}
+	D64_FaceTarget(self);
+	if (D64_CheckMeleeRange(self))
+	{
+		if (meleesound.isvalid())
+		{
+			S_Sound(self, CHAN_WEAPON, 0, meleesound, 1, ATTN_NORM);
+		}
+		P_DamageMobj(self->target, self, self, ((pr_d64combo() & 7) + 1) * damage, NAME_Melee);
+		return 0;
+	}
+	D64_SpawnMissile(self, self->target, missiletype, 0, 0, height, true);
+	return 0;
+}
+
+//==========================================================================
+//
+// D64_SkullAttack
+//
+// Kex engine A_SkullAttack 14015c3a0 (DOOM64-RE, Doom64EX): charge (SKULLFLY),
+// attack sound, turn to the target, then speed units a tic ahead, rising or
+// sinking to the middle of the target's height after distance / speed tics
+// (approximate distance, whole tics, at least 1).
+//
+//==========================================================================
+
+static void D64_SkullAttack(AActor *self, double speed)
+{
+	AActor *dest = self->target;
+	if (dest == nullptr)
+	{
+		return;
+	}
+	self->flags |= MF_SKULLFLY;
+	if (self->AttackSound.isvalid())
+	{
+		S_Sound(self, CHAN_VOICE, 0, self->AttackSound, 1, ATTN_NORM);
+	}
+	D64_FaceTarget(self);
+	self->Vel = DVector3(self->Angles.Yaw.ToVector(speed), 0);
+	const double tics = std::max(1., floor(D64_ApproxDistance(self, dest) / speed));
+	self->Vel.Z = (dest->Z() + dest->Height / 2 - self->Z()) / tics;
+}
+
+DEFINE_ACTION_FUNCTION(AActor, A_D64SkullAttack)
+{
+	PARAM_SELF_PROLOGUE(AActor);
+	PARAM_FLOAT(speed);
+	D64_SkullAttack(self, speed);
+	return 0;
+}
+
+//==========================================================================
+//
+// D64_PainShootSkull
+//
+// Kex engine A_PainShootSkull 14015c4c0 (Doom64EX; DOOM64-RE stops at 17):
+// - none if there are already more than 17 things of that type;
+// - it starts (radius + its radius) x 3 / 2 + 4 units ahead (136 for the
+//   Pain Elemental and the Lost Soul), 16 units above the feet;
+// - if it has no room there, or a one-sided line is between them, it is
+//   killed at once and explodes (128) without hurting Lost Souls and Pain
+//   Elementals (the radius attack 140161360 spares them when a Lost Soul
+//   explodes);
+// - else it takes the target and charges at once (its missile state, then
+//   A_SkullAttack's charge at 40).
+//
+//==========================================================================
+
+static void D64_PainShootSkull(AActor *self, PClassActor *spawntype, unsigned angle)
+{
+	if (spawntype == nullptr)
+	{
+		return;
+	}
+
+	int count = 0;
+	auto it = self->Level->GetThinkerIterator<AActor>();
+	AActor *mo;
+	while ((mo = it.Next()) != nullptr)
+	{
+		if (mo->IsKindOf(spawntype) && !(mo->flags9 & MF9_D64LATEREMOVE))
+		{
+			count++;
+		}
+	}
+	if (count > 17)
+	{
+		return;
+	}
+
+	const DAngle an = DAngle::fromBam(angle);
+	const double prestep = floor((self->GetDefault()->radius + GetDefaultByType(spawntype)->radius) * 3 / 2) + 4;
+	const DVector2 offs = an.ToVector(prestep);
+	AActor *soul = Spawn(self->Level, spawntype, DVector3(self->X() + offs.X, self->Y() + offs.Y, self->Z() + 16), ALLOW_REPLACE);
+	if (soul == nullptr)
+	{
+		return;
+	}
+
+	bool blocked = !P_TryMove(soul, soul->Pos().XY(), false);
+	if (!blocked)
+	{
+		FPathTraverse trav(self->Level, self->X(), self->Y(), soul->X(), soul->Y(), PT_ADDLINES);
+		intercept_t *in;
+		while ((in = trav.Next()) != nullptr)
+		{
+			if (in->isaline && in->d.line->backsector == nullptr)
+			{
+				blocked = true;
+				break;
+			}
+		}
+	}
+	if (blocked)
+	{
+		P_DamageMobj(soul, self, self, 10000, NAME_None);
+		D64_RadiusAttack(soul, soul, 128, spawntype, self->GetClass());
+		return;
+	}
+
+	soul->target = self->target;
+	soul->SetState(soul->MissileState);
+	if (!(soul->ObjectFlags & OF_EuthanizeMe))
+	{
+		D64_SkullAttack(soul, 40);
+	}
+}
+
+//==========================================================================
+//
+// A_D64PainAttack / A_D64PainDie
+//
+// Kex engine A_PainAttack 14015c720: turn to the target, then two souls, one
+// 30 degrees to each side. A_PainDie 14015c770: no longer solid, three souls,
+// to the left, behind and to the right (its death trigger comes with step
+// 3.15).
+//
+//==========================================================================
+
+DEFINE_ACTION_FUNCTION(AActor, A_D64PainAttack)
+{
+	PARAM_SELF_PROLOGUE(AActor);
+	PARAM_CLASS(spawntype, AActor);
+
+	if (self->target == nullptr)
+	{
+		return 0;
+	}
+	D64_FaceTarget(self);
+	const unsigned angle = self->Angles.Yaw.BAMs();
+	D64_PainShootSkull(self, spawntype, angle + 0x15550000u);
+	D64_PainShootSkull(self, spawntype, angle - 0x15550000u);
+	return 0;
+}
+
+DEFINE_ACTION_FUNCTION(AActor, A_D64PainDie)
+{
+	PARAM_SELF_PROLOGUE(AActor);
+	PARAM_CLASS(spawntype, AActor);
+
+	self->flags &= ~MF_SOLID;
+	const unsigned angle = self->Angles.Yaw.BAMs();
+	D64_PainShootSkull(self, spawntype, angle + 0x40000000u);
+	D64_PainShootSkull(self, spawntype, angle + 0x80000000u);
+	D64_PainShootSkull(self, spawntype, angle + 0xC0000000u);
 	return 0;
 }
