@@ -438,6 +438,16 @@ Specials de secteur présents dans les cartes Kex : 1, 2, 3, 8, 9, 11, 13, 17, 1
     (tics − 0 ou 1) ; ni mouvement vertical ni décompte le tic du choc ;
   - disparition contre une ligne à une face au milieu `BLANK`.
   - Imp : griffe 3 à 24 à portée de mêlée, boule vitesse 10 (20 avec `-fast`), dégâts 3.
+- **Demon** [Ghidra] (étape 3.9c, `Doom64Demon`) : santé 150, rayon 44, taille 100, vitesse 12 ;
+  attente sur les images B et D ; morsure 4 à 32 (`A_D64MeleeAttack(4)`).
+- **Option `-fast`** [Ghidra] : seulement par la ligne de commande (la difficulté nightmare cachée
+  ne change que l'IA) :
+  - Demon et Spectre : tics des états de course, de morsure et de douleur ÷ 2, au moins 1 (états
+    `Fast` d'UZDoom) ;
+  - monstres sans temps de réaction au départ ;
+  - missiles plus rapides (Imp, Baron et Hell Knight 20, Cacodemon 25 : `FastSpeed`) ;
+  - IA : missile sans attendre la fin du décompte des pas, pas de nouvelle direction juste après
+    une attaque.
 - Marqueurs : 0 caméra, 14 destination de téléport, 2050 lanceur de fléchettes, 89 déclencheur
   invisible, 90 marqueur laser.
 - Décorations et restes [RE] [Ghidra] : 42 types (34, 1003-1051, 2051, 24).

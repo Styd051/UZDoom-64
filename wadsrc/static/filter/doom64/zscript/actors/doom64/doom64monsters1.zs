@@ -2,7 +2,7 @@
 ** doom64monsters1.zs
 **
 ** [UZDoom-64] DOOM 64 monsters (1): the Zombieman, the Imp and its fireball,
-** the bullet puff and the blood.
+** the Demon, the bullet puff and the blood.
 **
 **---------------------------------------------------------------------------
 **
@@ -13,7 +13,8 @@
 **---------------------------------------------------------------------------
 **
 ** Checked in the Kex engine (thing and state tables 1403e9540 / 1403e31a0,
-** sounds in its own numbering, A_PosAttack 14015b3a0, P_SpawnPuff and
+** sounds in its own numbering, A_PosAttack 14015b3a0, A_TroopMelee 14015b6e0,
+** A_TroopAttack 14015b750, A_SargAttack 14015b780, P_SpawnPuff and
 ** P_SpawnBlood of P_LineAttack 1401799d0, A_Pain 14015c890, A_Scream,
 ** A_XScream, A_Fall), DOOM64-RE (doominfo.c, p_enemy.c, p_mobj.c, same
 ** values), Doom64EX and DZDoom (docs/doom64/kex/kex-notes.md, "IA des
@@ -138,6 +139,57 @@ class Doom64Imp : Doom64Monster
 		TROO UV 5;
 		TROO W 5;	// the death trigger comes with step 3.15
 		TROO X -1;
+		Stop;
+	}
+}
+
+// 3002, MT_DEMON1: 150 health, radius 44, height 100, speed 12, pain 180 in
+// 256, mass 400; bite (4 to 32, Kex engine A_SargAttack 14015b780), the sound
+// 37 played when it starts the attack (A_D64Chase). It waits on the images B and
+// D. With -fast, the Kex engine halves the tics of its states 46 to 58 (run,
+// bite and pain; at least 1 tic, P_SetMobjState 140162af0), which is what the
+// Fast states do in UZDoom for these even durations.
+class Doom64Demon : Doom64Monster
+{
+	Default
+	{
+		Health 150;
+		Radius 44;
+		Height 100;
+		Mass 400;
+		Speed 12;
+		PainChance 180;
+		SeeSound "doom64/demon/sight";
+		AttackSound "doom64/demon/melee";
+		PainSound "doom64/monster/pain2";
+		DeathSound "doom64/demon/death";
+		ActiveSound "doom64/monster/active";
+		Obituary "$OB_DEMONHIT";
+		Tag "$FN_DEMON";
+	}
+	States
+	{
+	Spawn:
+		SARG BD 8 A_D64Look;
+		Loop;
+	See:
+		SARG AABBCCDD 2 Fast A_D64Chase;
+		Loop;
+	Melee:
+		SARG EF 8 Fast A_D64FaceTarget;
+		SARG G 8 Fast A_D64MeleeAttack(4);
+		Goto See;
+	Pain:
+		SARG H 2 Fast;
+		SARG H 2 Fast A_Pain;
+		Goto See;
+	Death:
+		SARG I 8;
+		SARG J 8 A_D64Scream;
+		SARG K 4;
+		SARG L 4 A_D64Fall;
+		SARG M 4;	// the death trigger comes with step 3.15
+		SARG N -1;
 		Stop;
 	}
 }

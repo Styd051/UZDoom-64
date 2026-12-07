@@ -182,7 +182,7 @@ DoomEdNums
 	69 = Unknown		// hell knight (Doom sprite BOS2 missing)
 	71 = PainElemental
 	3001 = Doom64Imp
-	3002 = Demon
+	3002 = Doom64Demon
 	3003 = BaronOfHell
 	3004 = Doom64ZombieMan
 	3005 = Cacodemon

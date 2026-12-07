@@ -98,6 +98,10 @@ misc/gibbed			SFX_055		// 23
 
 doom64/monster/pain			SFX_054		// 22, Zombieman, Imp
 $volume	doom64/monster/pain	0.901
+doom64/monster/pain2		SFX_053		// 21, Demon, Spectre and the big monsters
+$volume	doom64/monster/pain2	0.901
+doom64/monster/active		SFX_083		// 51, Demon, Spectre and the big monsters
+$volume	doom64/monster/active	0.741
 
 // Zombieman
 doom64/possessed/sight1		SFX_059		// 27
@@ -125,6 +129,12 @@ doom64/imp/death1			SFX_075		// 43
 doom64/imp/death2			SFX_076		// 44
 $random	doom64/imp/death		{ doom64/imp/death1 doom64/imp/death2 }
 doom64/imp/active			SFX_082		// 50
+
+// Demon
+doom64/demon/sight			SFX_064		// 32
+doom64/demon/melee			SFX_069		// 37, when it starts its bite
+$volume	doom64/demon/melee	0.901
+doom64/demon/death			SFX_077		// 45
 
 //===========================================================================
 //

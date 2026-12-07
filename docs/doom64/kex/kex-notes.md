@@ -927,6 +927,35 @@ nouvelle action tout de suite, sans enchaîner les états à 0 tic. Le joueur fa
 | Impact | en fin de tic, ni mouvement vertical ni décompte | idem | appelé juste après le mouvement de l'objet | immédiat (GZDoom) |
 | Explosion | tics − (0 ou 1) | idem | idem | `-RANDOMIZE` |
 
+### Demon et mode rapide `-fast` (vérifiés à l'étape 3.9c)
+- **Table** : Demon (3002, type 4) : santé 150, rayon 44, taille 100, vitesse 12, douleur 180,
+  masse 400 ; sons 32 (vue), 37 (attaque, joué par `A_Chase` au début de la morsure), 21
+  (douleur), 45 (mort), 51 (activité) ; facteurs de volume 1, 0,901, 0,901, 1, 0,741.
+- **États** 44 à 64 : attente `SARG` **B** et **D**, 8 tics chacune, `A_Look` ; course AABBCCDD,
+  2 tics, `A_Chase` ; morsure E et F 8 tics `A_FaceTarget`, G 8 tics `A_SargAttack` ; douleur H 2,
+  H 2 `A_Pain` ; mort I 8, J 8 `A_Scream`, K 4, L 4 `A_Fall`, M 4 déclencheur de mort
+  (`14015b2d0`, étape 3.15), N. Les états 65 à 68 (actions `14015c7d0` et `14015c7e0`, fondus)
+  sont ceux du Spectre (étape 3.10).
+- **`A_SargAttack`** (`14015b780`) : sans cible, rien ; `A_FaceTarget`, puis, à portée de mêlée,
+  `(P_Random & 7) × 4 + 4` dégâts (4 à 32), sans son.
+- **`-fast`** (drapeau `14075b218`, posé seulement par l'option `-fast` de la ligne de commande) :
+  - `P_SetMobjState` (`140162af0`) et l'avance des états de la passe du tic (`14017f4c0`, par
+    `1401629e0`) : pour les types 4 et 5 (Demon, Spectre) entrant dans les états 46 à 58 (course,
+    morsure, douleur), tics ÷ 2, au moins 1 ;
+  - `P_SpawnMobj` (`140162e70`) : pas de temps de réaction (0 au lieu de celui de la table) ;
+  - `P_SpawnMissile` : vitesses 20 (Imp, Baron, Hell Knight) et 25 (Cacodemon) ;
+  - `A_Chase` : missile sans attendre la fin du décompte des pas, et pas de nouvelle direction
+    juste après une attaque. La difficulté nightmare cachée (`gameskill` 4) fait seulement ce
+    dernier point.
+
+| Point | Kex | DOOM64-RE | Doom64EX | DZDoom (idées) | DOOM 64 CE (indicatif) | Unseen Evil (indicatif) |
+|---|---|---|---|---|---|---|
+| Taille, santé, vitesse | 44 × 100, 150, 12 | idem | idem | idem | idem | 30 × 56 (cartes de Doom II), vitesse 10 |
+| Attente | images B et D, 8 tics | idem | idem | A et B, 8 tics | A et B, 8 tics | A et B, 10 tics |
+| Morsure | 4 à 32, se tourne, son au début de l'attaque | idem | idem | 4 à 32, portée 60 | celle de Doom, 4 à 40 | celle de Doom, 4 à 40 |
+| Mort | chute à l'image L (rien n'est lâché), déclencheur à M | idem | idem | `A_NoBlocking`, ACS | `A_NoBlocking` | `A_NoBlocking` |
+| Mode rapide | `-fast` seul : états 46-58 ÷ 2 (au moins 1), Demon et Spectre ; réaction 0 | N64 : aucun ; ajout GEC : nightmare = morsure 4 tics, vitesse 17 | `-fast` ou nightmare : états 44-58 (attente comprise) ÷ 2 sauf 1 tic ; réaction 0 en nightmare seulement | pas de mode rapide | course, E, F et douleur rapides, mais pas G | course, morsure et douleur rapides |
+
 ### Flashs d'écran (`140197240`, vérifiés à l'étape 3.7c)
 - Couleur ajoutée par le shader de la scène à chaque pixel (`texel × couleur + flash`), puis la
   luminosité d'écran `r_brightness` s'applique aussi au flash. Valeur rangée en `1405415b8`, la

@@ -5572,6 +5572,11 @@ void ConstructActor(AActor *actor, const DVector3 &pos, bool SpawningMapThing)
 		&& actor->flags3 & MF3_ISMONSTER)
 		actor->reactiontime = 0;
 
+	// [UZDoom-64] Kex engine (P_SpawnMobj 140162e70): with -fast, the DOOM 64
+	// monsters start without reaction time.
+	if ((actor->flags9 & MF9_D64LATECALL) && (actor->flags3 & MF3_ISMONSTER) && actor->isFast())
+		actor->reactiontime = 0;
+
 	if (actor->flags3 & MF3_ISMONSTER)
 	{
 		actor->LastLookPlayerNumber = rng() % MAXPLAYERS;

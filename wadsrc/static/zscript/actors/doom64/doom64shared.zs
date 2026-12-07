@@ -114,7 +114,7 @@ extend class Actor
 
 	// Attacks of the Kex engine:
 	// - A_D64MeleeAttack: turns to the target; in melee range (seen, under 80
-	//   units from the centre), the sound and (1 to 8) x damage (Imp: 3);
+	//   units from the centre), the sound and (1 to 8) x damage (Imp: 3, Demon: 4);
 	// - A_D64MissileAttack: the missile starts height units above the feet and
 	//   offset units ahead (turned by angle degrees), towards the target if aim
 	//   is set; it flies to the middle of the target's height, explodes at once

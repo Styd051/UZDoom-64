@@ -2137,3 +2137,74 @@ tic », avec le tableau comparatif) :
   est à reprendre avec les collisions (étape BLOCKMAP).
 
 - Test de l'utilisateur : validé (« Test OK », 06/12/2026).
+
+### Étape 3.9c — Demon et option `-fast` (07/12/2026)
+
+**Question de l'utilisateur** : faut-il aussi comparer DOOM 64 CE et Doom 64: Unseen Evil à chaque
+étape, avec Kex, RE, EX et DZDoom ?
+
+**Réponse** : oui, en deux colonnes « indicatives », lues en mémoire sans rien exécuter ni copier
+(pas de licence pour leur code).
+- Elles ne décident jamais : Kex reste la référence.
+- CE est un bon point de contrôle. Il suit souvent DZDoom ou Doom, et ses écarts montrent ce qu'il
+  faut vérifier dans Kex. Ici : images d'attente A et B, morsure de Doom (4 à 40), image G de la
+  morsure non accélérée.
+- Unseen Evil adapte Doom 64 aux cartes de Doom II (Demon de 30 × 56) : ses écarts sont voulus et
+  le comparer apporte peu.
+- Noté dans la mémoire du projet.
+
+**Vérifié dans les six sources** (notes Kex, « Demon et mode rapide `-fast` », avec le tableau) :
+- **Kex** : table des objets et des états (44 à 64), `A_SargAttack` `14015b780` (4 à 32, sans son),
+  `-fast` dans `P_SetMobjState` `140162af0`, l'avance des états du tic (`1401629e0`),
+  `P_SpawnMobj` `140162e70` et `A_Chase`. L'action `14015c7d0` notée au plan pour l'état 65 est celle
+  du Spectre (fondu, étape 3.10), pas du Demon.
+- **RE** : mêmes états et dégâts. Pas de mode rapide sur N64 ; l'ajout GEC « nightmare » change la
+  morsure (4 tics) et la vitesse (17).
+- **Doom64EX** : mêmes états et dégâts. `-fast` (ou nightmare) divise aussi les états d'attente et
+  ne touche pas aux états de 1 tic ; temps de réaction à 0 seulement en nightmare.
+- **DZDoom** : attente sur A et B, morsure 4 à 32 à portée 60, pas de mode rapide (données GEC :
+  idées seulement).
+- **CE et Unseen Evil** (indicatif) : voir plus haut.
+
+**Ce qui a changé**
+- **`Doom64Demon` (3002)** dans `doom64monsters1.zs` :
+  - états de Kex ; attente sur B et D ;
+  - morsure `A_D64MeleeAttack(4)` ;
+  - chute sans rien lâcher à l'image L ;
+  - états de course, de morsure et de douleur `Fast`. Pour ces durées paires, le calcul d'UZDoom
+    (tics − tics / 2) donne celui de Kex (tics / 2, au moins 1).
+- **Sons** (`filter/doom64/sndinfo.txt`, facteurs de volume de Kex) :
+  - `doom64/demon/sight`, `melee`, `death` ;
+  - `doom64/monster/pain2` et `doom64/monster/active`, partagés avec les autres gros monstres.
+- **`-fast`** (`p_mobj.cpp`) : les monstres `D64LATECALL` démarrent sans temps de réaction, comme
+  dans Kex. UZDoom ne le fait qu'avec l'option « réaction instantanée ».
+- Le reste de `-fast` était déjà en place :
+  - `A_D64Chase` (3.9a) ;
+  - vitesses rapides des missiles (`FastSpeed`, 3.9b).
+- Reste pour l'étape des difficultés : la difficulté nightmare cachée de Kex, qui ne change que
+  `A_Chase`.
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement.
+- Mini-mod de test (scratchpad), MAP01. Le joueur est placé sous la plateforme de départ, haute de
+  64 : aucun monstre ne peut y monter, ni le Demon ni l'Imp.
+  - **Mode normal** :
+    - temps de réaction 8 ; réveil à la passe de vue ;
+    - attente B puis D, 8 tics chacune ;
+    - course de 2 tics par état ;
+    - son 37, puis E 8, F 8, G 8 : morsure de −4 au début de G.
+  - **Avec `-fast`** :
+    - temps de réaction 0 ; course de 1 tic ;
+    - morsure E 4, F 4, G 4 : −24, puis −28 ;
+    - morsure ratée quand le joueur repoussé est à plus de 80 ;
+    - douleur H 1 + 1 (2 + 2 sans `-fast`).
+  - **Mort** (non accélérée) : I 8, J 8 avec le cri, K 4, L 4 où le corps cesse de bloquer, M 4, N.
+- 40 cartes : mêmes 7 793 objets, dont les 44 Demons, tous en `Doom64Demon`. 61 cartes de
+  DOOM64RR ; 4 cartes jouées 900 tics sans erreur.
+- Non-régression :
+  - les 5 jeux pendant 300 tics, plus Doom II avec `-fast` ;
+  - DOOM 64 CE et Unseen Evil ;
+  - sélecteur ;
+  - aucune collision de noms (95 classes Doom 64).
+
+- Test de l'utilisateur : validé (« Test OK », 07/12/2026).
