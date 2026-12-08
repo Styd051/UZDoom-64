@@ -463,6 +463,19 @@ Specials de secteur présents dans les cartes Kex : 1, 2, 3, 8, 9, 11, 13, 17, 1
   - Mancubus : bras levés 20 tics, trois paires de boules (50 unités à ± 45°, 69 au-dessus des pieds),
     l'une tournée de ± 22,5° aux deux premières, les deux de ± 5,625° à la troisième
     (`A_D64MissileAttack`, paramètre `turn`).
+- **Cyberdemon, Cyberdemon du titre, Mother Demon** [Ghidra] (étape 3.11b, `doom64monsters4.zs`) :
+  - Cyberdemon : seul monstre épargné par les explosions ; sabots et métal dans sa course ; trois
+    roquettes (88 au-dessus des pieds, 45 unités à + 45°, vitesse 30, dégâts 20, fumée grise) ;
+    à sa mort, 12 explosions tous les 4 tics autour de la moitié de sa taille ;
+  - Cyberdemon du titre (MAP33) : immobile, vise l'objet de tid + 1 et tire toutes les 36 tics ;
+  - Mother Demon : à moins de 600 unités, attaque : trois feux au sol (vitesse 20, dans sa
+    direction et à ± 45°, qui laissent un feu qui s'éteint ; un joueur touché est projeté de
+    + 15 vers le haut), puis quatre missiles guidés depuis ses bras (vitesse 18, pas au-delà de 9) ;
+    sa douleur mène à la même attaque ; à sa mort, 32 explosions tous les 3 tics, puis elle
+    disparaît ;
+  - sons de vue, de mort et douleur de la Mother entendus partout.
+- **Gravité des objets** : − 2 au départ, puis − 0,75 par tic (`Gravity 0.75` des classes Doom 64,
+  posée à l'étape 3.11b).
 - **Option `-fast`** [Ghidra] : seulement par la ligne de commande (la difficulté nightmare cachée
   ne change que l'IA) :
   - Demon et Spectre : tics des états de course, de morsure et de douleur ÷ 2, au moins 1 (états

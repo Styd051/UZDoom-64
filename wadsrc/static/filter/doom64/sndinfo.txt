@@ -178,6 +178,28 @@ doom64/pain/sight			SFX_093		// 61
 doom64/pain/pain			SFX_094		// 62
 doom64/pain/death			SFX_095		// 63
 
+// Bosses (step 3.11b). The sight sounds of the Cyberdemon and the Mother Demon,
+// her pain and both death sounds are heard at full volume everywhere.
+doom64/cyber/sight			SFX_067		// 35
+doom64/cyber/death			SFX_080		// 48
+doom64/cyber/hoof			SFX_086		// 54, A_Hoof
+$volume	doom64/cyber/hoof	0.741
+doom64/cyber/metal			SFX_087		// 55, A_Metal
+$volume	doom64/cyber/metal	0.741
+doom64/weapons/rocklf		SFX_041		// 9, launch of the rocket
+doom64/mother/sight			SFX_121		// 89
+$volume	doom64/mother/sight	0.901
+doom64/mother/attack		SFX_118		// 86, when she starts her attack
+$volume	doom64/mother/attack	0.901
+doom64/mother/pain			SFX_120		// 88
+$volume	doom64/mother/pain	0.901
+doom64/mother/death			SFX_119		// 87
+$volume	doom64/mother/death	0.901
+doom64/mother/active		SFX_117		// 85
+$volume	doom64/mother/active	0.901
+doom64/mother/fire			SFX_105		// 73, her fire on the floor
+$volume	doom64/mother/fire	0.707
+
 //===========================================================================
 //
 // Pickups (14015de30): Kex sound 24 for the items, the keys and the backpack,

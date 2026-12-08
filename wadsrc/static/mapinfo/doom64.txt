@@ -175,7 +175,7 @@ DoomEdNums
 {
 	// Monsters
 	9 = Doom64ShotgunGuy
-	16 = Cyberdemon
+	16 = Doom64Cyberdemon
 	58 = Doom64Spectre
 	67 = Doom64Mancubus
 	68 = Doom64Arachnotron
@@ -191,8 +191,8 @@ DoomEdNums
 	3008 = Unknown		// marine bot 1
 	3009 = Unknown		// marine bot 2
 	3010 = Unknown		// marine bot 3
-	3013 = Unknown		// mother demon
-	3014 = Unknown		// title cyberdemon
+	3013 = Doom64MotherDemon
+	3014 = Doom64TitleCyberdemon
 
 	// Markers
 	14 = TeleportDest

@@ -1118,6 +1118,86 @@ nouvelle action tout de suite, sans enchaîner les états à 0 tic. Le joueur fa
   seulement pour le feu du ciel et les éclairs ; remis à zéro en nouvelle partie, démo et
   chargement, sauvegardés.
 
+### Cyberdemon et Mother Demon (vérifiés à l'étape 3.11b)
+- **Cyberdemon** (16, type 16) : santé 4000, rayon 70, taille 170, vitesse 16, douleur 20, masse
+  1000 ; sons 35 (vue), 21, 48 (mort), 51. Seul type épargné par l'attaque de zone (`140161360`
+  saute le type 16 ; ni le Cyberdemon du titre ni la Mother Demon). Attente F 10 ; course A 4
+  `A_Hoof` (`14015c960` : son 54 puis `A_Chase`), A B B C C 4, D 4 `A_Metal` (`14015c990` : son
+  55), D 4 ; attaque E* 6 `A_FaceTarget`, puis trois fois F 12 `A_CyberAttack` (`14015b870` : avec
+  une cible, `A_FaceTarget` puis l'attaque de missile `14015ab10`, direction 1 : roquette 88
+  au-dessus des pieds, 45 unités en avant à + 45°, visée) séparées par E* 12 `A_FaceTarget` ;
+  douleur F 10 `A_Pain` ; mort G 30 `14015b8a0`, H 8, I 7, J 6, K 5, L 4 `A_Fall` (`14015ac60`,
+  décodée : SOLID retiré), M 4, N 4 (déclencheur, étape 3.15), O.
+- **Sons sans origine** (`FUN_140194a50(son, 0, 127, 128)`, pleine puissance partout) : la vue du
+  Cyberdemon et de la Mother Demon (`A_Look` `14015ac70`, types 16 et 19), la douleur de la Mother
+  Demon (`A_Pain` `14015c890`, type 19), la mort des deux (`1401645c0`).
+- **Mort des boss** (`1401645c0`, appelée avec 4 / 12 pour le Cyberdemon, 3 / 32 pour la Mother
+  Demon `14015c0a0`) : le son de mort, puis un thinker `kexDoomThinkerMobjExp` (tic `140164480`) :
+  délai 0 au départ ; à chaque tic délai − 1 et, sous 1 : délai remis à 4 (ou 3) et, si l'objet
+  existe encore, une `MT_EXPLOSION2` (type 91) à `(P_Random − P_Random) × 0x4000` (± 63,75) sur
+  chaque axe, à deux fois la taille de l'objet au-dessus de ses pieds, avec le son 52 quand le
+  compteur est pair ; le compteur baisse, le thinker s'arrête à 0 (12 ou 32 explosions, la
+  première au tic qui suit la mort). La taille d'un mort est déjà divisée par 4 (`P_KillMobj`
+  `14015ea20`) : les explosions sont donc autour de la moitié de sa taille vivante, comme RE
+  l'écrit (`z + info->height / 2`). Les succès Steam (`ACH_RIP_AND_TEAR`, `ACH_MOTHER`,
+  `ACH_WALK_THE_PATH`) sont ignorés.
+- **Explosion** (type 91) : `MISL` B à F 2 tics en pleine lumière, opacité 80, sans gravité.
+- **Roquette** (type 25, `MISL`) : rayon 11, taille 8, vitesse 30, dégâts 20, sons 9 (départ) et 52
+  (explosion) ; A* 2 `A_SpawnSmoke` (`14015c9f0`, décodée : fumée grise type 40 à sa place, vitesse
+  verticale 0,5) ; explosion B* 3 `A_Explode` (`14015c8f0`, décodée : attaque de zone de 128 au nom
+  de sa cible), B* 3, C* 3, C* 3, D* 2 avec l'opacité × 3 / 4 (`14015ca30`), E* F* 2.
+- **Fumées** (types 40 grise et 41 rouge, `PUF2` / `PUF3`) : opacité 120, A à E 2 tics en pleine
+  lumière, sans gravité.
+- **Cyberdemon du titre** (3014, type 17) : santé 4000, rayon 40, taille 110, vitesse 0, ni douleur
+  ni mort (tué, il est retiré). F 1 `A_TargetCamera` (`14015ca50`, décodée : seuil au maximum, cible
+  = premier objet de la liste dont le tid vaut le sien + 1, puis état d'attaque ; sinon rien) ;
+  attaque E* 18 `A_CyberAttack`, F 18 `A_FaceTarget`, en boucle. MAP33 : tid 99, caméra de tid 100.
+- **Mother Demon** (3013, type 19) : santé 5000, rayon 80, taille 150, vitesse 30, douleur 50,
+  masse 1000 ; sons 89 (vue), 86 (attaque), 88 (douleur), 87 (mort), 85. Attente A B C D 8 ; course
+  A A A B B B C C C D D D 3 tics `A_RectChase` (`14015b980` : cible vivante à moins de 600 unités,
+  distance approchée : `A_FaceTarget`, son 86 depuis elle, état de mêlée ; sinon `A_Chase`) ;
+  mêlée G* 12 `A_RectGroundFire`, E 12, F* 12 `A_RectMissile`, E 8 ; douleur H 18 `A_Pain` puis
+  l'attaque ; mort I 60 `14015c0a0`, J K 8, L 5, M 4, N 3 (déclencheur), O 2, puis retirée (pas de
+  `A_Fall` : elle bloque jusque-là). Pas d'état de missile.
+- **`A_RectGroundFire`** (`14015be60`) : avec une cible, `A_FaceTarget` ; trois feux (type 38) à sa
+  place, à l'angle « son angle + angle du feu vers sa propre cible », qui est elle-même (angle de
+  (0, 0) = 0, `1401887e0`) : dans la direction où elle regarde, puis − 45° et + 45°, à leur vitesse
+  (20), sans vitesse verticale ; le troisième joue son son 73. Doom64EX : pareil ; RE : vers la
+  cible.
+- **Feu** (type 38, `FIRE`) : rayon 16, taille 64, vitesse 20, dégâts 5, opacité 180, avec gravité.
+  A* B* C* D* 3 tics `A_MoveGroundFire` (`14015c050` : ramené au sol s'il est au-dessus et monte ;
+  un feu type 87 sur le sol sous lui, fondu de − 8 jusqu'à 0, `140164140`). `P_ZMovement`
+  (`140153bb0`) ne le fait pas exploser au sol (le seul missile) ; plafond : explosion. Impact
+  (`140162d00`) : un joueur touché reçoit + 1500 / masse de vitesse verticale (15). Pas d'état de
+  mort : il disparaît.
+- **`A_RectMissile`** (`14015ba20`) : avec une cible, `A_FaceTarget` ; rien si 9 missiles du type
+  39 existent déjà ; sinon quatre, à l'angle − 90° : 68 unités de côté et 68 au-dessus des pieds
+  (seuil 5), 50 et 139 (seuil 1), puis les mêmes à + 90° ; vers le côté, à leur vitesse (18), sans
+  vitesse verticale, `tracer` = sa cible ; pas de son.
+- **Missile guidé** (type 39, `RBAL`) : rayon 11, taille 8, vitesse 18, dégâts 10, son 52 à
+  l'impact ; A B 2 `A_RectTracer` (`14015be40`, décodée : seuil < 0 → `A_Tracer`, sinon seuil − 1) ;
+  explosion C* 4, D* 3 (opacité / 2, `14015ca20`), E* à H* 2.
+- **`A_Tracer`** (`14015b0f0`) : fumée rouge à (x − vx, y − vy, z), vitesse verticale 1, durée
+  − (`P_Random` & 3), au moins 1 ; seuil − 1 et rien de plus s'il était sous − 100 ; vers un
+  `tracer` vivant : 22,5° (`0x10000000`) vers lui, ou juste sur lui ; vitesse de la table dans
+  cette direction ; pente vers les 3 / 4 de sa taille en (distance approchée / vitesse) tics, au
+  moins 1 : + 0,25 si la vitesse verticale n'atteint pas la pente, sinon − 0,125.
+- **Gravité des objets** : la − 0,75 par tic (`140153bb0`, revérifiée) n'avait pas été posée sur
+  les classes Doom 64 à la 3.2 / 3.4 (elles tombaient à − 1) : `Gravity 0.75` sur `Doom64Monster`,
+  `Doom64Missile`, `Doom64Decoration` et le sang (type 43, drapeau gravité `0x200`).
+
+| Point | Kex | DOOM64-RE | Doom64EX | DZDoom (idées) | DOOM 64 CE (indicatif) | Unseen Evil (indicatif) |
+|---|---|---|---|---|---|---|
+| Roquette du Cyberdemon | 88 au-dessus, 45 unités à + 45°, visée | idem | idem | 88, 31 de côté | 88, 31 de côté | 73 × échelle, 45 de côté |
+| Fumée de la roquette | monte de 0,5 | idem | 1 | 1 | sa propre traînée | roquette de Doom |
+| Explosions de mort | 12 / 4 tics, 32 / 3 tics ; z + 2 × taille du mort ; son si compteur pair | z + taille / 2 ; son si impair | 13 et 33, tous les 5 et 4 tics | comme EX | comme Kex, son si pair | z + 16 à 96, au rayon |
+| Sons des boss | vue, douleur de la Mother et morts sans origine | idem, plus l'attaque de la Mother | comme Kex | GZDoom | ceux d'UZDoom | ceux de GZDoom |
+| Feu au sol | 3 feux dans sa direction, vitesse 20, gravité, pas d'explosion au sol, + 15 en hauteur au joueur | vers la cible ; hauteur mise à 15 | comme Kex | ± 45°, `FLOORHUGGER`, dégâts « ThrustZ » | rebondit, monte les marches | — |
+| Missiles des bras | 4, vitesse 18, pas au-delà de 9 | vitesse 9 | comme Kex | `RevenantTracer`, ± 67 / 49 de côté | ± 67 / 49 de côté | — |
+| Guidage | 22,5° tous les 2 tics, + 0,25 / − 0,125 | idem | ± 0,25 | `A_CustomTracer` | angle selon la vitesse | — |
+| Mother : attaque | à moins de 600 (distance approchée) | idem, son sans origine | idem | portée de mêlée 600 | 600 (distance exacte) | — |
+| Cyberdemon du titre | vise le tid + 1, une roquette toutes les 36 tics | idem | idem | idem | attend 35 tics | — |
+
 ### Numéros des sons des acteurs (son n = lump `SFX_<n + 32>`)
 1 pistolet · 2 fusil · 3 plasma · 4 BFG · 5-8 tronçonneuse (montée, ralenti, dans le vide,
 touche) · 9 roquette · 10 apparition · 11 explosion BFG · 12 impact · 20 douleur du joueur ·

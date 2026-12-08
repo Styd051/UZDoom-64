@@ -247,7 +247,8 @@ class Doom64BulletPuff : Actor
 // MT_BLOOD: the hitscan of the Kex engine (D64_LineAttack, d64_enemy.cpp)
 // spawns three drops where a thing bleeds, each one moved a little from the one
 // before, rising by 2 units per tic and then falling; small drops (image C)
-// under 9 damage. UZDoom's attacks (P_SpawnBlood) spawn only one.
+// under 9 damage, falling like the monsters (Gravity 0.75). UZDoom's attacks
+// (P_SpawnBlood) spawn only one.
 class Doom64Blood : Actor
 {
 	Default
@@ -255,6 +256,7 @@ class Doom64Blood : Actor
 		+NOBLOCKMAP
 		+D64PHYSICS
 		+D64LATECALL
+		Gravity 0.75;
 		Mass 5;
 	}
 	States

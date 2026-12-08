@@ -38,6 +38,7 @@
 */
 
 #include <algorithm>
+#include <climits>
 
 #include "actor.h"
 #include "info.h"
@@ -542,8 +543,10 @@ DEFINE_ACTION_FUNCTION(AActor, A_D64FaceTarget)
 // A_D64Look
 //
 // Waits for the target: wakes up when it sees it, or when a sound woke its
-// sector (unless it is an ambush), with its sight sound (from the place of
-// the monster, also for the bosses), then goes to its See state.
+// sector (unless it is an ambush), with its sight sound, then goes to its See
+// state. The sight sound comes from the place of the monster, except for the
+// Cyberdemon and the Mother Demon (Kex engine A_Look 14015ac70, types 16 and
+// 19), heard at full volume everywhere: here the things with FULLVOLSEE.
 //
 //==========================================================================
 
@@ -564,7 +567,7 @@ DEFINE_ACTION_FUNCTION(AActor, A_D64Look)
 
 	if (self->SeeSound.isvalid())
 	{
-		S_Sound(self, CHAN_VOICE, 0, self->SeeSound, 1, ATTN_NORM);
+		S_Sound(self, CHAN_VOICE, 0, self->SeeSound, 1, (self->flags8 & MF8_FULLVOLSEE) ? ATTN_NONE : ATTN_NORM);
 	}
 	self->SetState(self->SeeState);
 	return 0;
@@ -576,10 +579,8 @@ DEFINE_ACTION_FUNCTION(AActor, A_D64Look)
 //
 //==========================================================================
 
-DEFINE_ACTION_FUNCTION(AActor, A_D64Chase)
+static void D64_Chase(AActor *self)
 {
-	PARAM_SELF_PROLOGUE(AActor);
-
 	if (self->reactiontime)
 	{
 		self->reactiontime--;
@@ -607,7 +608,7 @@ DEFINE_ACTION_FUNCTION(AActor, A_D64Chase)
 		{
 			self->SetState(self->SpawnState);
 		}
-		return 0;
+		return;
 	}
 
 	// do not attack twice in a row
@@ -618,7 +619,7 @@ DEFINE_ACTION_FUNCTION(AActor, A_D64Chase)
 		{
 			D64_NewChaseDir(self);
 		}
-		return 0;
+		return;
 	}
 
 	// melee attack
@@ -629,7 +630,7 @@ DEFINE_ACTION_FUNCTION(AActor, A_D64Chase)
 			S_Sound(self, CHAN_WEAPON, 0, self->AttackSound, 1, ATTN_NORM);
 		}
 		self->SetState(self->MeleeState);
-		return 0;
+		return;
 	}
 
 	// missile attack: the farther the target, the less often (at most 200 in 256)
@@ -653,7 +654,7 @@ DEFINE_ACTION_FUNCTION(AActor, A_D64Chase)
 		{
 			self->SetState(self->MissileState);
 			self->flags |= MF_JUSTATTACKED;
-			return 0;
+			return;
 		}
 	}
 
@@ -667,6 +668,12 @@ DEFINE_ACTION_FUNCTION(AActor, A_D64Chase)
 	{
 		S_Sound(self, CHAN_VOICE, 0, self->ActiveSound, 1, ATTN_NORM);
 	}
+}
+
+DEFINE_ACTION_FUNCTION(AActor, A_D64Chase)
+{
+	PARAM_SELF_PROLOGUE(AActor);
+	D64_Chase(self);
 	return 0;
 }
 
@@ -1292,5 +1299,256 @@ DEFINE_ACTION_FUNCTION(AActor, A_D64SpidRefire)
 	}
 	self->SetState(self->MissileState);
 	self->special1 = 5;
+	return 0;
+}
+
+//==========================================================================
+//
+// Bosses of the Kex engine: the Mother Demon, the homing missiles and the
+// Cyberdemon of the title map
+//
+// Kex engine A_RectChase 14015b980, A_RectGroundFire 14015be60, A_RectMissile
+// 14015ba20, A_Tracer 14015b0f0 and A_TargetCamera 14015ca50 (decoded by
+// hand), compared with DOOM64-RE (p_enemy.c), Doom64EX (p_enemy.cc) and DZDoom
+// (docs/doom64/kex/kex-notes.md, "Cyberdemon et Mother Demon"). Written for
+// UZDoom: no code is copied.
+//
+//==========================================================================
+
+//==========================================================================
+//
+// A_D64RectChase
+//
+// With a living target less than 600 units away (approximate distance): turns
+// to it, its attack sound (from its place; DOOM64-RE: everywhere) and its Melee
+// state; else A_D64Chase.
+//
+//==========================================================================
+
+DEFINE_ACTION_FUNCTION(AActor, A_D64RectChase)
+{
+	PARAM_SELF_PROLOGUE(AActor);
+
+	AActor *target = self->target;
+	if (target != nullptr && target->health > 0 && self->MeleeState != nullptr && D64_ApproxDistance(self, target) < 600)
+	{
+		D64_FaceTarget(self);
+		if (self->AttackSound.isvalid())
+		{
+			S_Sound(self, CHAN_WEAPON, 0, self->AttackSound, 1, ATTN_NORM);
+		}
+		self->SetState(self->MeleeState);
+		return 0;
+	}
+	D64_Chase(self);
+	return 0;
+}
+
+//==========================================================================
+//
+// A_D64RectGroundFire
+//
+// With a target: turns to it, then three firetype at its own place, ahead and
+// 45 degrees to each side, at the speed of their class, without vertical
+// speed; the third plays its sight sound. The Kex engine and Doom64EX add to
+// its angle the angle from it to the fires' own target, which is the monster
+// itself (0): the fires leave in the direction it faces, off its target when
+// that one is invisible (DOOM64-RE aims at the target, without testing that
+// it has one).
+//
+//==========================================================================
+
+DEFINE_ACTION_FUNCTION(AActor, A_D64RectGroundFire)
+{
+	PARAM_SELF_PROLOGUE(AActor);
+	PARAM_CLASS(firetype, AActor);
+
+	if (self->target == nullptr || firetype == nullptr)
+	{
+		return 0;
+	}
+	D64_FaceTarget(self);
+	static const unsigned turns[3] = { 0, 0xe0000000u, 0x20000000u };
+	AActor *mo = nullptr;
+	for (unsigned turn : turns)
+	{
+		mo = Spawn(self->Level, firetype, self->Pos(), ALLOW_REPLACE);
+		if (mo == nullptr)
+		{
+			continue;
+		}
+		mo->target = self;
+		mo->Angles.Yaw = DAngle::fromBam(self->Angles.Yaw.BAMs() + turn);
+		mo->Vel = DVector3(mo->Angles.Yaw.ToVector(mo->Speed), 0);
+	}
+	if (mo != nullptr && mo->SeeSound.isvalid())
+	{
+		S_Sound(mo, CHAN_VOICE, 0, mo->SeeSound, 1, ATTN_NORM);
+	}
+	return 0;
+}
+
+//==========================================================================
+//
+// A_D64RectMissile
+//
+// With a target: turns to it; if 9 or more missiletype already exist, nothing
+// more; else four of them, from its arms: 68 units to its left, 68 above its
+// feet, then 50 to its left, 139 above, then the same to its right. They fly
+// sideways at the speed of their class, without vertical speed, with its
+// target as theirs to home on (tracer) after 5 tics (low arms) or 1 tic (high
+// arms), counted in threshold (A_D64RectTracer). No sound. DOOM64-RE: half the
+// speed.
+//
+//==========================================================================
+
+DEFINE_ACTION_FUNCTION(AActor, A_D64RectMissile)
+{
+	PARAM_SELF_PROLOGUE(AActor);
+	PARAM_CLASS(missiletype, AActor);
+
+	if (self->target == nullptr || missiletype == nullptr)
+	{
+		return 0;
+	}
+	D64_FaceTarget(self);
+
+	int count = 0;
+	auto it = self->Level->GetThinkerIterator<AActor>();
+	AActor *mo;
+	while ((mo = it.Next()) != nullptr)
+	{
+		if (mo->IsKindOf(missiletype) && !(mo->flags9 & MF9_D64LATEREMOVE) && ++count > 8)
+		{
+			return 0;
+		}
+	}
+
+	struct Arm { unsigned side; double offset, height; int delay; };
+	static const Arm arms[4] = { { 0xc0000000u, 68, 68, 5 }, { 0xc0000000u, 50, 139, 1 }, { 0x40000000u, 68, 68, 5 }, { 0x40000000u, 50, 139, 1 } };
+	for (const Arm &arm : arms)
+	{
+		const DAngle an = DAngle::fromBam(self->Angles.Yaw.BAMs() + arm.side);
+		const DVector2 offs = an.ToVector(arm.offset);
+		mo = Spawn(self->Level, missiletype, DVector3(self->X() + offs.X, self->Y() + offs.Y, self->Z() + arm.height), ALLOW_REPLACE);
+		if (mo == nullptr)
+		{
+			continue;
+		}
+		mo->target = self;
+		mo->tracer = self->target;
+		mo->threshold = arm.delay;
+		mo->Angles.Yaw = an;
+		mo->Vel = DVector3(an.ToVector(mo->Speed), 0);
+	}
+	return 0;
+}
+
+//==========================================================================
+//
+// A_D64Tracer
+//
+// Kex engine A_Tracer, which is DOOM64-RE's (Doom64EX: smoke rising twice as
+// fast, climbing and falling speeds swapped), every time it is called:
+// - a smoketype where the missile was a tic ago, rising 1 unit a tic, its
+//   first image shortened by 0 to 3 tics (at least 1);
+// - threshold counts down; below -100 the missile no longer homes;
+// - towards a living tracer: turns 22.5 degrees towards it (exactly towards it
+//   when closer than that), flies that way at the speed of its class, and
+//   climbs by 0.25 or falls by 0.125 a tic towards three quarters of its
+//   height, reached in approximate distance / speed tics (at least 1).
+//
+//==========================================================================
+
+static FRandom pr_d64tracer("D64Tracer");
+
+DEFINE_ACTION_FUNCTION(AActor, A_D64Tracer)
+{
+	PARAM_SELF_PROLOGUE(AActor);
+	PARAM_CLASS(smoketype, AActor);
+
+	if (smoketype != nullptr)
+	{
+		AActor *smoke = Spawn(self->Level, smoketype, DVector3(self->X() - self->Vel.X, self->Y() - self->Vel.Y, self->Z()), ALLOW_REPLACE);
+		if (smoke != nullptr)
+		{
+			smoke->Vel.Z = 1;
+			smoke->tics -= pr_d64tracer() & 3;
+			if (smoke->tics < 1)
+			{
+				smoke->tics = 1;
+			}
+		}
+	}
+
+	if (self->threshold-- < -100)
+	{
+		return 0;
+	}
+	AActor *dest = self->tracer;
+	if (dest == nullptr || dest->health <= 0)
+	{
+		return 0;
+	}
+
+	const unsigned exact = self->AngleTo(dest).BAMs();
+	unsigned angle = self->Angles.Yaw.BAMs();
+	if (exact != angle)
+	{
+		if (exact - angle <= 0x80000000u)
+		{
+			angle += 0x10000000u;
+			if (exact - angle > 0x80000000u) angle = exact;
+		}
+		else
+		{
+			angle -= 0x10000000u;
+			if (exact - angle < 0x80000000u) angle = exact;
+		}
+		self->Angles.Yaw = DAngle::fromBam(angle);
+	}
+	const double speed = self->Speed;
+	const DVector2 v = self->Angles.Yaw.ToVector(speed);
+	self->Vel.X = v.X;
+	self->Vel.Y = v.Y;
+
+	if (speed > 0)
+	{
+		const double tics = std::max(1., floor(D64_ApproxDistance(self, dest) / speed));
+		const double slope = (dest->Z() + dest->Height * 3 / 4 - self->Z()) / tics;
+		self->Vel.Z += self->Vel.Z <= slope ? 0.25 : -0.125;
+	}
+	return 0;
+}
+
+//==========================================================================
+//
+// A_D64TargetCamera
+//
+// The Cyberdemon of the title map: never changes target (threshold), takes
+// as its target the first thing (oldest first) whose tid is its own plus 1,
+// and goes to its Missile state; nothing while there is none.
+//
+//==========================================================================
+
+DEFINE_ACTION_FUNCTION(AActor, A_D64TargetCamera)
+{
+	PARAM_SELF_PROLOGUE(AActor);
+
+	self->threshold = INT_MAX;
+	auto it = self->Level->GetThinkerIterator<AActor>();
+	AActor *mo;
+	while ((mo = it.Next()) != nullptr)
+	{
+		if (mo->tid == self->tid + 1 && !(mo->flags9 & MF9_D64LATEREMOVE))
+		{
+			self->target = mo;
+			if (self->MissileState != nullptr)
+			{
+				self->SetState(self->MissileState);
+			}
+			return 0;
+		}
+	}
 	return 0;
 }

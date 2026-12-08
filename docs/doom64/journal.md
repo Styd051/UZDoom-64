@@ -2426,3 +2426,76 @@ tableau) :
   - aucune collision de noms.
 
 - Test de l'utilisateur : validé (« Test OK », 08/12/2026).
+
+### Étape 3.11b — Cyberdemon, Cyberdemon du titre et Mother Demon (08/12/2026)
+
+**Vérifié dans les six sources** (notes Kex, « Cyberdemon et Mother Demon », avec le tableau) :
+- **Kex** : `A_Hoof` `14015c960`, `A_Metal` `14015c990`, `A_CyberAttack` `14015b870` (attaque de
+  missile `14015ab10`, direction 1), mort `14015b8a0` / `14015c0a0` et explosions `1401645c0` /
+  `140164480`, `A_RectChase` `14015b980`, `A_RectGroundFire` `14015be60`, `A_MoveGroundFire`
+  `14015c050`, `A_RectMissile` `14015ba20`, `A_Tracer` `14015b0f0`, impact `140162d00`,
+  `P_ZMovement` `140153bb0`, `A_Look` `14015ac70`, `A_Pain` `14015c890` ; décodés à la main :
+  `A_TargetCamera` `14015ca50`, `A_RectTracer` `14015be40`, `A_SpawnSmoke` `14015c9f0`, `A_Explode`
+  `14015c8f0`, `A_Fall` `14015ac60`.
+- **RE** : mêmes valeurs, sauf les missiles des bras à demi-vitesse, le feu au sol visé vers la cible,
+  le son d'attaque de la Mother sans origine et la hauteur du joueur touché par le feu mise à 15
+  (Kex : + 15).
+- **Doom64EX** : comme Kex pour la Mother Demon et le feu ; fumée de la roquette deux fois plus
+  rapide, guidage ± 0,25, une explosion de mort de plus, tous les 5 / 4 tics.
+- **DZDoom** (idées) : DECORATE approchée (`A_CustomMissile`, `RevenantTracer`, `FLOORHUGGER`) ; son
+  thinker d'explosion reprend celui d'EX.
+- **CE et Unseen Evil** (indicatif) : leurs propres versions ; CE place aussi les explosions à deux
+  fois la taille du mort ; CE définit une fonction `A_D64Tracer` dans sa classe `D64Actor`.
+
+**Ce qui a changé**
+- **Natifs** (`d64_enemy.cpp`) : `A_D64RectChase`, `A_D64RectGroundFire`, `A_D64RectMissile`,
+  `A_D64Tracer` (le `A_Tracer` de Kex),
+  `A_D64TargetCamera` ; `A_D64Look` joue le son de vue à pleine puissance avec `FULLVOLSEE`.
+- **`doom64shared.zs`** : `A_D64RectTracer`, `A_D64SpawnSmoke`, `A_D64MoveGroundFire`,
+  `A_D64BossExplode` et son thinker `Doom64MobjExplode` (première explosion au tic qui suit la mort,
+  comme Kex, même quand le joueur d'UZDoom tue pendant sa réflexion, avant les autres objets).
+- **`doom64monsters4.zs`** : `Doom64Cyberdemon` (16), `Doom64TitleCyberdemon` (3014),
+  `Doom64MotherDemon` (3013), `Doom64Rocket`, les fumées grise et rouge, `Doom64BossExplosion`,
+  `Doom64MotherFire` (sans explosion au sol, `NOEXPLODEFLOOR`, monte les marches) et
+  `Doom64MotherBall`.
+- **Gravité 0,75** des objets Doom 64 (`Doom64Monster`, `Doom64Missile`, `Doom64Decoration`, sang) :
+  prévue depuis la 3.2 (« 0,75 pour les monstres plus tard ») mais jamais posée ; ils tombaient à
+  − 1 par tic au lieu de − 0,75.
+- Sons des trois boss et de la roquette.
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement.
+- Mini-mod de test (scratchpad), `-rngseed 7` :
+  - **Cyberdemon** (celui de MAP25, joueur à 400 unités) : marche par pas de 16, puis trois
+    roquettes à 24 tics d'écart, parties de 45 unités à + 45° (31,8 / − 31,8 vers le sud), 88
+    au-dessus des pieds, vitesse 30 ; fumée grise tous les 2 tics, qui monte de 0,5 ;
+  - dans les couloirs de MAP01, trop étroits pour son rayon de 70, il reste coincé et ne tire pas
+    (sans direction, son compteur de pas ne revient jamais à 0, comme dans Kex) ;
+  - **mort** : 12 explosions, une tous les 4 tics à partir du tic suivant, à ± 63,75 et à 85 ± 63,75
+    au-dessus des pieds (taille du mort 42,5) ;
+  - **Cyberdemon du titre** : MAP33, une roquette toutes les 36 tics vers la caméra de tid 100 ;
+    apparu ailleurs, il attend l'objet de tid + 1 puis tire ; tué, il est retiré ;
+  - **Mother Demon** : à 400 unités, attaque dès qu'elle voit le joueur ; trois feux à 180°, 135° et
+    225°, vitesse 20, qui laissent tous les 3 tics un feu au sol (opacité 140, − 8 par tic) ; 24 tics
+    après, quatre missiles à 68 / 68 et 50 / 139 de chaque côté, seuils 5 et 1, vitesse 18 ;
+    le guidage commence quand le seuil passe sous 0 : 22,5° et + 0,25 par appel ; à 750 unités, elle
+    poursuit sans attaquer ;
+  - un feu qui touche le joueur le projette à 15 unités par tic, jusqu'à 120 de haut ;
+  - **mort** : 32 explosions prévues tous les 3 tics ; elle bloque, puis disparaît 89 tics après
+    (30 explosions vues avant) ;
+  - **gravité** : un Imp soulevé de 64 tombe à − 2, − 2,75, − 3,5… (− 0,75 par tic).
+- 40 cartes : mêmes 7 789 objets ; 3 Cyberdemons, le Cyberdemon du titre (MAP33), la Mother Demon
+  de MAP39 ; il reste 24 objets provisoires (les bots, étape 3.11c). 61 cartes de DOOM64RR ; 4
+  cartes jouées 900 tics sans erreur.
+- Non-régression :
+  - les 5 jeux pendant 300 tics, plus Doom II avec `-fast` ;
+  - DOOM 64 CE et Unseen Evil ;
+  - sélecteur ;
+  - aucune collision de noms.
+- **Nom de `A_D64Tracer`** : d'abord appelée `A_D64Homing` pour ne pas croiser la fonction de CE,
+  elle reprend le nom de Kex à la demande de l'utilisateur. Les deux cohabitent : celle de CE
+  (`D64Actor`, 6 paramètres, non virtuelle) masque la nôtre dans ses classes, ce que ZScript
+  autorise (`zcc_compile.cpp` n'interdit que de redéfinir une fonction virtuelle sans `override`).
+  CE MAP01 démarre sans erreur avec ce nom.
+- Test de l'utilisateur : les trois boss fonctionnent en jeu ; nom changé à sa demande, puis validé
+  (« Test OK », 08/12/2026).

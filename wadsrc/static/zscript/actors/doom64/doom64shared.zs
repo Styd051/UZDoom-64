@@ -145,6 +145,88 @@ extend class Actor
 	native void A_D64PainAttack(class<Actor> spawntype = "LostSoul");
 	native void A_D64PainDie(class<Actor> spawntype = "LostSoul");
 
+	// Bosses of the Kex engine:
+	// - A_D64RectChase: with a living target less than 600 units away, turns to
+	//   it, attack sound and Melee state; else A_D64Chase (the Mother Demon);
+	// - A_D64RectGroundFire: three firetype from its feet, ahead and 45 degrees
+	//   to each side, the way it faces after turning to its target;
+	// - A_D64RectMissile: unless 9 missiletype exist, four of them from its arms
+	//   (68 units to each side at 68 above its feet, 50 at 139), flying sideways,
+	//   homing on its target after 5 or 1 tics (threshold, A_D64RectTracer);
+	// - A_D64Tracer: a smoketype behind the missile, then 22.5 degrees a tic
+	//   towards a living tracer and up 0.25 or down 0.125 towards three quarters
+	//   of its height (no longer once threshold, counting down, is below -100);
+	// - A_D64TargetCamera: the title map's Cyberdemon takes the thing whose tid
+	//   is its own plus 1 as its target, for good, and goes to its Missile state.
+	native void A_D64RectChase();
+	native void A_D64RectGroundFire(class<Actor> firetype);
+	native void A_D64RectMissile(class<Actor> missiletype);
+	native void A_D64Tracer(class<Actor> smoketype = null);
+	native void A_D64TargetCamera();
+
+	// Homing missile of the Mother Demon (Kex engine A_RectTracer 14015be40,
+	// decoded by hand): A_D64Tracer once threshold is below 0, until then
+	// threshold counts down.
+	void A_D64RectTracer(class<Actor> smoketype = null)
+	{
+		if (threshold < 0)
+		{
+			A_D64Tracer(smoketype);
+		}
+		else
+		{
+			threshold--;
+		}
+	}
+
+	// Smoke of the rocket (Kex engine A_SpawnSmoke 14015c9f0, decoded by hand,
+	// which is DOOM64-RE's; Doom64EX: rising twice as fast): a smoketype at its
+	// place, rising 0.5 unit a tic.
+	void A_D64SpawnSmoke(class<Actor> smoketype)
+	{
+		let smoke = Spawn(smoketype, Pos, ALLOW_REPLACE);
+		if (smoke != null)
+		{
+			smoke.Vel.Z = 0.5;
+		}
+	}
+
+	// Fire of the Mother Demon on the floor (Kex engine A_MoveGroundFire
+	// 14015c050, which is Doom64EX's): back down to the floor if it rises above
+	// it, then a firetype on the floor under it that fades out by 8 a tic and is
+	// removed (DOOM64-RE: without the first part).
+	void A_D64MoveGroundFire(class<Actor> firetype)
+	{
+		if (Pos.Z > floorz && Vel.Z > 0)
+		{
+			SetZ(floorz);
+		}
+		let fire = Spawn(firetype, (Pos.XY, floorz), ALLOW_REPLACE);
+		if (fire != null)
+		{
+			fire.A_D64Fade(-8, 0);
+		}
+	}
+
+	// Death of the Cyberdemon (Kex engine 14015b8a0: 4, 12) and of the Mother
+	// Demon (14015c0a0: 3, 32), through 1401645c0: its death sound at full
+	// volume everywhere, then a Doom64MobjExplode spawning count spawntype, one
+	// every delay tics, from the next tic on.
+	void A_D64BossExplode(class<Actor> spawntype, int delay = 4, int count = 12)
+	{
+		A_StartSound(DeathSound, CHAN_VOICE, CHANF_DEFAULT, 1, ATTN_NONE);
+		if (count > 0)
+		{
+			let exp = Doom64MobjExplode(new("Doom64MobjExplode"));
+			exp.mo = self;
+			exp.spawntype = spawntype;
+			exp.delay = 0;
+			exp.delaymax = delay;
+			exp.count = count;
+			exp.starttime = Level.maptime;
+		}
+	}
+
 	// Death sound from the place of the thing, also for the bosses (Kex engine
 	// A_Scream; the random choice between the death sounds is in the SNDINFO).
 	void A_D64Scream()
@@ -264,5 +346,53 @@ class Doom64MobjFade : Thinker
 			mo.Destroy();
 		}
 		Destroy();
+	}
+}
+
+// The explosions of A_D64BossExplode (Kex engine kexDoomThinkerMobjExp,
+// 140164480): every delaymax tics, starting with its first tic, a spawntype
+// within 63.75 units of the thing on each axis, twice its height above its feet
+// (the dead thing has a quarter of its height: half of the living one, as
+// DOOM64-RE puts it), with the death sound of the explosion one time in two
+// (the 1st, 3rd...; DOOM64-RE: the 2nd, 4th...); none once the thing is gone.
+// It ends after count of them (Doom64EX: one more, every delaymax + 1 tics).
+// The Kex engine kills things at the end of the tic (missile impacts, then the
+// player's thinking), so the thinker first runs at the next tic; UZDoom's
+// player thinks before the other things: the tic of its start is skipped.
+class Doom64MobjExplode : Thinker
+{
+	Actor mo;
+	class<Actor> spawntype;
+	int delay;
+	int delaymax;
+	int count;
+	int starttime;
+
+	override void Tick()
+	{
+		if (Level.maptime == starttime)
+		{
+			return;
+		}
+		if (--delay >= 1)
+		{
+			return;
+		}
+		delay = delaymax;
+		if (mo != null && spawntype != null)
+		{
+			double dx = (random[D64MobjExplode](0, 255) - random[D64MobjExplode](0, 255)) / 4.;
+			double dy = (random[D64MobjExplode](0, 255) - random[D64MobjExplode](0, 255)) / 4.;
+			double dz = (random[D64MobjExplode](0, 255) - random[D64MobjExplode](0, 255)) / 4.;
+			let e = Actor.Spawn(spawntype, mo.Pos + (dx, dy, dz + mo.Height * 2), ALLOW_REPLACE);
+			if (e != null && !(count & 1))
+			{
+				e.A_StartSound(e.DeathSound, CHAN_VOICE);
+			}
+		}
+		if (--count <= 0)
+		{
+			Destroy();
+		}
 	}
 }

@@ -36,7 +36,9 @@
 // another follows it for 90 tics before it may change target; its blood is that
 // of DOOM 64; what it drops (DropItem) falls at its death, on the floor below
 // it, and does not fall afterwards (UZDoom drops them when the corpse stops
-// blocking, A_NoBlocking).
+// blocking, A_NoBlocking). Like every thing but the player, it falls 0.75 unit
+// a tic faster each tic, after a start at 2 (P_ZMovement 140153bb0,
+// AActor::FallAndSink).
 class Doom64Monster : Actor
 {
 	Default
@@ -44,6 +46,7 @@ class Doom64Monster : Actor
 		Monster;
 		+D64PHYSICS
 		+D64LATECALL
+		Gravity 0.75;
 		DefThreshold 90;
 		BloodType "Doom64Blood";
 	}
@@ -70,6 +73,7 @@ class Doom64Monster : Actor
 
 // The DOOM 64 missiles hit at the end of the tic (D64LATECALL: damage, then
 // explosion, d64_mobj.cpp) and leave no blood on the walls behind what they hit.
+// The few that fall (-NOGRAVITY) fall like the monsters.
 class Doom64Missile : Actor
 {
 	Default
@@ -78,6 +82,7 @@ class Doom64Missile : Actor
 		+D64PHYSICS
 		+D64LATECALL
 		+BLOODLESSIMPACT
+		Gravity 0.75;
 	}
 }
 
@@ -88,5 +93,6 @@ class Doom64Decoration : Actor
 		+NOGRAVITY
 		+D64PHYSICS
 		+D64LATECALL
+		Gravity 0.75;
 	}
 }
