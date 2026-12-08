@@ -1041,6 +1041,45 @@ nouvelle action tout de suite, sans enchaîner les états à 0 tic. Le joueur fa
 | Âme bloquée | tuée, explosion de 128 qui épargne âmes et Pain Elementals | chemin vérifié avant la place | comme Kex | option de GZDoom | — | tuée sans explosion |
 | Mort du Pain Elemental | 3 âmes, opacité − 63 trois fois, retiré | idem | idem | − 0x3F | `A_FadeOut` 0,247 | — |
 
+### Hell Knight, Baron, Arachnotron et Mancubus (vérifiés à l'étape 3.11a)
+- **Hell Knight** (69, type 13) et **Baron** (3003, type 12) : santé 500 / 1000, rayon 24, taille
+  100, vitesse 8, douleur 50, masse 1000 ; le Baron a la palette 1 (`BOS1`), le Hell Knight la 0
+  (`BOSS`) ; sons 59 / 34 (vue), 21, 60 / 47 (mort), 51. Attente A B 10 tics, course AABBCCDD 3 ;
+  attaque (mêlée et missile) E F 8 tics `A_FaceTarget`, G 8 `A_BruisAttack` (`14015b900`) : sans
+  se tourner, à portée de mêlée son 38 et `(P_Random & 7 + 1) × 11` (11 à 88), sinon la boule à 48 ;
+  douleur H 2, H 2 ; mort I J K L M 8 tics, N.
+- **Boules** (types 32 et 33, `BAL7` et `BAL8`) : rayon 6, taille 8, vitesse 15 (20 avec `-fast`),
+  dégâts 8 ; explosion C 3, D E 3 avec `14015ca30` (opacité × 3 / 4), F G H 2, en pleine lumière.
+- **Arachnotron** (68, type 15) : santé 500, rayon 64, taille 80, vitesse 12, douleur 128, masse
+  600 ; sons 64, 21, 65, 66 et 67 (pas). Vue : A 20 tics sans action, puis la course A B B C C D D
+  3 tics dont la première image joue le pas (`A_BabyMetal` `14015c9c0`). Attaque : A 15
+  (`14015b5e0` : `A_FaceTarget`, compteur à 5), E 6 `A_BspiAttack` (`14015b610` : `A_FaceTarget`,
+  attaques de missile des côtés 1 et 2), E 1 `A_SpidRefire` (`14015b650`), puis E 6 de nouveau.
+  `A_SpidRefire` : `A_FaceTarget` ; 10 fois sur 256 rien ; sans cible vivante vue, état de vue et
+  compteur à 5 ; sinon le compteur baisse et, à 0, l'état d'attaque et compteur à 5 (5 tirs entre
+  deux visées).
+- **Plasma** (type 34, `APLS`) : rayon 13, taille 8, vitesse 25, dégâts 3, son de départ 3 (celui du
+  fusil à plasma), A B 2 tics ; explosion C à H 3 tics.
+- **Mancubus** (67, type 6) : santé 600, rayon 60, taille 108, vitesse 8, douleur 80, masse 1000 ;
+  sons 69, 70, 71, 49 et 68 (bras levés). Course A à F, 4 tics chacune deux fois. Attaque : H 20
+  (`A_FatRaise` `14015c150` : `A_FaceTarget`, son 68), G 10 `A_FatAttack1`, H 10, G 10
+  `A_FatAttack2`, H 10, G 10 `A_FatAttack3`, H 10. Les boules partent 69 au-dessus des pieds, 50 en
+  avant à ± 45°, visées ; `A_FatAttack1` : côté droit, puis côté gauche tourné de + 22,5°
+  (`0x10000000`) ; `A_FatAttack2` : côté gauche, puis côté droit à − 22,5° ; `A_FatAttack3` : côté
+  droit à − 5,625° (`0x04000000`), côté gauche à + 5,625°. Une boule tournée reprend la vitesse de sa
+  table (`P_SpawnMissile` l'avait peut-être doublée pour un tireur nightmare : à revoir à la 3.12).
+- **Boule du Mancubus** (type 35, `MANF`) : rayon 6, taille 8, vitesse 20, dégâts 8 ; explosion D 6,
+  E 4, F 3, G 2 avec l'opacité × 3 / 4, H I 2.
+- **`P_SpawnMissile`** : la vitesse verticale vers la cible est calculée même pour un missile non
+  visé (sauf le type 39).
+
+| Point | Kex | DOOM64-RE | Doom64EX | DZDoom (idées) | DOOM 64 CE (indicatif) | Unseen Evil (indicatif) |
+|---|---|---|---|---|---|---|
+| Griffe du Baron et du Hell Knight | 11 à 88, sans se tourner | idem | 11 à 32 | 11 à 32, portée 60 | celle d'UZDoom | la sienne |
+| Sprites | Baron palette 1, Hell Knight palette 0 | idem | idem | sprites séparés précalculés | sprites séparés | sprites séparés |
+| Tirs de l'Arachnotron | 2 plasmas parallèles, 20 unités à ± 45°, 5 tirs entre deux visées | idem | compteur d'un tir de plus | `A_CustomMissile` à ± 14 de côté | celui d'UZDoom | ± décalage de côté, visés |
+| Mancubus | 6 boules, 50 unités à ± 45°, ± 22,5° puis ± 5,625° | idem | idem | ± 35 de côté | celui d'UZDoom | celui d'UZDoom |
+
 ### Flashs d'écran (`140197240`, vérifiés à l'étape 3.7c)
 - Couleur ajoutée par le shader de la scène à chaque pixel (`texel × couleur + flash`), puis la
   luminosité d'écran `r_brightness` s'applique aussi au flash. Valeur rangée en `1405415b8`, la
@@ -1100,6 +1139,30 @@ Mother Demon, douleur de la Mother Demon.
   pourtant le clic droit à « jump », alors qu'aucun code de saut n'a été trouvé (clés MAPINFO
   `allowjump` / `allowfreelook` lues mais sans usage).
 - Avance et fondu exacts du laser (supposés égaux à EX : 64 unités par tic, −24).
+
+## Démos d'origine (`DEMO1LMP` à `DEMO4LMP`, vérifiées avant l'étape 3.11)
+
+- **Format N64** [données] : 16 000 octets (4 000 mots de 32 bits). 13 mots de configuration des
+  boutons de la manette, 1 mot de sensibilité du stick, puis un mot par tic : l'état brut de la
+  manette N64 (boutons et stick analogique). Durées utiles : DEMO1 ≈ 67 s, DEMO2 ≈ 42 s,
+  DEMO3 ≈ 70 s, DEMO4 ≈ 105 s.
+- **Cartes** : DEMO1 → MAP03, DEMO2 → MAP09, DEMO3 → MAP17, DEMO4 → MAP32, difficulté moyenne.
+  Aucune position ni état du jeu : tout est recalculé à partir des touches.
+- **Kex** :
+  - boucle de titre `140141490` : les démos 1, 2 et 3, la 4ᵉ sous condition ;
+  - `140140e00` : le lump, ou un fichier `<nom>.lmp`, la configuration des boutons copiée, les
+    deux index de hasard (`P_Random` `140668124`, `M_Random` `140668134`) remis à 0, difficulté 2 ;
+  - `140141290`, à chaque tic : un mot lu, les boutons traduits selon la configuration de la démo ;
+    START arrête la démo ;
+  - `1401801e0` : le stick, quand aucun bouton n'avance ni ne recule.
+- **DOOM64-RE** : même format et même boucle (`d_main.c`, `d_screens.c`, `g_game.c`), cadence
+  forcée à 30 Hz pendant la lecture (`i_main.c`). **Doom64EX** : son propre format `DM64` (démos
+  refaites) ; il refuserait celles de Kex. **DZDoom** : trois démos réenregistrées au format de
+  GZDoom. **DOOM 64 CE, Unseen Evil** : aucune. **UZDoom** : seulement ses propres démos
+  (`FORM` / `ZDEM`).
+- Une démo ne reste synchronisée que si toute la simulation est identique à Kex au bit près
+  (virgule fixe, hasard `rndtable`, BLOCKMAP d'origine, pas de mouvement, armes, specials, macros).
+  UZDoom-64 en est loin : étape optionnelle de fin de projet (journal, 08/12/2026).
 
 ## Restant à étudier (au moment d'implémenter, avec le projet Ghidra conservé)
 

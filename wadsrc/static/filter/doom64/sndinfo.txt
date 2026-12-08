@@ -150,6 +150,29 @@ $volume	doom64/skull/attack	0.741
 doom64/skull/death			SFX_044		// 12, the explosion of the fireballs
 $volume	doom64/skull/death	0.823
 
+// Hell Knight and Baron (claw: doom64/imp/melee, sound 38)
+doom64/knight/sight			SFX_091		// 59
+$volume	doom64/knight/sight	0.741
+doom64/knight/death			SFX_092		// 60
+$volume	doom64/knight/death	0.901
+doom64/baron/sight			SFX_066		// 34
+doom64/baron/death			SFX_079		// 47
+
+// Arachnotron
+doom64/baby/sight			SFX_096		// 64
+doom64/baby/death			SFX_097		// 65
+doom64/baby/active			SFX_098		// 66
+doom64/baby/walk			SFX_099		// 67, once a walk cycle
+$volume	doom64/baby/walk	0.901
+doom64/baby/attack			SFX_035		// 3, also the plasma gun
+$volume	doom64/baby/attack	0.469
+
+// Mancubus
+doom64/fatso/sight			SFX_101		// 69
+doom64/fatso/pain			SFX_102		// 70
+doom64/fatso/death			SFX_103		// 71
+doom64/fatso/raise			SFX_100		// 68, when it raises its arms
+
 // Pain Elemental
 doom64/pain/sight			SFX_093		// 61
 doom64/pain/pain			SFX_094		// 62

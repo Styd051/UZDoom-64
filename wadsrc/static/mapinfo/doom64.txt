@@ -177,13 +177,13 @@ DoomEdNums
 	9 = Doom64ShotgunGuy
 	16 = Cyberdemon
 	58 = Doom64Spectre
-	67 = Fatso			// mancubus
-	68 = Arachnotron
-	69 = Unknown		// hell knight (Doom sprite BOS2 missing)
+	67 = Doom64Mancubus
+	68 = Doom64Arachnotron
+	69 = Doom64HellKnight
 	71 = Doom64PainElemental
 	3001 = Doom64Imp
 	3002 = Doom64Demon
-	3003 = BaronOfHell
+	3003 = Doom64BaronOfHell
 	3004 = Doom64ZombieMan
 	3005 = Doom64Cacodemon
 	3006 = Doom64LostSoul

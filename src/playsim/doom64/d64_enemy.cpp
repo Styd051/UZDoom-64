@@ -1021,6 +1021,9 @@ static AActor *D64_SpawnMissile(AActor *source, AActor *dest, PClassActor *type,
 // for the Mancubus' sides), towards its target when aim is set. The values of
 // the Kex engine: Imp 64; Cacodemon 46; Baron and Hell Knight 48; Mancubus 69,
 // 50 ahead; Arachnotron 28, 20 ahead, not aimed; Cyberdemon 88, 45 ahead.
+// turn then turns the missile, which keeps its vertical speed and flies at the
+// speed of its class (the Mancubus' A_FatAttack1-3 14015c180 / 14015c210 /
+// 14015c2a0: 22.5 and 5.625 degrees).
 //
 //==========================================================================
 
@@ -1032,13 +1035,21 @@ DEFINE_ACTION_FUNCTION(AActor, A_D64MissileAttack)
 	PARAM_FLOAT(offset);
 	PARAM_ANGLE(angle);
 	PARAM_BOOL(aim);
+	PARAM_ANGLE(turn);
 
 	if (self->target == nullptr)
 	{
 		return 0;
 	}
 	const DVector2 offs = (self->Angles.Yaw + angle).ToVector(offset);
-	D64_SpawnMissile(self, self->target, missiletype, offs.X, offs.Y, height, aim);
+	AActor *th = D64_SpawnMissile(self, self->target, missiletype, offs.X, offs.Y, height, aim);
+	if (th != nullptr && turn != nullAngle && !(th->ObjectFlags & OF_EuthanizeMe) && (th->flags & MF_MISSILE))
+	{
+		th->Angles.Yaw += turn;
+		const DVector2 v = th->Angles.Yaw.ToVector(th->GetDefault()->Speed);
+		th->Vel.X = v.X;
+		th->Vel.Y = v.Y;
+	}
 	return 0;
 }
 
@@ -1052,10 +1063,11 @@ DEFINE_ACTION_FUNCTION(AActor, A_D64MissileAttack)
 //
 // A_D64ComboAttack
 //
-// Kex engine A_HeadAttack 14015b7f0 (and A_BruisAttack): turn to the target;
-// in melee range, the sound and (1 to 8) x damage; else the missile, height
-// units above the feet, towards the target (the missile attack 14015ab10).
-// Cacodemon: 8, its ball at 46, no sound.
+// Kex engine A_HeadAttack 14015b7f0 and A_BruisAttack 14015b900: turn to the
+// target (A_HeadAttack only: face); in melee range, the sound and (1 to 8) x
+// damage; else the missile, height units above the feet, towards the target
+// (the missile attack 14015ab10). Cacodemon: 8, its ball at 46, no sound;
+// Baron and Hell Knight: 11, their ball at 48, the claw sound, not turning.
 //
 //==========================================================================
 
@@ -1068,12 +1080,16 @@ DEFINE_ACTION_FUNCTION(AActor, A_D64ComboAttack)
 	PARAM_INT(damage);
 	PARAM_FLOAT(height);
 	PARAM_SOUND(meleesound);
+	PARAM_BOOL(face);
 
 	if (self->target == nullptr)
 	{
 		return 0;
 	}
-	D64_FaceTarget(self);
+	if (face)
+	{
+		D64_FaceTarget(self);
+	}
 	if (D64_CheckMeleeRange(self))
 	{
 		if (meleesound.isvalid())
@@ -1238,5 +1254,43 @@ DEFINE_ACTION_FUNCTION(AActor, A_D64PainDie)
 	D64_PainShootSkull(self, spawntype, angle + 0x40000000u);
 	D64_PainShootSkull(self, spawntype, angle + 0x80000000u);
 	D64_PainShootSkull(self, spawntype, angle + 0xC0000000u);
+	return 0;
+}
+
+//==========================================================================
+//
+// A_D64SpidRefire
+//
+// Kex engine A_SpidRefire 14015b650, which is DOOM64-RE's (Doom64EX counts the
+// shots one less): turn to the target; 10 times in 256 nothing more; without a
+// living target in sight, back to the See state; else, after the number of
+// shots kept in special1 (5, set when the attack starts), back to the Missile
+// state to aim again.
+//
+//==========================================================================
+
+static FRandom pr_d64spidrefire("D64SpidRefire");
+
+DEFINE_ACTION_FUNCTION(AActor, A_D64SpidRefire)
+{
+	PARAM_SELF_PROLOGUE(AActor);
+
+	D64_FaceTarget(self);
+	if (pr_d64spidrefire() < 10)
+	{
+		return 0;
+	}
+	if (self->target == nullptr || self->target->health <= 0 || !D64_SeesTarget(self))
+	{
+		self->SetState(self->SeeState);
+		self->special1 = 5;
+		return 0;
+	}
+	if (--self->special1 > 0)
+	{
+		return 0;
+	}
+	self->SetState(self->MissileState);
+	self->special1 = 5;
 	return 0;
 }

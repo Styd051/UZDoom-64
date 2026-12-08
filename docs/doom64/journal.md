@@ -2343,3 +2343,86 @@ tableau) :
   - aucune collision de noms (41 noms globaux).
 
 - Test de l'utilisateur : validé (« Test OK », 07/12/2026).
+
+### Question avant la 3.11 : les démos d'origine (08/12/2026)
+
+**Question de l'utilisateur** : UZDoom-64 peut-il lire et jouer les quatre démos du `DOOM64.WAD` de
+Kex (`DEMO1LMP` à `DEMO4LMP`) ? Ne risquent-elles pas de se désynchroniser ?
+
+**Vérifié** (lecture seule ; notes Kex, « Démos d'origine ») :
+- Ce sont des démos de la N64 : la configuration des boutons, puis l'état de la manette à chaque tic,
+  sur MAP03, MAP09, MAP17 et MAP32, de 42 à 105 secondes.
+- Kex les joue dans sa boucle de titre et lit la manette comme la N64.
+- Doom64EX refuserait ces démos (il a son propre format). DZDoom en a réenregistré trois au format de
+  GZDoom. UZDoom ne lit que ses propres démos, et pas même celles du Doom d'origine.
+
+**Réponse** :
+- Les lire, oui : le format est simple.
+- Rester synchronisé, très difficile. La démo ne contient que des touches, donc tout doit être
+  recalculé à l'identique : calculs en virgule fixe, hasard de Kex, BLOCKMAP d'origine, pas de
+  mouvement, armes, specials et macros. UZDoom calcule en décimales. Les écarts déjà notés suffiraient
+  à désynchroniser une démo en quelques secondes.
+- Elles restent un bon test de fidélité.
+
+**Choix de l'utilisateur** : une étape optionnelle en fin de projet, après la phase 4 :
+- un lecteur qui lit les démos comme Kex ;
+- une mesure du temps pendant lequel elles restent synchronisées ;
+- la boucle de titre ne les jouera que si elles vont jusqu'au bout.
+
+Ensuite : la 3.11.
+
+### Étape 3.11 — Derniers monstres : découpage (08/12/2026)
+
+**Lu dans les tables de Kex** : Hell Knight, Baron, Mancubus, Arachnotron, Cyberdemon, Cyberdemon du
+titre, Mother Demon et bots. Découpage :
+- **3.11a** : Hell Knight, Baron, Arachnotron et Mancubus ;
+- **3.11b** : Cyberdemon, Cyberdemon du titre et Mother Demon ;
+- **3.11c** : bots.
+
+### Étape 3.11a — Hell Knight, Baron, Arachnotron et Mancubus (08/12/2026)
+
+**Vérifié dans les six sources** (notes Kex, « Hell Knight, Baron, Arachnotron et Mancubus », avec le
+tableau) :
+- **Kex** : `A_BruisAttack` `14015b900`, `A_BabyMetal` `14015c9c0`, l'attaque de l'Arachnotron
+  (`14015b5e0`, `14015b610`, `A_SpidRefire` `14015b650`), celle du Mancubus (`14015c150`,
+  `14015c180`, `14015c210`, `14015c2a0`), `P_SpawnMissile` `1401639d0`, et le fondu des explosions
+  `14015ca30` (opacité × 3 / 4, décodé à la main).
+- **RE** : identique.
+- **Doom64EX** : griffe de 11 à 32 ; l'Arachnotron compte un tir de plus.
+- **DZDoom** : griffe de 11 à 32 ; tirs décalés sur le côté (idées seulement).
+- **CE et Unseen Evil** (indicatif) : attaques d'UZDoom ou les leurs ; sprites séparés pour le Baron.
+
+**Ce qui a changé**
+- **Natifs** :
+  - `A_D64SpidRefire` ;
+  - `A_D64ComboAttack` peut ne pas tourner le monstre (paramètre `face`) ;
+  - `A_D64MissileAttack` peut tourner le missile après son départ (paramètre `turn`).
+- **`doom64monsters3.zs`** :
+  - `Doom64HellKnight` (69) et `Doom64BaronOfHell` (3003, `BOS1`), avec leurs boules ;
+  - `Doom64Arachnotron` (68) et son plasma ;
+  - `Doom64Mancubus` (67) et sa boule.
+- Sons des quatre monstres.
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement.
+- Mini-mod de test (scratchpad), MAP01, `-rngseed 7` :
+  - **Mancubus** :
+    - bras levés 20 tics, puis trois paires de boules, parties de 50 unités à ± 45° et visées ;
+    - les angles mesurés correspondent à Kex : 7,3° et 15,2°, −6,9° et −15,2°, puis environ
+      ± 1° ;
+  - **Arachnotron** :
+    - pause de 20 tics en voyant le joueur ;
+    - deux plasmas parallèles (± 14 de côté, 14 devant, vitesse 25), tous les 7 tics ;
+    - nouvelle visée après 5 tirs ;
+  - **Baron** : boule à 48, vitesse 15 ;
+  - **Hell Knight** : griffe de −88 (le maximum) ; boule à 20 avec `-fast`.
+- 40 cartes : mêmes 7 793 objets, dont 58 Mancubus, 62 Arachnotrons, 24 Barons et 109 Hell Knights.
+  Il reste 26 objets provisoires (au lieu de 135) : bots, Mother Demon, Cyberdemon du titre. 61
+  cartes de DOOM64RR ; 4 cartes jouées 900 tics sans erreur.
+- Non-régression :
+  - les 5 jeux pendant 300 tics, plus Doom II avec `-fast` ;
+  - DOOM 64 CE et Unseen Evil ;
+  - sélecteur ;
+  - aucune collision de noms.
+
+- Test de l'utilisateur : validé (« Test OK », 08/12/2026).

@@ -455,6 +455,14 @@ Specials de secteur présents dans les cartes Kex : 1, 2, 3, 8, 9, 11, 13, 17, 1
   - Pain Elemental : deux âmes à ± 30°, trois à sa mort ; aucune au-delà de 17 âmes ; une âme sans
     place ou derrière une ligne à une face est tuée et explose (128) ; à sa mort, opacité − 63
     trois fois, puis il disparaît.
+- **Hell Knight, Baron, Arachnotron, Mancubus** [Ghidra] (étape 3.11a, `doom64monsters3.zs`) :
+  - Baron et Hell Knight : griffe 11 à 88 sans se tourner, sinon boule à 48 (vitesse 15, 20 avec
+    `-fast`, dégâts 8) ;
+  - Arachnotron : pause de 20 tics en voyant sa cible, puis deux plasmas parallèles (20 unités à
+    ± 45°, vitesse 25) tous les 7 tics, 5 tirs entre deux visées (`A_D64SpidRefire`) ;
+  - Mancubus : bras levés 20 tics, trois paires de boules (50 unités à ± 45°, 69 au-dessus des pieds),
+    l'une tournée de ± 22,5° aux deux premières, les deux de ± 5,625° à la troisième
+    (`A_D64MissileAttack`, paramètre `turn`).
 - **Option `-fast`** [Ghidra] : seulement par la ligne de commande (la difficulté nightmare cachée
   ne change que l'IA) :
   - Demon et Spectre : tics des états de course, de morsure et de douleur ÷ 2, au moins 1 (états
@@ -560,6 +568,11 @@ Specials de secteur présents dans les cartes Kex : 1, 2, 3, 8, 9, 11, 13, 17, 1
   Kex et EX ont en plus une difficulté « nightmare » (objets `0x4`, munitions × 2, monstres rapides
   qui réapparaissent) qui n'est pas proposée au menu.
 - Campagnes au menu (`m_choose_campaign`) : « DOOM 64 » (MAP01) et « The Lost Levels » (MAP34).
+- **Démos** [données] [Ghidra] : `DEMO1LMP` à `DEMO4LMP` (MAP03, MAP09, MAP17, MAP32, difficulté
+  moyenne) jouées dans la boucle de titre de Kex. Format N64 : configuration des boutons, sensibilité,
+  puis l'état de la manette à chaque tic. UZDoom-64 ne les joue pas encore : étape optionnelle de fin
+  de projet (lecteur, mesure de la synchronisation ; boucle de titre seulement si elles vont jusqu'au
+  bout). Prérequis : hasard de Kex (3.16), BLOCKMAP d'origine, phase 4.
 - Intermission : pourcentages qui montent de 4 par tic, musique MUSDONE, mot de passe.
 - HUD sans barre : santé x 49, munitions x 160, armure x 271 (y 215), clés x 78 / 89 / 100,
   messages en (20, 20) pendant 150 tics.

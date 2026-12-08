@@ -122,11 +122,12 @@ extend class Actor
 	//   is set; it flies to the middle of the target's height, explodes at once
 	//   if it has no room, and (with D64LATECALL) hits at the end of the tic.
 	native void A_D64MeleeAttack(int damage = 3, sound hitsound = "");
-	native void A_D64MissileAttack(class<Actor> missiletype, double height = 64, double offset = 0, double angle = 0, bool aim = true);
+	native void A_D64MissileAttack(class<Actor> missiletype, double height = 64, double offset = 0, double angle = 0, bool aim = true, double turn = 0);
 
-	// - A_D64ComboAttack: turns to the target; in melee range, the sound and
-	//   (1 to 8) x damage, else the missile from height units above the feet
-	//   (Cacodemon: 8, its ball at 46);
+	// - A_D64ComboAttack: turns to the target (if face); in melee range, the
+	//   sound and (1 to 8) x damage, else the missile from height units above the
+	//   feet (Cacodemon: 8, its ball at 46; Baron and Hell Knight: 11, at 48, the
+	//   claw sound, not turning);
 	// - A_D64SkullAttack: charges at speed units a tic towards the middle of
 	//   the target (SKULLFLY); a blocked charge bashes at the end of the tic
 	//   (with D64LATECALL): (1 to 8) x damage to the thing hit, then the spawn
@@ -135,7 +136,11 @@ extend class Actor
 	//   to each side; A_D64PainDie: no longer solid, throws three (left, behind,
 	//   right). None when there are more than 17 of them; one with no room, or
 	//   behind a one-sided line, dies at once and explodes (128).
-	native void A_D64ComboAttack(class<Actor> missiletype, int damage, double height = 64, sound meleesound = "");
+	native void A_D64ComboAttack(class<Actor> missiletype, int damage, double height = 64, sound meleesound = "", bool face = true);
+	// A_D64MissileAttack's turn turns the missile after it starts (Mancubus).
+	// A_D64SpidRefire: the Arachnotron's refire (special1 = shots before it aims
+	// again, 5 when the attack starts).
+	native void A_D64SpidRefire();
 	native void A_D64SkullAttack(double speed = 40);
 	native void A_D64PainAttack(class<Actor> spawntype = "LostSoul");
 	native void A_D64PainDie(class<Actor> spawntype = "LostSoul");
