@@ -477,7 +477,7 @@ static constexpr int D64_MTF_AMBUSH = 0x8;
 static constexpr int D64_MTF_SPAWN = 0x20;			// held back until special 224
 static constexpr int D64_MTF_SECRET = 0x100;		// counts as a secret when picked up
 static constexpr int D64_MTF_NOINFIGHTING = 0x200;
-static constexpr int D64_MTF_NIGHTMARE = 0x1000;	// twice the health (Kex)
+static constexpr int D64_MTF_NIGHTMARE = 0x1000;	// twice the health, D64NIGHTMARE (Kex)
 static constexpr int D64_CAMERA_EDNUM = 32000;		// thing type 0, given its class directly
 
 static FDoomEdEntry *D64_CameraEntry()
@@ -521,10 +521,11 @@ int MapLoader::LoadDoom64Things(MapData *map)
 		if (options & D64_MTF_AMBUSH) mti.flags |= MTF_AMBUSH;
 		if (options & D64_MTF_SECRET) mti.flags |= MTF_SECRET;
 		if (options & D64_MTF_NOINFIGHTING) mti.flags |= MTF_NOINFIGHTING;
+		if (options & D64_MTF_NIGHTMARE) mti.flags |= MTF_D64NIGHTMARE;
 		mti.Gravity = 1;
 		mti.RenderStyle = STYLE_Count;
 		mti.Alpha = -1;
-		mti.Health = (options & D64_MTF_NIGHTMARE) ? 2 : 1;
+		mti.Health = 1;	// a nightmare thing doubles its health in HandleSpawnFlags (MTF_D64NIGHTMARE)
 		mti.FloatbobPhase = -1;
 		mti.friendlyseeblocks = -1;
 

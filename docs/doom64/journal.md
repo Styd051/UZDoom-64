@@ -2554,3 +2554,53 @@ tableau) :
   - sélecteur ;
   - aucune collision de noms.
 - Test de l'utilisateur : validé (« Test OK », 09/12/2026).
+
+### Étape 3.12 — Objets nightmare : découpage (09/12/2026)
+
+Vérifiée dans les six sources (notes Kex, « Objets nightmare », avec le tableau). Kex ne lit le
+drapeau nightmare qu'à trois endroits : la création des objets de la carte (santé × 2), la création
+des missiles (vitesse × 2) et le dessin des sprites (palette 16, la silhouette verte). Découpage :
+- **3.12a** : drapeau `D64NIGHTMARE`, santé × 2, missiles × 2 (jeu seulement) ;
+- **3.12b** : silhouette verte dans les shaders (OpenGL, Vulkan, GLES).
+
+### Étape 3.12a — Objets nightmare : santé et missiles (09/12/2026)
+
+**Vérifié dans les six sources** :
+- **Kex** : `P_SpawnMapThing` `140163410` (option `0x1000` : santé × 2 et flag `0x20000000`, tout
+  type), `P_SpawnMissile` `1401639d0` (missile nightmare, 2 × la vitesse de la table, sans `-fast`),
+  `P_KillMobj` `14015ea20` (déchiqueté sous − la santé de la table), dessin des sprites `14018fe90`
+  et palette 16 `1401825d0` (pour la 3.12b).
+- **RE** : pas d'objets nightmare (ajout de Kex ; RE n'a qu'une difficulté nightmare de GEC).
+- **Doom64EX** : santé × 2, missiles × 2, rendu par couleur de sommet (64, 255, 0).
+- **DZDoom** : pas d'objets nightmare.
+- **CE** (indicatif) : santé × 2 (santé de départ aussi), rendu au choix ; **Unseen Evil** : rien.
+
+**Ce qui a changé**
+- **Drapeau `D64NIGHTMARE`** (`actor.h`, `thingdef_data.cpp`, utilisable par les mods) et option
+  d'objet `MTF_D64NIGHTMARE` (`doomdata.h`), posée par le chargeur pour l'option `0x1000`.
+- **`HandleSpawnFlags`** (`p_mobj.cpp`) : santé × 2 et drapeau. Le chargeur ne passe plus par le
+  multiplicateur de santé d'UZDoom, qui doublait aussi la santé de départ, donc le seuil de
+  déchiquetage (Kex garde celui de la table).
+- **`D64_SpawnMissile`** (`d64_enemy.cpp`) : tireur nightmare → missile nightmare, 2 × la vitesse de
+  sa classe (sa propriété `Speed` ne change pas).
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement.
+- Mini-mod de test (scratchpad), `-rngseed 7` :
+  - **DOOM64RR** : MAP45, 48 lanceurs de fléchettes nightmare (santé 2000, seuil − 1000) ; MAP26, 5
+    Demons (300, seuil − 150) ; MAP51 en « Watch Me Die », 25 objets (Demons, Spectre, Arachnotron,
+    bonus de santé, déclencheurs), exactement ceux des données pour cette difficulté ; les autres
+    attendent le special 224 (phase 4, qui devra leur garder l'option) ;
+  - **boule de l'Imp** : 10 ; nightmare 20 (vitesse verticale doublée aussi) ; `-fast` 20 ;
+    nightmare avec `-fast` 20 ;
+  - **Mancubus** nightmare : tirs droits à 40, tirs tournés à 20 ;
+  - **Cyberdemon** nightmare : roquettes à 60 ;
+  - **Mother Demon** nightmare : feu à 20 et missiles des bras à 18 (pas doublés, comme Kex).
+- 40 cartes : objets identiques à la 3.11c (aucun objet nightmare dans `DOOM64.WAD`). 61 cartes de
+  DOOM64RR ; 4 cartes jouées 900 tics sans erreur.
+- Non-régression :
+  - les 5 jeux pendant 300 tics, plus Doom II avec `-fast` ;
+  - DOOM 64 CE et Unseen Evil ;
+  - sélecteur ;
+  - aucune collision de noms.
+- Test de l'utilisateur : validé (« Test OK », 09/12/2026).

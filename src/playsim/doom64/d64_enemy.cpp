@@ -1122,7 +1122,9 @@ DEFINE_ACTION_FUNCTION(AActor, A_D64MeleeAttack)
 // - it flies towards dest when aim is set (else the source's angle), up to 22
 //   degrees off if dest is invisible (SHADOW);
 // - its speed is its own (FastSpeed with fast monsters: -fast in the Kex
-//   engine, 20 for the Imp's fireball);
+//   engine, 20 for the Imp's fireball); from a nightmare source
+//   (D64NIGHTMARE), twice the speed of its class instead, and the missile is
+//   a nightmare thing too;
 // - its vertical speed brings it to the middle of dest's height after
 //   distance / speed tics (at least 1);
 // - if it has no room where it starts, it explodes at once.
@@ -1157,7 +1159,12 @@ static AActor *D64_SpawnMissile(AActor *source, AActor *dest, PClassActor *type,
 		an += DAngle::fromBam(unsigned(r2 - r1) << 20);
 	}
 	th->Angles.Yaw = an;
-	const double speed = th->Speed;
+	double speed = th->Speed;
+	if (source->flags9 & MF9_D64NIGHTMARE)
+	{
+		th->flags9 |= MF9_D64NIGHTMARE;
+		speed = th->GetDefault()->Speed * 2;	// its Speed stays that of its class (turned shots, tracers)
+	}
 	th->Vel = DVector3(an.ToVector(speed), 0);
 
 	if (dest != nullptr && speed > 0)

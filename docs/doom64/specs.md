@@ -550,7 +550,12 @@ Specials de secteur présents dans les cartes Kex : 1, 2, 3, 8, 9, 11, 13, 17, 1
   et Doom64EX pour le Pain Elemental (plus de 17 âmes, recul 136), la Mother Demon (bras à vitesse
   18, ±90°) et les fondus du Spectre (sans condition). Tableau complet dans les notes Kex.
 - Objets « nightmare » (option `0x1000`) [Ghidra] : santé × 2, missiles × 2 en vitesse, silhouette
-  verte (§ 12).
+  verte (§ 12). Étape 3.12a (drapeau `D64NIGHTMARE`) :
+  - tout type d'objet ; déchiqueté sous − la santé de sa classe (pas − la santé doublée) ;
+  - ses missiles le deviennent aussi et partent à 2 × la vitesse de leur classe, sans le bonus de
+    `-fast` (boule de l'Imp : 20, avec ou sans `-fast`) ; les tirs tournés du Mancubus repartent à
+    la vitesse de leur classe ; le feu et les missiles des bras de la Mother Demon ne changent pas ;
+  - aucun dans les 40 cartes de `DOOM64.WAD`, 250 dans DOOM64RR.
 - Armes [RE] [Ghidra] : Unmaker tir instantané par `P_LineAttack` (portée 4096, 10-80 par rayon ;
   1 / 2 / 3 artefacts = cadence / 2 rayons / 3 rayons, 1 cellule par rayon) ; BFG 40 cellules ;
   coordonnées 1 / 32 / 128, montée et descente 7 par tic ; visée automatique toujours active, portée

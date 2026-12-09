@@ -5848,6 +5848,13 @@ void AActor::HandleSpawnFlags ()
 	{
 		flags5 |= MF5_NOINFIGHTING;
 	}
+	// [UZDoom-64] DOOM 64 nightmare thing (Kex engine P_SpawnMapThing 140163410): twice the health of its
+	// class, any type; the health for the gibs stays that of the class, as in the Kex engine.
+	if (SpawnFlags & MTF_D64NIGHTMARE)
+	{
+		health *= 2;
+		flags9 |= MF9_D64NIGHTMARE;
+	}
 	if (SpawnFlags & MTF_FRIENDLY)
 	{
 		// Friendlies don't count as kills!

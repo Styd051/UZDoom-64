@@ -670,13 +670,33 @@ nouvelle action tout de suite, sans enchaîner les états à 0 tic. Le joueur fa
 | Flashs d'écran | rouge ≤ 144, bonus +7 | rouge ≤ 160, bonus +8 | **EX** |
 | Mode rapide | (ajout de GEC) | large | `-fast` seulement : tics du Demon / Spectre (états 46-58) ÷ 2, projectiles Imp 20, Baron / Hell Knight 20, Cacodemon 25 ; jamais lié à la difficulté |
 
-### Objets « nightmare » (option de carte `0x1000`)
-- `P_SpawnMapThing` : santé × 2 et flag `0x20000000`. `P_SpawnMissile` : le missile hérite du flag
-  et sa vitesse double (sans le bonus du mode rapide).
-- Rendu : palette 16, calculée au chargement de l'image (`1401825d0`) : pour chaque couleur,
-  passage en HSV, teinte fixée à 0,35556 (vert, `1404231c8`), saturation 1, valeur `V^0,816`
-  (`1404231b4`), alpha = valeur × 255. **Silhouette verte, les pixels sombres deviennent
-  transparents.** (Doom64EX : couleur de sommet (64, 255, 0) et mélange `SRC_COLOR`.)
+### Objets « nightmare » (option de carte `0x1000`, revérifiés à l'étape 3.12)
+- `P_SpawnMapThing` (`140163410`) : pour tout type d'objet, santé × 2 et flag `0x20000000`, après
+  le test de l'objet coincé. La santé de la table ne change pas : un monstre nightmare est déchiqueté
+  sous − sa santé de table (`P_KillMobj` `14015ea20`).
+- `P_SpawnMissile` (`1401639d0`) : si le tireur a le flag, le missile le reçoit et part à **2 × la
+  vitesse de sa table**, sans le bonus de `-fast` ; sa vitesse verticale est calculée avec cette
+  vitesse doublée. La table n'est pas modifiée : les tirs tournés du Mancubus (`A_FatAttack1-3`)
+  reprennent la vitesse de leur table, et les missiles faits sans `P_SpawnMissile` (feu et missiles
+  des bras de la Mother Demon, âmes du Pain Elemental) ne sont ni doublés ni nightmare.
+- Ce sont les deux seules lectures du flag dans le jeu ; la troisième est le dessin des sprites
+  (`14018fe90`) : palette 16 au lieu de celle du type.
+- Rendu : palette 16, calculée au chargement de l'image (`1401825d0`) : pour chaque pixel, couleur
+  passée en TSV (`14006f460`), valeur `V' = (V³)^0,272 = V^0,816` (`1404231b4`), puis TSV → RVB
+  (`14006f6a0`) avec la teinte 0,35556 (vert, 128°, `1404231c8`) et la saturation 1 (`1404231fc`),
+  opacité = `V' × 255` (celle du PNG n'est pas reprise ; la couleur transparente des sprites de
+  `DOOM64.WAD` est noire, donc invisible). **Silhouette verte, les pixels sombres deviennent
+  transparents.** Couleur de sommet inchangée (couleur « objets » du secteur, blanc en pleine
+  lumière).
+- Données : aucun objet nightmare dans les 40 cartes de `DOOM64.WAD` ; 250 dans DOOM64RR (dont 62
+  lanceurs de fléchettes, 61 Demons, 50 bonus de santé, 5 Mother Demons), une partie en attente du
+  special 224 (`0x20`) : il devra leur garder l'option (phase 4).
+
+| Point | Kex | DOOM64-RE | Doom64EX | DZDoom (idées) | DOOM 64 CE (indicatif) | Unseen Evil (indicatif) |
+|---|---|---|---|---|---|---|
+| Santé | × 2, déchiqueté sous − santé de la table | pas d'objets nightmare (ajout de Kex) | × 2 | pas d'objets nightmare | × 2, santé de départ aussi | — |
+| Missiles | × 2, sans le bonus `-fast` ; tirs tournés à la vitesse de la table | — | × 2 | — | non | — |
+| Rendu | palette 16 : vert, `V^0,816`, opacité = valeur | — | couleur (64, 255, 0), mélange `SRC_COLOR` | — | ombre additive colorée ou soustraction (réglage) | — |
 
 ### Palettes des sprites (`1401825d0`, dessin `14018fe90`, revérifiées à l'étape 3.6)
 - PNG avec bloc `grAb` (décalages). Palette p = celle du **type** d'objet (`info->palette`, lue au
@@ -1067,7 +1087,8 @@ nouvelle action tout de suite, sans enchaîner les états à 0 tic. Le joueur fa
   avant à ± 45°, visées ; `A_FatAttack1` : côté droit, puis côté gauche tourné de + 22,5°
   (`0x10000000`) ; `A_FatAttack2` : côté gauche, puis côté droit à − 22,5° ; `A_FatAttack3` : côté
   droit à − 5,625° (`0x04000000`), côté gauche à + 5,625°. Une boule tournée reprend la vitesse de sa
-  table (`P_SpawnMissile` l'avait peut-être doublée pour un tireur nightmare : à revoir à la 3.12).
+  table (`P_SpawnMissile` l'a doublée pour un tireur nightmare : les tirs tournés repartent à la vitesse
+  de la table, vérifié à l'étape 3.12).
 - **Boule du Mancubus** (type 35, `MANF`) : rayon 6, taille 8, vitesse 20, dégâts 8 ; explosion D 6,
   E 4, F 3, G 2 avec l'opacité × 3 / 4, H I 2.
 - **`P_SpawnMissile`** : la vitesse verticale vers la cible est calculée même pour un missile non
