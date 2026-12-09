@@ -240,6 +240,7 @@ protected:
 	int mTextureClamp;
 	int mTextureModeFlags;
 	int mTextureMirror;		// [UZDoom-64] TEXF_MirrorS / TEXF_MirrorT
+	int mD64Nightmare;		// [UZDoom-64] TEXF_D64Nightmare
 	int mSoftLight;
 	float mLightParms[4];
 
@@ -282,6 +283,7 @@ public:
 		mTextureClamp = 0;
 		mTextureModeFlags = 0;
 		mTextureMirror = 0;
+		mD64Nightmare = 0;
 		mStreamData.uDesaturationFactor = 0.0f;
 		mAlphaThreshold = 0.5f;
 		mModelMatrixEnabled = false;
@@ -379,6 +381,12 @@ public:
 		mTextureMirror = (s ? TEXF_MirrorS : 0) | (t ? TEXF_MirrorT : 0);
 	}
 
+	// [UZDoom-64] Green silhouette of the DOOM 64 nightmare things (sprites).
+	void SetD64Nightmare(bool on)
+	{
+		mD64Nightmare = on ? TEXF_D64Nightmare : 0;
+	}
+
 	void SetTextureMode(int mode)
 	{
 		mTextureMode = mode;
@@ -410,7 +418,7 @@ public:
 		int f = mTextureModeFlags;
 		if (!mBrightmapEnabled) f &= ~(TEXF_Brightmap | TEXF_Glowmap);
 		if (mTextureClamp) f |= TEXF_ClampY;
-		f |= mTextureMirror;
+		f |= mTextureMirror | mD64Nightmare;
 		return (mTextureMode == TM_NORMAL && tempTM == TM_OPAQUE ? TM_OPAQUE : mTextureMode) | f;
 	}
 

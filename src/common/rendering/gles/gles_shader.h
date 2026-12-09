@@ -423,6 +423,7 @@ public:
 		tag |= (flavour.hasSpotLight & 1) << 23;
 		tag |= (flavour.paletteInterpolate & 1) << 24;
 		tag |= ((flavour.texFlags >> 4) & 3) << 25;	// [UZDoom-64] TEXF_MirrorS, TEXF_MirrorT
+		tag |= ((flavour.texFlags >> 6) & 1) << 27;	// [UZDoom-64] TEXF_D64Nightmare
 
 		return tag;
 	}

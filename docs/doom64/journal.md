@@ -2604,3 +2604,48 @@ des missiles (vitesse × 2) et le dessin des sprites (palette 16, la silhouette 
   - sélecteur ;
   - aucune collision de noms.
 - Test de l'utilisateur : validé (« Test OK », 09/12/2026).
+
+### Étape 3.12b — Objets nightmare : silhouette verte (09/12/2026)
+
+**Vérifié** (notes Kex, « Objets nightmare ») : le dessin des sprites de Kex (`14018fe90`) prend la
+palette 16 pour un objet nightmare ; elle est calculée au chargement de l'image (`1401825d0`) :
+couleur en TSV (`14006f460`), valeur `(V³)^0,272` (`1404231b4`), puis TSV → RVB (`14006f6a0`) avec
+la teinte 0,35556 (`1404231c8`) et la saturation 1 (`1404231fc`), soit `(0, V', 0,13333 V')`, et
+l'opacité `V' × 255`. Couleur de sommet inchangée. Doom64EX : teinte unie (64, 255, 0) et mélange
+`SRC_COLOR` ; RE et DZDoom n'en ont pas ; CE : ombre additive ou soustraction (au choix).
+
+**Ce qui a changé**
+- Bit de texture `TEXF_D64Nightmare` (`textures.h`), posé par `FRenderState::SetD64Nightmare`
+  (`hw_renderstate.h`), lu par les trois rendus (OpenGL, Vulkan : `uTextureMode` ; GLES : variante de
+  shader, `gles_shader.h`).
+- Shaders (`main.fp` et sa copie GLES) : la formule de Kex sur le texel lu, avant la couleur du
+  secteur.
+- `hw_sprites.cpp` : un sprite d'objet `D64NIGHTMARE` (pas son ombre, ni un modèle 3D) prend le bit et
+  passe par la passe translucide.
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement.
+- Captures MAP01, scène gelée : Imp, Demon et Baron normaux à côté de leurs doubles nightmare,
+  silhouettes vertes dont les parties sombres sont transparentes ; Lost Soul nightmare (flammes
+  vertes) ; Nightmare Imp nightmare presque invisible (sombre et déjà translucide) ; la boule de feu
+  d'un Imp nightmare est verte aussi.
+- Pixels : le cœur de la boule de feu (pleine lumière) vaut (1, 255, 67), soit (0, 1, 0,131) avant le
+  doublement de la luminosité d'écran : la couleur de Kex (0, V, 0,133 V) pour V = 1.
+- Mêmes couleurs en OpenGL et en Vulkan ; silhouette aussi en GLES.
+- 40 cartes : objets identiques. 61 cartes de DOOM64RR ; 4 cartes jouées 900 tics sans erreur.
+- Non-régression, avec comparaison des captures à celles de la 3.12a pixel par pixel :
+  - Doom II, SVE, Unseen Evil et MAP02 (900 tics) : identiques ; Doom : seule la tête de la barre
+    d'état change ;
+  - Heretic, Hexen, Strife, Doom II `-fast`, MAP01, MAP05, MAP12 : écarts du même ordre qu'entre la
+    3.11c et la 3.12a (animations et monstres au hasard) ; CE : seule la lueur animée de sa barre
+    d'état, qui varie aussi entre deux lancements de la même version ;
+  - sélecteur.
+- Note de test : les captures en OpenGL et en GLES avaient enregistré `vid_preferbackend` dans la
+  configuration de test, et une première non-régression a tourné en GLES ; Vulkan remis, tout
+  relancé. La souris est désormais coupée dans cette configuration (elle avait faussé deux captures).
+- Comparaison de l'utilisateur (captures Kex / UZDoom-64, même endroit) : même vert ; 400 pixels les
+  plus verts en moyenne (48, 176, 61) dans Kex et (57, 170, 65) dans UZDoom-64, vert maximal 227 et
+  228. Écarts restants : le filtre 3 points de Kex (option prévue en phase 5), l'arme et l'interface
+  (3.13, phase 6), et une ombre au sol venue de son réglage UZDoom `r_actorspriteshadow=2` (Kex n'en a
+  pas) : il choisit de la laisser aussi sous les objets nightmare.
+- Test de l'utilisateur : validé (« Test OK », 09/12/2026).

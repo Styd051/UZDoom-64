@@ -67,6 +67,7 @@ const int TEXF_Glowmap = 0x40000;
 const int TEXF_ClampY = 0x80000;
 const int TEXF_MirrorS = 0x100000;	// [UZDoom-64] DOOM 64 mirrored repeat (HMIRROR)
 const int TEXF_MirrorT = 0x200000;	// [UZDoom-64] DOOM 64 mirrored repeat (VMIRROR)
+const int TEXF_D64Nightmare = 0x400000;	// [UZDoom-64] DOOM 64 nightmare thing
 
 //===========================================================================
 //
@@ -216,6 +217,16 @@ const int Tex_Blend_Hardlight = 4;
 vec4 getTexel(vec2 st)
 {
 	vec4 texel = texture(tex, (uTextureMode & (TEXF_MirrorS | TEXF_MirrorT)) != 0 ? mirrorTexCoord(st) : st);
+
+	// [UZDoom-64] Green silhouette of the DOOM 64 nightmare things, the palette 16 the Kex engine builds
+	// for them (r_data.cpp, 1401825d0): value v = max(r, g, b) raised to 0.816 ((v^3)^0.272), then hue
+	// 0.35556 (128 degrees) at saturation 1, that is (0, v, 0.13333 v), and that value as the opacity.
+	// The transparent colour of the sprites is black, so the image's own alpha only keeps it out.
+	if ((uTextureMode & TEXF_D64Nightmare) != 0)
+	{
+		float v = pow(max(max(texel.r, texel.g), texel.b), 0.816);
+		texel = vec4(0.0, v, v * 0.13333, v * texel.a);
+	}
 
 	//
 	// Apply texture modes

@@ -377,6 +377,7 @@ public:
 	uint8_t hw_styleflags;
 	bool fullbright;
 	bool polyoffset;
+	bool d64nightmare;		// [UZDoom-64] DOOM 64 nightmare thing: green silhouette, always blended
 	PalEntry ThingColor;	// thing's own color
 	FColormap Colormap;
 	FSpriteModelFrame * modelframe;

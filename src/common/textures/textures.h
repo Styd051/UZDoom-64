@@ -114,6 +114,7 @@ enum texflags
 	TEXF_ClampY = 0x80000,
 	TEXF_MirrorS = 0x100000,	// [UZDoom-64] every other horizontal repeat is flipped (DOOM 64 HMIRROR)
 	TEXF_MirrorT = 0x200000,	// [UZDoom-64] every other vertical repeat is flipped (DOOM 64 VMIRROR)
+	TEXF_D64Nightmare = 0x400000,	// [UZDoom-64] DOOM 64 nightmare thing: green silhouette (Kex engine palette 16)
 };
 
 class FBitmap;

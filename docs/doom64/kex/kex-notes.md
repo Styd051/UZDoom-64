@@ -691,6 +691,12 @@ nouvelle action tout de suite, sans enchaîner les états à 0 tic. Le joueur fa
 - Données : aucun objet nightmare dans les 40 cartes de `DOOM64.WAD` ; 250 dans DOOM64RR (dont 62
   lanceurs de fléchettes, 61 Demons, 50 bonus de santé, 5 Mother Demons), une partie en attente du
   special 224 (`0x20`) : il devra leur garder l'option (phase 4).
+- **UZDoom-64** (étape 3.12b) : la même formule dans le shader (`getTexel`, bit `TEXF_D64Nightmare`,
+  OpenGL / Vulkan / GLES), sur le texel lu, avant la couleur du secteur : `(0, v, 0,13333 v)`, opacité
+  `v × alpha de l'image` (l'alpha de l'image écarte seulement la couleur transparente, noire de toute
+  façon). Le sprite passe par la passe translucide (mélange), comme tous les sprites de Kex. Écarts :
+  avec un filtrage linéaire, la formule s'applique après le filtrage (Kex : sur l'image, avant) ;
+  pas de silhouette dans le rendu logiciel, ni sur les modèles 3D.
 
 | Point | Kex | DOOM64-RE | Doom64EX | DZDoom (idées) | DOOM 64 CE (indicatif) | Unseen Evil (indicatif) |
 |---|---|---|---|---|---|---|

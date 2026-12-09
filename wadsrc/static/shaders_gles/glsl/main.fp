@@ -192,6 +192,14 @@ vec4 getTexel(vec2 st)
 	vec4 texel = texture2D(tex, st);
 #endif
 
+#if (DEF_TEXTURE_FLAGS & 0x40)
+	// [UZDoom-64] Green silhouette of the DOOM 64 nightmare things (TEXF_D64Nightmare 0x40 once
+	// shifted), the palette 16 of the Kex engine (1401825d0): value raised to 0.816, hue 0.35556 at
+	// saturation 1, that value as the opacity.
+	float d64v = pow(max(max(texel.r, texel.g), texel.b), 0.816);
+	texel = vec4(0.0, d64v, d64v * 0.13333, d64v * texel.a);
+#endif
+
 #if (DEF_TEXTURE_MODE == 1)
 
 	texel.rgb = vec3(1.0,1.0,1.0);

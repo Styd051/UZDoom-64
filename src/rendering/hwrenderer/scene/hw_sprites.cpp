@@ -226,6 +226,8 @@ void HWSprite::DrawSprite(HWDrawInfo *di, FRenderState &state, bool translucent)
 		clampmode = CLAMP_XY_NOMIP;
 	}
 
+	state.SetD64Nightmare(d64nightmare);	// [UZDoom-64]
+
 	uint32_t spritetype = actor? uint32_t(actor->renderflags & RF_SPRITETYPEMASK) : 0;
 	if (texture) state.SetMaterial(texture, UF_Sprite, (spritetype == RF_FACESPRITE) ? CTF_Expand : 0, clampmode, translation, OverrideShader, actor ? actor->GetClass() : nullptr);
 	else if (!modelframe) state.EnableTexture(false);
@@ -343,6 +345,7 @@ void HWSprite::DrawSprite(HWDrawInfo *di, FRenderState &state, bool translucent)
 
 	state.SetObjectColor(0xffffffff);
 	state.SetAddColor(0);
+	state.SetD64Nightmare(false);	// [UZDoom-64]
 	state.EnableTexture(true);
 	state.SetDynLight(0, 0, 0);
 }
@@ -1258,6 +1261,10 @@ void HWSprite::Process(HWDrawInfo *di, AActor* thing, sector_t * sector, area_t 
 	ThingColor.a = 255;
 	RenderStyle = thing->RenderStyle;
 
+	// [UZDoom-64] DOOM 64 nightmare thing (Kex engine 14018fe90: palette 16 for its sprite): the
+	// shader turns it into a green silhouette whose dark pixels are see-through, so it is blended.
+	d64nightmare = (thing->flags9 & MF9_D64NIGHTMARE) && !isSpriteShadow && modelframe == nullptr;
+
 	// colormap stuff is a little more complicated here...
 	if (di->isFullbrightScene())
 	{
@@ -1368,7 +1375,7 @@ void HWSprite::Process(HWDrawInfo *di, AActor* thing, sector_t * sector, area_t 
 			RenderStyle.DestAlpha = STYLEALPHA_InvSrc;
 		}
 	}
-	if ((texture && texture->GetTranslucency()) || (RenderStyle.Flags & STYLEF_RedIsAlpha) || (modelframe && thing->RenderStyle != DefaultRenderStyle()))
+	if ((texture && texture->GetTranslucency()) || (RenderStyle.Flags & STYLEF_RedIsAlpha) || (modelframe && thing->RenderStyle != DefaultRenderStyle()) || d64nightmare)
 	{
 		if (hw_styleflags == STYLEHW_Solid)
 		{
@@ -1481,6 +1488,7 @@ void HWSprite::ProcessParticle(HWDrawInfo *di, particle_t *particle, sector_t *s
 
 	trans = particle->alpha;
 	OverrideShader = (particle->flags & SPF_ALLOWSHADERS) ? -1 : 0;
+	d64nightmare = false;	// [UZDoom-64]
 	modelframe = nullptr;
 	texture = nullptr;
 	topclip = LARGE_VALUE;

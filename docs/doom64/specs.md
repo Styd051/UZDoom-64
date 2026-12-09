@@ -398,7 +398,8 @@ Specials de secteur présents dans les cartes Kex : 1, 2, 3, 8, 9, 11, 13, 17, 1
 - **Transition** : « melt » teinté de rouge sur 40 px, puis fondu de 248 à 0 par pas de 8.
 - **Objets nightmare** [Ghidra] : silhouette verte calculée pixel par pixel (HSV : teinte 0,35556,
   saturation 1, valeur `V^0,816`, alpha = valeur) ; Doom64EX : couleur (64, 255, 0) et mélange
-  `SRC_COLOR / ONE_MINUS_SRC_COLOR`.
+  `SRC_COLOR / ONE_MINUS_SRC_COLOR`. Étape 3.12b : dans le shader (OpenGL, Vulkan, GLES) pour les
+  sprites des objets `D64NIGHTMARE`, dessinés dans la passe translucide ; leurs missiles aussi.
 
 ## 13. Objets et physique [RE] [Ghidra]
 
