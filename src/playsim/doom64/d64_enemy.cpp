@@ -38,6 +38,7 @@
 */
 
 #include <algorithm>
+#include <cfloat>
 #include <climits>
 
 #include "actor.h"
@@ -204,7 +205,8 @@ DEFINE_ACTION_FUNCTION(AActor, A_D64BarrelExplode)
 //   melee attacks need it;
 // - a monster without a living, visible target takes player 0, without seeing
 //   it; it wakes up when it sees it, unless it is behind it more than 80
-//   units away (or when a sound woke its sector, as in Doom);
+//   units away (or when a sound woke its sector, as in Doom); a marine bot
+//   (D64BOT) takes the nearest living monster instead;
 // - melee: within 80 units of the centre, no height check;
 // - after a move, 0 to 7 moves before choosing again (Doom: 0 to 15);
 // - a monster in the air does not walk; a blocked monster only uses the line
@@ -313,11 +315,34 @@ void D64_UpdateSight(FLevelLocals *Level)
 //
 // Without a living target seen at the last vision pass, the monster takes
 // player 0 if it is alive (the Kex engine knows only player 0 for this) and
-// returns false. With one, it returns true, unless the target is behind it
-// (more than 90 degrees aside) more than 80 units away while its sector heard
-// no sound and allaround is false.
+// returns false. A marine bot (D64BOT, the Kex engine's things 1 to 3) takes
+// instead the nearest living thing counted as a kill that is not a bot, by
+// approximate distance (the first one found on a tie), still without seeing
+// it. With a target, it returns true, unless the target is behind it (more
+// than 90 degrees aside) more than 80 units away while its sector heard no
+// sound and allaround is false.
 //
 //==========================================================================
+
+static void D64_BotLookForMonsters(AActor *self)
+{
+	double bestdist = DBL_MAX;
+	auto it = self->Level->GetThinkerIterator<AActor>();
+	AActor *mo;
+	while ((mo = it.Next()) != nullptr)
+	{
+		if (!(mo->flags & MF_COUNTKILL) || (mo->flags9 & (MF9_D64BOT | MF9_D64LATEREMOVE)) || mo->health <= 0 || mo == self)
+		{
+			continue;
+		}
+		const double dist = D64_ApproxDistance(self, mo);
+		if (dist < bestdist)
+		{
+			self->target = mo;
+			bestdist = dist;
+		}
+	}
+}
 
 static bool D64_LookForPlayers(AActor *self, bool allaround)
 {
@@ -325,7 +350,11 @@ static bool D64_LookForPlayers(AActor *self, bool allaround)
 	if (target == nullptr || target->health <= 0 || !D64_SeesTarget(self))
 	{
 		FLevelLocals *Level = self->Level;
-		if (Level->PlayerInGame(0))
+		if (self->flags9 & MF9_D64BOT)
+		{
+			D64_BotLookForMonsters(self);
+		}
+		else if (Level->PlayerInGame(0))
 		{
 			AActor *pmo = Level->Players[0]->mo;
 			if (pmo != nullptr && pmo->health > 0)
@@ -681,12 +710,14 @@ DEFINE_ACTION_FUNCTION(AActor, A_D64Chase)
 //
 // Hitscan attacks of the Kex engine
 //
-// P_LineAttack 1401799d0, PTR_ShootTraverse 140179640, P_SpawnPuff
-// 140163800, P_SpawnBlood 1401638b0 (DOOM64-RE p_shoot.c and p_mobj.c, with
-// the differences noted). Written for UZDoom: no code is copied.
+// P_LineAttack 1401799d0, PTR_ShootTraverse 140179640, P_AimLineAttack
+// 140179540, PTR_AimTraverse 140179370, P_SpawnPuff 140163800, P_SpawnBlood
+// 1401638b0 (DOOM64-RE p_shoot.c and p_mobj.c, with the differences noted).
+// Written for UZDoom: no code is copied.
 //
 // The shot starts 12 units above the middle of the shooter and keeps a
-// vertical window, slope 0.75 above and below without a given slope. Each
+// vertical window, slope 0.75 above and below without a given slope, 1/65536
+// above and below a given one (the Kex engine has no other shot height). Each
 // two-sided line crossed narrows the window to its opening; the shot stops
 // on the first line whose opening closes it, or on the first shootable thing
 // inside it, hit in the middle of its visible part. A line with a "shoot"
@@ -748,11 +779,18 @@ static bool D64_BlankSide(FLevelLocals *Level, const line_t *line)
 	return index < Level->Doom64BlankSides.Size() && Level->Doom64BlankSides[index] != 0;
 }
 
-static AActor *D64_LineAttack(AActor *shooter, DAngle angle, double range, int damage, PClassActor *pufftype)
+static constexpr double D64_NOSLOPE = DBL_MAX;
+
+static AActor *D64_LineAttack(AActor *shooter, DAngle angle, double range, int damage, PClassActor *pufftype, double slope = D64_NOSLOPE)
 {
 	FLevelLocals *Level = shooter->Level;
 	const double shootz = shooter->Z() + shooter->Height / 2 + 12;
 	double topslope = 0.75, bottomslope = -0.75;
+	if (slope != D64_NOSLOPE)
+	{
+		topslope = slope + 1. / 65536;
+		bottomslope = slope - 1. / 65536;
+	}
 	const double aimslope = (topslope + bottomslope) / 2;
 	const DVector2 start = shooter->Pos().XY();
 	const DVector2 move = angle.ToVector(range);
@@ -846,6 +884,88 @@ static AActor *D64_LineAttack(AActor *shooter, DAngle angle, double range, int d
 
 //==========================================================================
 //
+// D64_AimLineAttack
+//
+// Aim of the Kex engine (P_AimLineAttack 140179540, PTR_AimTraverse
+// 140179370, which are DOOM64-RE's): from 12 units above the middle of the
+// shooter, a vertical window of slope 0.75 above and below, narrowed by the
+// openings of the two-sided lines crossed; a one-sided line or a closed
+// opening stops it. Returns the slope to the middle of the visible part of the
+// first shootable thing inside it, or 0 if there is none.
+//
+//==========================================================================
+
+static double D64_AimLineAttack(AActor *shooter, DAngle angle, double range)
+{
+	FLevelLocals *Level = shooter->Level;
+	const double shootz = shooter->Z() + shooter->Height / 2 + 12;
+	double topslope = 0.75, bottomslope = -0.75;
+	const DVector2 start = shooter->Pos().XY();
+	const DVector2 move = angle.ToVector(range);
+
+	FPathTraverse it(Level, start.X, start.Y, start.X + move.X, start.Y + move.Y, PT_ADDLINES | PT_ADDTHINGS);
+	intercept_t *in;
+	while ((in = it.Next()) != nullptr)
+	{
+		const double dist = range * in->frac;
+
+		if (in->isaline)
+		{
+			line_t *li = in->d.line;
+			const sector_t *front = li->frontsector;
+			const sector_t *back = li->backsector;
+			if (back == nullptr)
+			{
+				return 0;
+			}
+			FLineOpening open;
+			P_LineOpening(open, nullptr, li, it.InterceptPoint(in));
+			if (open.bottom >= open.top)
+			{
+				return 0;
+			}
+			if (dist > 0)	// a line under the shooter's centre does not narrow the window
+			{
+				if (front->floorplane.ZatPoint(li->v1) != back->floorplane.ZatPoint(li->v1))
+				{
+					bottomslope = std::max(bottomslope, (open.bottom - shootz) / dist);
+				}
+				if (front->ceilingplane.ZatPoint(li->v1) != back->ceilingplane.ZatPoint(li->v1))
+				{
+					topslope = std::min(topslope, (open.top - shootz) / dist);
+				}
+			}
+			if (topslope <= bottomslope)
+			{
+				return 0;
+			}
+			continue;
+		}
+
+		AActor *th = in->d.thing;
+		if (th == shooter || !(th->flags & MF_SHOOTABLE) || dist <= 0)
+		{
+			continue;
+		}
+		double thingtopslope = (th->Top() - shootz) / dist;
+		if (thingtopslope < bottomslope)
+		{
+			continue;	// over it
+		}
+		double thingbottomslope = (th->Z() - shootz) / dist;
+		if (thingbottomslope > topslope)
+		{
+			continue;	// under it
+		}
+		thingtopslope = std::min(thingtopslope, topslope);
+		thingbottomslope = std::max(thingbottomslope, bottomslope);
+		return (thingtopslope + thingbottomslope) / 2;
+	}
+	return 0;
+}
+
+//==========================================================================
+//
 // A_D64PosAttack
 //
 // The Zombieman's shot (Kex engine 14015b3a0): attack sound, turn to the
@@ -915,6 +1035,44 @@ DEFINE_ACTION_FUNCTION(AActor, A_D64SPosAttack)
 		const int damage = ((pr_d64sposattack() % 5) + 1) * 3;
 		D64_LineAttack(self, angle, MISSILERANGE, damage, pufftype);
 	}
+	return 0;
+}
+
+//==========================================================================
+//
+// A_D64PlayAttack
+//
+// The shot of the second marine bot (Kex engine A_PlayAttack 14015b510, which
+// is DOOM64-RE's): attack sound, turn to the target, aim at the first thing in
+// front of it (D64_AimLineAttack, range 2048), then one bullet angle off by up
+// to 22 degrees at that slope, 3 to 15 damage. The other monsters do not aim.
+//
+//==========================================================================
+
+static FRandom pr_d64playattack("D64PlayAttack");
+
+DEFINE_ACTION_FUNCTION(AActor, A_D64PlayAttack)
+{
+	PARAM_SELF_PROLOGUE(AActor);
+	PARAM_CLASS(pufftype, AActor);
+
+	if (self->target == nullptr)
+	{
+		return 0;
+	}
+	if (self->AttackSound.isvalid())
+	{
+		S_Sound(self, CHAN_WEAPON, 0, self->AttackSound, 1, ATTN_NORM);
+	}
+	D64_FaceTarget(self);
+
+	const DAngle bangle = self->Angles.Yaw;
+	const double slope = D64_AimLineAttack(self, bangle, MISSILERANGE);
+	const int r1 = pr_d64playattack();
+	const int r2 = pr_d64playattack();
+	const DAngle angle = bangle + DAngle::fromBam(unsigned(r1 - r2) << 20);
+	const int damage = ((pr_d64playattack() % 5) + 1) * 3;
+	D64_LineAttack(self, angle, MISSILERANGE, damage, pufftype, slope);
 	return 0;
 }
 

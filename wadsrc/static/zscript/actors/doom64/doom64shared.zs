@@ -98,7 +98,8 @@ extend class Actor
 	// D64LATECALL: the monsters see their target only at the vision pass of each
 	// tic, on the last tic of a state, before anything moves.
 	// - A_D64Look: waits; wakes up when it sees player 0 (not behind it more than
-	//   80 units away) or when a sound woke its sector; sight sound, See state;
+	//   80 units away) or when a sound woke its sector; sight sound, See state.
+	//   With D64BOT (the marine bots), the nearest living monster instead;
 	// - A_D64Chase: melee within 80 units of its centre, missile attack less often
 	//   with the distance, else walks towards the target (0 to 7 steps before
 	//   choosing again), opening the "use" doors that block it; active sound one
@@ -107,12 +108,15 @@ extend class Actor
 	//   invisible);
 	// - A_D64PosAttack: the Zombieman's shot (3 to 24 damage, angle off by up to
 	//   22 degrees), with the puff given;
-	// - A_D64SPosAttack: the shotgun guy's shot, three pellets of 3 to 15 damage.
+	// - A_D64SPosAttack: the shotgun guy's shot, three pellets of 3 to 15 damage;
+	// - A_D64PlayAttack: the second marine bot's shot, aimed up or down at the
+	//   first thing in front of it, 3 to 15 damage, angle off by up to 22 degrees.
 	native void A_D64Look();
 	native void A_D64Chase();
 	native void A_D64FaceTarget();
 	native void A_D64PosAttack(class<Actor> pufftype = "BulletPuff");
 	native void A_D64SPosAttack(class<Actor> pufftype = "BulletPuff");
+	native void A_D64PlayAttack(class<Actor> pufftype = "BulletPuff");
 
 	// Attacks of the Kex engine:
 	// - A_D64MeleeAttack: turns to the target; in melee range (seen, under 80

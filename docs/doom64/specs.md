@@ -474,6 +474,17 @@ Specials de secteur présents dans les cartes Kex : 1, 2, 3, 8, 9, 11, 13, 17, 1
     sa douleur mène à la même attaque ; à sa mort, 32 explosions tous les 3 tics, puis elle
     disparaît ;
   - sons de vue, de mort et douleur de la Mother entendus partout.
+- **Bots marines** [Ghidra] (étape 3.11c, `doom64bots.zs`, drapeau `D64BOT`) : 3008 (rouge, `PLA1`),
+  3009 (bleu-vert, `PLA2`), 3010 (couleurs du joueur, immobile) ; 100 de santé, rayon 32, taille 87 ;
+  - sans cible vue, un bot prend l'ennemi vivant le plus proche (pas un bot, jamais le joueur),
+    même caché, et se réveille quand il le voit ; il ne vise le joueur que si celui-ci le blesse ;
+  - six balles en 24 tics : 3008 et 3010 comme le Zombieman (3 à 24, sans visée verticale), 3009
+    visées vers le haut ou le bas sur sa cible (3 à 15) ;
+  - ils comptent comme ennemis tués et ne lâchent rien ; sons de douleur et de mort du joueur ;
+  - les 20 bots de `DOOM64.WAD` sont dans MAP33 (la bataille du titre).
+- **Riposte des monstres** [Ghidra] (étape 3.11c) : un monstre blessé se tourne vers l'attaquant
+  (monstre, bot ou joueur) si son seuil est à 0 ; avec l'option de carte `0x200`, jamais, même vers
+  le joueur.
 - **Gravité des objets** : − 2 au départ, puis − 0,75 par tic (`Gravity 0.75` des classes Doom 64,
   posée à l'étape 3.11b).
 - **Option `-fast`** [Ghidra] : seulement par la ligne de commande (la difficulté nightmare cachée

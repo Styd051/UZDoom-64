@@ -906,14 +906,21 @@ static int ReactToDamage(AActor *target, AActor *inflictor, AActor *source, int 
 	}
 
 	if (wakeup && target->player == nullptr) target->reactiontime = 0;			// we're awake now...
-	if (wakeup && source)
+	// [UZDoom-64] Kex engine P_DamageMobj (14015ec10), as DOOM64-RE: a DOOM 64 thing with the map
+	// option 0x200 (MTF_NOINFIGHTING) never turns to whoever hurt it, not even a player, and a thing
+	// hurt by its own target chases it again only once its threshold is back to 0.
+	const bool d64retaliate = (target->flags9 & MF9_D64LATECALL) != 0;
+	if (wakeup && source && !(d64retaliate && (target->flags5 & MF5_NOINFIGHTING)))
 	{
 		if (source == target->target)
 		{
-			target->threshold = target->DefThreshold;
-			if (target->state == target->SpawnState && target->SeeState != nullptr)
+			if (!d64retaliate || target->threshold == 0)
 			{
-				target->SetState(target->SeeState);
+				target->threshold = target->DefThreshold;
+				if (target->state == target->SpawnState && target->SeeState != nullptr)
+				{
+					target->SetState(target->SeeState);
+				}
 			}
 		}
 		else if (source != target->target && target->CallOkayToSwitchTarget(source))

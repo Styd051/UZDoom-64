@@ -2499,3 +2499,58 @@ tableau) :
   CE MAP01 démarre sans erreur avec ce nom.
 - Test de l'utilisateur : les trois boss fonctionnent en jeu ; nom changé à sa demande, puis validé
   (« Test OK », 08/12/2026).
+
+### Étape 3.11c — Bots marines (09/12/2026)
+
+**Vérifié dans les six sources** (notes Kex, « Bots », avec le tableau) :
+- **Kex** : table des objets (types 1 à 3 = 3008-3010, états 25-43), `P_LookForPlayers` `14015a910`
+  (branche des bots), `A_PosAttack` `14015b3a0`, `A_PlayAttack` `14015b510`, `P_AimLineAttack`
+  `140179540` et son parcours `140179370`, `P_LineAttack` `1401799d0` (pente donnée : fenêtre de
+  ± 1 / 65 536 ; 4ᵉ paramètre jamais lu), `P_DamageMobj` `14015ec10` (riposte), `P_KillMobj`
+  `14015ea20` (tués comptés, rien de lâché), volumes des sons 1, 20, 23, 39.
+- **RE** et **Doom64EX** : mêmes tables et même code (EX ajoute un message de mort « killed by a
+  marine », absent de Kex).
+- **DZDoom** (idées) : DECORATE approchée (`A_LookEx` « cible tuable », `A_CustomBulletAttack`,
+  douleur 3 + 3 tics, réaction 8).
+- **CE** (indicatif) : ses propres bots, qui ne comptent pas comme ennemis ; 3010 y est un autre
+  objet. **Unseen Evil** : pas de bots.
+
+**Ce qui a changé**
+- **Drapeau `D64BOT`** (`actor.h`, `thingdef_data.cpp`, utilisable par les mods) : `A_D64Look` /
+  `A_D64Chase` d'un bot sans cible vue prennent l'objet vivant le plus proche qui compte comme
+  ennemi et n'est pas un bot (distance approchée, même caché), jamais le joueur.
+- **Tir visé** (`d64_enemy.cpp`) : `D64_AimLineAttack` (visée de Kex), pente facultative pour
+  `D64_LineAttack`, nouveau natif `A_D64PlayAttack` (bot 2).
+- **Riposte de Kex** (`p_interaction.cpp`, objets `D64LATECALL`) : avec l'option de carte 0x200,
+  plus aucun changement de cible, même vers le joueur (UZDoom le permettait) ; touché par sa propre
+  cible, le seuil n'est remis à 90 que s'il était à 0.
+- **`doom64bots.zs`** : `Doom64PlayerBot1` (3008, `PLA1`), `Doom64PlayerBot2` (3009, `PLA2`),
+  `Doom64PlayerBot3` (3010, `PLAY`, immobile) ; sons de douleur et de mort du joueur.
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement.
+- Mini-mod de test (scratchpad), `-rngseed 7`, MAP01 :
+  - **cible** : un bot 1 vise d'abord un Zombieman caché (le plus proche), reste en attente, prend
+    l'Imp quand celui-ci devient le plus proche, se réveille à la passe de vue où il le voit ;
+    jamais le joueur ;
+  - **tir** : six balles, une toutes les 4 tics (E, F en pleine lumière) ; l'Imp touché se tourne vers
+    le bot (seuil 90) ; une fois l'Imp mort, le bot reprend le Zombieman caché et se rendort ;
+  - **visée** : contre un Baron sur la marche (sol 80), les balles perdues du bot 2 frappent le mur à
+    134-137 d'altitude (visées vers le haut), celles des bots 1 et 3 à 117-121 (hauteur du tir) ;
+    le bot 3 ne bouge pas ;
+  - **option 0x200** : un bot touché par le joueur se tourne vers lui, mais garde le Baron avec
+    l'option ; un Imp touché par un bot se tourne vers le bot, mais garde le joueur avec l'option ;
+    un Imp endormi touché par le joueur se réveille par sa douleur dans les deux cas (comme Kex) ;
+  - **morts** : bot 1 déchiqueté (N à V, 5 tics), bot 2 qui tombe (H à M, 10 tics), déchiqueté sous
+    − 100 ;
+  - **MAP33** : 28 ennemis (20 bots, 5 Mancubus, 2 Arachnotrons, le Cyberdemon du titre) ; la
+    bataille commence d'elle-même, 10 morts en 900 tics.
+- 40 cartes : mêmes objets ; les 20 objets provisoires de MAP33 sont devenus 12 bots 1 et 8 bots 2 ;
+  il en reste 4 (l'Unmaker de MAP12, MAP23, MAP28 et MAP39, étape 3.14). 61 cartes de DOOM64RR ; 4
+  cartes jouées 900 tics sans erreur.
+- Non-régression :
+  - les 5 jeux pendant 300 tics, plus Doom II avec `-fast` ;
+  - DOOM 64 CE et Unseen Evil ;
+  - sélecteur ;
+  - aucune collision de noms.
+- Test de l'utilisateur : validé (« Test OK », 09/12/2026).

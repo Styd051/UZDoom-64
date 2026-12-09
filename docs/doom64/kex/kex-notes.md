@@ -1198,6 +1198,52 @@ nouvelle action tout de suite, sans enchaîner les états à 0 tic. Le joueur fa
 | Mother : attaque | à moins de 600 (distance approchée) | idem, son sans origine | idem | portée de mêlée 600 | 600 (distance exacte) | — |
 | Cyberdemon du titre | vise le tid + 1, une roquette toutes les 36 tics | idem | idem | idem | attend 35 tics | — |
 
+### Bots (vérifiés à l'étape 3.11c)
+- **Table** (`1403e9540`, types 1 à 3, identiques à RE et EX) : 3008 / 3009 / 3010, santé 100,
+  rayon 32, taille 87, vitesse 16 (3010 : 0), masse 100, douleur 255 / 256, réaction 0, sons de
+  douleur 20 et de mort 39 (ceux du joueur), pas de son de vue, drapeaux `SOLID`, `SHOOTABLE`,
+  gravité, `DROPOFF`, `COUNTKILL`, `NOTDMATCH` (`0x2400606`) ; palettes 1, 2 et 0 (`PLA1`, `PLA2`,
+  `PLAY`).
+- **États** 25-43 (sprite `PLAY`) : E 10 `A_Look` ; A B C D 4 `A_Chase` ; douleur G 4, G 4
+  `A_Pain` ; tir E 4, F* 4 trois fois, chacun avec l'attaque : `A_PosAttack` (`14015b3a0`) pour 3008
+  et 3010, `A_PlayAttack` (`14015b510`) pour 3009. Mort de 3008 et 3010 : N à V (déchiquetés, 5 tics,
+  `A_XScream` = son 23, `A_Fall`) ; 3009 : H à M (10 tics, `A_Scream` = son 39), déchiqueté sous
+  − 100 de santé.
+- **`P_LookForPlayers`** (`14015a910`) : sans cible vivante vue, un objet de type 1 à 3 parcourt
+  tous les objets (pas ceux en cours de retrait) et prend le plus proche (distance approchée,
+  le premier trouvé en cas d'égalité) qui compte comme ennemi (`COUNTKILL`), vivant, de type
+  supérieur à 3 (ni bot ni joueur), même s'il ne le voit pas ; puis « non », comme les monstres.
+  Il se réveille à la passe de vue suivante s'il le voit. Un bot ne vise jamais le joueur, sauf s'il
+  le blesse.
+- **`A_PlayAttack`** (`14015b510`) : avec une cible, son 1 (pistolet), `A_FaceTarget`, pente donnée
+  par `P_AimLineAttack` (`140179540`, parcours `140179370`, identiques à RE : fenêtre ± 0,75 depuis
+  z + taille / 2 + 12, réduite par les ouvertures, arrêtée par une ligne à une face ou une ouverture
+  fermée, milieu de la partie visible du premier objet tirable, 0 sinon) à la portée 2048 ; angle
+  ± (deux tirages, premier − second) << 20, dégâts (tirage % 5 + 1) × 3 = 3 à 15. `P_LineAttack`
+  (`1401799d0`) : pente donnée → fenêtre de ± 1 (1 / 65 536) ; son 4ᵉ paramètre n'est pas lu (le
+  tir part toujours de z + taille / 2 + 12).
+- **`P_DamageMobj`** (`14015ec10`, comme RE et EX) : un joueur ne blesse pas un autre joueur (les
+  bots ne sont pas des joueurs). Riposte seulement sans le drapeau `0x80000000` (option de carte
+  `0x200`), seuil à 0, avec une source tirable qui n'est pas lui : cible = source, seuil 90, état
+  « See » s'il était à son état d'apparition. **Avec l'option 0x200, aucun changement de cible,
+  même vers le joueur** (UZDoom : le joueur reste permis) ; touché par sa propre cible, le seuil
+  n'est remis à 90 que s'il était à 0 (UZDoom : à chaque coup).
+- **`P_KillMobj`** (`14015ea20`) : un bot tué compte comme ennemi tué (pour le joueur 0 s'il ne
+  l'a pas tué lui-même) ; il ne lâche rien.
+- **Données** : 20 bots, tous dans MAP33 (carte du titre) : 12 × 3008, 8 × 3009, tid 99, 16 avec
+  l'option `0x200` ; aucun 3010 dans `DOOM64.WAD` (DOOM64RR en place 5). MAP33 compte 28 ennemis :
+  les 20 bots, 5 Mancubus, 2 Arachnotrons et le Cyberdemon du titre.
+
+| Point | Kex | DOOM64-RE | Doom64EX | DZDoom (idées) | DOOM 64 CE (indicatif) | Unseen Evil (indicatif) |
+|---|---|---|---|---|---|---|
+| Cible | l'ennemi vivant le plus proche (ni bot ni joueur), même caché | idem | idem | `A_LookEx` « cible tuable » | drapeau `MARINEBOT`, ses propres règles | pas de bots |
+| Compte des tués | oui | idem | idem | oui | non (`-COUNTKILL`) | — |
+| Tir des bots 1 et 3 | 6 × `A_PosAttack`, 3-24, sans visée verticale | idem | idem | `A_CustomBulletAttack` | `A_PosAttack` d'UZDoom | — |
+| Tir du bot 2 | 6 × `A_PlayAttack`, visé, 3-15 | idem | idem | `A_CustomBulletAttack` | son `A_PlayAttack` | — |
+| Douleur, réaction | 4 + 4 tics, réaction 0 | idem | idem | 3 + 3 tics, réaction 8 | comme Kex | — |
+| 3010 | bot immobile (vitesse 0), palette 0 | idem | idem | idem | autre objet (cible d'entraînement) | — |
+| Option 0x200 | jamais de riposte, même au joueur | idem | idem | règle de GZDoom (joueur permis) | règle d'UZDoom | — |
+
 ### Numéros des sons des acteurs (son n = lump `SFX_<n + 32>`)
 1 pistolet · 2 fusil · 3 plasma · 4 BFG · 5-8 tronçonneuse (montée, ralenti, dans le vide,
 touche) · 9 roquette · 10 apparition · 11 explosion BFG · 12 impact · 20 douleur du joueur ·

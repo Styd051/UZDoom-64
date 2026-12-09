@@ -200,6 +200,12 @@ $volume	doom64/mother/active	0.901
 doom64/mother/fire			SFX_105		// 73, her fire on the floor
 $volume	doom64/mother/fire	0.707
 
+// Marine bots (step 3.11c): the player's pain and death sounds; their shots
+// use the pistol sound (doom64/possessed/attack), their gibs misc/gibbed.
+doom64/player/pain			SFX_052		// 20
+$volume	doom64/player/pain	0.901
+doom64/player/death			SFX_071		// 39
+
 //===========================================================================
 //
 // Pickups (14015de30): Kex sound 24 for the items, the keys and the backpack,

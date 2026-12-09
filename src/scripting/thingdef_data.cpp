@@ -344,6 +344,7 @@ static FFlagDef ActorFlagDefs[]=
 	DEFINE_FLAG(MF9, COMPATSOULCOUNT, AActor, flags9),
 	DEFINE_FLAG(MF9, D64PHYSICS, AActor, flags9),	// [UZDoom-64]
 	DEFINE_FLAG(MF9, D64LATECALL, AActor, flags9),	// [UZDoom-64]
+	DEFINE_FLAG(MF9, D64BOT, AActor, flags9),	// [UZDoom-64]
 
 	// Effect flags
 	DEFINE_FLAG(FX, VISIBILITYPULSE, AActor, effects),
