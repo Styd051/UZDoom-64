@@ -782,12 +782,7 @@ nouvelle action tout de suite, sans enchaîner les états à 0 tic. Le joueur fa
   `((P_Random & 3) + 1) × 4`, angle (troisième − deuxième) << 18 sauf pour un tir précis, portée
   2048, à la pente visée. **`A_FirePistol`** (`140167290`) : son 1, état 7, munition − 1, éclair,
   visée, balle précise si `refire = 0`.
-- Pour la suite (étape 3.13b) : `A_FireShotgun` (`140167350` : son 2, recul `0x2AA8000`, 7 balles),
-  `A_FireShotgun2` (`1401674b0` : son 56, 2 cartouches, recul, poussée de 2 vers l'arrière au sol,
-  20 plombs de `5 × ((P_Random % 3) + 1)`, angle << 19, pente ± (tirage − tirage) << 5),
-  `A_CheckReload` = `P_CheckAmmo`, `A_LoadShotgun2` (son 57), `A_CloseShotgun2` (son 58),
-  `A_FireCGun` (`140167680` : rien sans munition ; son 1, état 7, x = ± 1, y = 35 ou 31 selon la
-  parité des munitions, éclair 160, recul, balle précise si `refire = 0`).
+- Suite à l'étape 3.13b : section « Armes du joueur, deuxième partie ».
 - **Choix par numéro** (`1401806e0`, commande `weapon N`) : N = l'index de la table ; 1 donne la
   tronçonneuse si on l'a et qu'elle n'est pas en main, 3 le super fusil de même. **`P_GiveWeapon`**
   (`14015ddb0`) : 2 recharges de munitions (1 si l'arme a été lâchée), et l'arme devient la suivante
@@ -803,6 +798,68 @@ nouvelle action tout de suite, sans enchaîner les états à 0 tic. Le joueur fa
 | Opacité de l'éclair | 100 (`A_GunFlash`, sauf BFG), 160 mitrailleuse, sinon 255 | 100 au seul lance-roquettes | comme Kex | `FlashAlpha` | la sienne | — |
 | Tronçonneuse | fenêtre ± 0,75, pas de visée verticale | idem | visée verticale | `A_Saw` de GZDoom | son `A_D64Saw` | — |
 | Recul de la vue | fusils, mitrailleuse, roquettes | idem | idem | `A_SetPitch` | par paliers, aussi au pistolet | `A_D64Recoil` |
+
+### Armes du joueur, deuxième partie (vérifiées à l'étape 3.13b)
+- **États** (`1403e31a0`, relus dans l'exécutable : 729 à 760, identiques à RE) : fusil `SHT1`
+  (tir 733 : A 4 `A_FireShotgun`, B 18, C 5, A 3, A 7 `A_ReFire` ; l'état 732, A 2, n'est jamais
+  utilisé ; éclair D en pleine lumière 4) ; super fusil `SHT2` (tir 742 : A 1, A 4
+  `A_FireShotgun2`, B 7, B 5 `A_CheckReload`, B 5 × 3, B 5 `A_LoadShotgun2`, C 4 `A_CloseShotgun2`,
+  A 5 `A_ReFire` ; éclair D 4) ; mitrailleuse `CHGG` (tir 756 : A 3 et B 3 `A_FireCGun`, B 0
+  `A_ReFire` ; éclairs D 3 puis C 3). Table des armes : munitions 1 / 1 / 0 (cartouches, cartouches,
+  balles).
+- `A_ReFire` agit dès l'entrée de son état : touche tenue, le fusil tire toutes les 30 tics
+  (4 + 18 + 5 + 3), le super fusil toutes les 41.
+- **`A_FireShotgun`** (`140167350`) : son 2, joueur à l'état 7, 1 cartouche, éclair (opacité
+  inchangée, donc 255), `P_BulletSlope`, recul `0x2AA8000`, puis 7 fois le tir de `P_GunShot`
+  jamais précis (dégâts du 1er tirage, angle 3e − 2e << 18). RE ne met pas le joueur à l'état 7.
+- **`A_FireShotgun2`** (`1401674b0`) : son 56, état 7, 2 cartouches, éclair, visée, recul ; **au sol**
+  (`player + 0x230`, le même champ que la vue `1401803f0` et la poussée `1401806e0`) : vitesse
+  + 2 × (cos, sin) de l'angle + 180° (RE : `P_Thrust` de `FRACUNIT`, que le N64 double aussi) ;
+  20 plombs : dégâts `5 × (1er tirage % 3 + 1)`, angle (2e − 3e) << 19 (± 11,2°), pente visée
+  + (4e − 5e) << 5 (± 0,12), portée 2048.
+- **`A_CheckReload`** (`140166970`, décodée à la main) : un saut vers `P_CheckAmmo`.
+  **`A_LoadShotgun2`** (`140167b80`) : son 57 ; **`A_CloseShotgun2`** (`140167b90`) : son 58, sans
+  nouveau tir (celui d'UZDoom appelle `A_ReFire`).
+- **`A_FireCGun`** (`140167680`, octets relus) : rien si la munition est à 0 ; son 1, état 7,
+  munition − 1 ; `sx` = ± 1 au hasard ; `sy` = **31 si la munition avant le tir est paire, 35 si elle
+  est impaire** (`0x230000 − ((−1 − 2a) & 2) << 17` ; RE et EX : 30 / 34) ; opacité de l'éclair 160 ;
+  éclair = premier éclair + (état courant − 756), donc D puis C ; recul ; visée ; balle précise si
+  `refire = 0`.
+- **`P_MovePsprites`** (`1401691f0`) : l'arme, puis l'éclair, dans la même passe ; l'éclair suit la
+  position de l'arme. Un éclair posé par une action de l'arme perd donc tout de suite un tic :
+  3 tics → 2 affichés (pistolet, mitrailleuse : D, D, rien, C, C, rien), 4 → 3 (fusils). UZDoom
+  attend le tic suivant, et fait partir le premier tir après sa passe.
+- **Position interpolée** : le dessin (`140191220`) lit la position de l'arme dans deux champs à part
+  du sprite d'arme (`+ 0x44`, `+ 0x74`), comme une interpolation entre deux tics.
+- **`P_CheckAmmo`** (`140166530`, relue) : ordre plasma (cellules), super fusil (**plus de 2**
+  cartouches), mitrailleuse (balles), fusil (cartouches), pistolet (balles, sans regarder s'il est
+  possédé), tronçonneuse, roquettes, BFG (plus de 40), Unmaker (plus que son coût), poing.
+- **`P_GiveAmmo`** (`14015dc30`) : recharges `1403ec798` = 10 balles, 4 cartouches, 20 cellules,
+  1 roquette ; une demi-recharge pour 0 ; × 2 en difficulté 0 et 4 ; si la munition était à 0 :
+  balles avec le poing → mitrailleuse si possédée, sinon pistolet ; cartouches avec le poing ou le
+  pistolet → fusil ; cellules avec le poing ou le pistolet → plasma ; roquettes avec le poing →
+  lance-roquettes.
+- **Sons** (`140194a50`) : Kex prend un canal libre et **ne coupe jamais** le son précédent d'une même
+  origine ; il refuse seulement une 6e copie démarrée au même tic, ou un son qui occupe déjà la
+  moitié des canaux. La mitrailleuse (son 1 de 22 tics, un tir toutes les 3 tics) superpose donc ses
+  tirs. Volumes (`1403ec9f0`) : sons 1 et 2 : 0,557 ; 56 : 1 ; 57 et 58 : 0,707.
+- **UZDoom-64** (étape 3.13b) : `A_D64FireShotgun`, `A_D64FireShotgun2`, `A_D64FireCGun` (fonctions
+  de `Weapon`), recul par `PlayerPawn.D64SetRecoilPitch` (gardé par `Doom64Player`) ; `A_CheckReload`
+  d'UZDoom ; sons de chargement par `A_StartSound` ; sons des armes avec `CHANF_OVERLAP` ;
+  `A_D64SetFlash` retire le premier tic de l'éclair ; super fusil `MinSelectionAmmo1 3`. Écarts :
+  au ramassage de munitions à 0, UZDoom choisit la meilleure arme de ce type si l'arme en main est
+  « faible » (poing ou pistolet ; `CheckWeaponSwitch`, non virtuelle) : le super fusil plutôt que le
+  fusil, la mitrailleuse même avec le pistolet en main.
+
+| Point | Kex | DOOM64-RE | Doom64EX | DZDoom (idées) | DOOM 64 CE (indicatif) | Unseen Evil (indicatif) |
+|---|---|---|---|---|---|---|
+| Fusil | 7 balles imprécises, état 7 du joueur, recul | sans l'état 7 | comme Kex | `A_FireBullets` 7 × 4 | `A_D64Bullets` 7 | `A_FireShotgun` de Doom + `A_D64Recoil` |
+| Poussée du super fusil | 2 vers l'arrière, au sol seulement | `P_Thrust` 1 (doublé sur N64), au sol | `P_Thrust` 1 × 2, au sol | `ThrustThing` 2, toujours | réglage `ce_weaponthrust`, toujours | aucune |
+| Plombs du super fusil | 20 × 5-15, ± 11,2°, pente ± 0,12 | idem | idem (hasard d'EX) | `A_FireBullets` (± 7,1° en hauteur) | ± 11,2°, ± 7,1° | `A_FireShotgun2` de Doom |
+| Sons de chargement | 57, 58, sans nouveau tir | idem | idem | `A_LoadShotgun2` / `A_CloseShotgun2` de GZDoom | les siens | les siens, canal 5 |
+| Position de la mitrailleuse | x ± 1, y 31 / 35 selon la parité | y 30 / 34 | y 30 / 34 | `FBF_RANDOMOFFSET` | x 0 / − 2, y 32 / 34 | x de − 1 à 1, y variable |
+| Éclair de la mitrailleuse | 160, D puis C, 2 tics sur 3 | 160 | 160 | `FlashAlpha 0.627` | le sien | 100 |
+| Sons superposés | oui (canal libre) | non relu | non relu | son du tir sur le canal de l'arme | `CHAN_AUTO` pour les tirs | canal de l'arme |
 
 ### Ramassage (`14015de30`) : messages de `Doom64.kpf`
 - `$p_got_armor` (100, type 1, si < 100), `$p_got_megaarmor` (200, type 2), `$p_got_health_bonus`

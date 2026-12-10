@@ -2713,3 +2713,71 @@ le dessin. Découpage :
   - sélecteur ;
   - aucune collision de noms fatale.
 - Test de l'utilisateur : validé (« Test OK », 10/12/2026).
+
+### Étape 3.13b — Fusil, super fusil et mitrailleuse (10/12/2026)
+
+**Vérifié dans les six sources** (notes Kex, « Armes du joueur, deuxième partie », avec le
+tableau) :
+- **Kex** : états 729 à 760 relus dans l'exécutable (identiques à RE), `A_FireShotgun` `140167350`,
+  `A_FireShotgun2` `1401674b0`, `A_FireCGun` `140167680` (octets relus), `P_CheckAmmo`
+  `140166530`, `P_GiveAmmo` `14015dc30`, `P_GiveWeapon` `14015ddb0`, `P_MovePsprites` `1401691f0`,
+  sons `1401953d0` / `140194a50`, recharges `1403ec798`, volumes `1403ec9f0` ; décodées à la main :
+  `A_CheckReload` `140166970` (saut vers `P_CheckAmmo`), `A_LoadShotgun2` `140167b80` (son 57),
+  `A_CloseShotgun2` `140167b90` (son 58).
+- **RE** : mêmes fonctions, sauf le fusil (pas d'état 7 du joueur) et la mitrailleuse (30 / 34).
+- **Doom64EX** : comme RE (30 / 34), poussée du super fusil `P_Thrust` × 2.
+- **DZDoom** (idées) : `A_FireBullets` de GZDoom, poussée toujours appliquée, éclair `FlashAlpha`.
+- **CE** (indicatif) : ses propres `A_FireShotgun`, `A_FireShotgun2`, `A_FireCGun` (32 / 34),
+  poussée par réglage ; **Unseen Evil** : armes de Doom avec son `A_D64Recoil`.
+
+**Deux points de Kex trouvés en chemin, qui touchent aussi la 3.13a**
+- **Sons superposés** : Kex prend un canal libre et ne coupe jamais le son précédent d'une même
+  origine (`140194a50`). Dans UZDoom, chaque tir de la mitrailleuse (toutes les 3 tics, son de
+  22 tics) coupait le précédent ; le pistolet et la tronçonneuse aussi. Les sons des armes passent en
+  `CHANF_OVERLAP`. Le reste des sons (monstres, objets) sera revu avec l'audio (phase 7).
+- **Éclairs** : Kex fait avancer l'arme puis l'éclair dans la même passe (`1401691f0`) ; un éclair
+  posé par l'arme perd tout de suite un tic (pistolet et mitrailleuse : 2 tics affichés sur 3 ;
+  fusils : 3 sur 4). `A_D64SetFlash` fait de même.
+
+**Ce qui a changé**
+- **Fonctions de `Weapon`** (`doom64shared.zs`) : `A_D64FireShotgun`, `A_D64FireShotgun2`,
+  `A_D64FireCGun` ; `A_D64SetFlash` prend un décalage d'état (second éclair de la mitrailleuse, par
+  `SetSafeFlash`) et retire le premier tic de l'éclair ; recul par la nouvelle fonction virtuelle
+  `PlayerPawn.D64SetRecoilPitch`, que `Doom64Player` garde (aucun mod connu n'utilise ce nom).
+- **`doom64weapons.zs`** : `Doom64Shotgun` (2001), `Doom64SuperShotgun` (82, `MinSelectionAmmo1 3`
+  comme `P_CheckAmmo` ; ses sons de chargement sans le nouveau tir du `A_CloseShotgun2` d'UZDoom),
+  `Doom64Chaingun` (2002) ; `A_CheckReload` d'UZDoom (identique).
+- **Joueur et MAPINFO** : emplacements 3 et 4, numéros 82, 2001, 2002 ; le sergent lâche le fusil de
+  Doom 64 ; sons des fusils (2, 56, 57, 58).
+- Écart noté : au ramassage de munitions alors qu'on n'en a plus, UZDoom choisit la meilleure arme de
+  ce type si l'arme en main est le poing ou le pistolet (`CheckWeaponSwitch`, non virtuelle) ; Kex
+  prend le fusil (pas le super fusil) et, pour les balles, seulement avec le poing.
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement.
+- Mini-mod de test (scratchpad), `-rngseed 7`, MAP01 :
+  - **fusil** contre un Baron à 300 : un tir toutes les 30 tics touche tenue, 1 cartouche, éclair D
+    3 tics affichés à pleine opacité, joueur en F 6 tics, recul 2,81° puis × 3/4 ;
+  - **super fusil** contre un Baron à 100 : enchaînement de Kex tic par tic (A 1, tir, B 7,
+    vérification, B × 4, chargement, fermeture, A 5), 2 cartouches, 20 plombs qui touchent
+    (60 gouttes de sang), 190 dégâts, poussée de 2 vers l'arrière puis × 0,8203 par tic ; contre le
+    mur : 20 impacts de − 10,3° à + 10,2° (limite ± 11,2°), pentes de − 0,093 à + 0,048 (limite
+    ± 0,12) ; **en l'air** : recul, aucune poussée ;
+  - **mitrailleuse** : un tir toutes les 3 tics, y = 31 (70 balles) puis 35 (69), x ± 1, éclairs D
+    puis C à 0,627 (160 / 255), affichés 2 tics sur 3 ; **4 sons de tir joués en même temps**
+    (`listsoundchannels`) ; avec 1 balle : un tir, puis rien, puis le poing ;
+  - **choix automatique** sans balles : 2 cartouches → fusil, 3 → super fusil ; **touche 3** depuis
+    le pistolet : super fusil, puis fusil, puis super fusil ;
+  - **ramassage** : fusil posé 8 cartouches (et passage au fusil) ; fusil lâché par un sergent
+    4 cartouches (le test ramasse aussi le fusil de MAP01 en (− 256, − 1344) : 12 en tout) ;
+  - **pistolet** : éclair D affiché 2 tics.
+- 40 cartes : mêmes 7 789 objets, seules les armes changent de classe (23 fusils, 29 super fusils,
+  32 mitrailleuses) ; 61 cartes de DOOM64RR ; 4 cartes jouées 900 tics sans erreur.
+- Non-régression :
+  - les 5 jeux pendant 300 tics, plus Doom II avec `-fast` : captures comparées à la 3.13a, Strife et
+    SVE identiques, ailleurs seuls des monstres et la tête de la barre d'état changent (hasard),
+    jamais l'arme ;
+  - DOOM 64 CE (capture identique) et Unseen Evil ;
+  - sélecteur ;
+  - aucune collision de noms fatale (les nouveaux noms ne sont dans aucun mod connu).
+- Test de l'utilisateur : validé (« Test OK », 10/12/2026).

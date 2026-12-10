@@ -219,6 +219,15 @@ doom64/weapons/sawhit		SFX_040		// 8
 $volume	doom64/weapons/sawhit	0.901
 doom64/weapons/punch		SFX_085		// 53
 
+// Weapons (step 3.13b): the shotguns; the chaingun fires with the pistol sound.
+doom64/weapons/shotgun		SFX_034		// 2, also the shotgun guy
+$volume	doom64/weapons/shotgun	0.557
+doom64/weapons/sshotf		SFX_088		// 56, super shotgun fired
+doom64/weapons/sshotl		SFX_089		// 57, loaded
+$volume	doom64/weapons/sshotl	0.707
+doom64/weapons/sshotc		SFX_090		// 58, closed
+$volume	doom64/weapons/sshotc	0.707
+
 //===========================================================================
 //
 // Pickups (14015de30): Kex sound 24 for the items, the keys and the backpack,

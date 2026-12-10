@@ -26,6 +26,13 @@
 
 extend class PlayerPawn
 {
+	// Recoil of the view of the Kex engine (player recoilpitch, in 1/2^32 of a
+	// turn), set by the DOOM 64 weapons when they fire (0x2AA8000, 3.75 degrees:
+	// the shotguns, the chaingun, the rocket launcher). A player class that shows
+	// it overrides this (Doom64Player: it fades and lifts the view every tic); the
+	// others ignore it.
+	virtual void D64SetRecoilPitch(int recoil) {}
+
 	// True while the invulnerability's grey flash is shown: its counter above 61,
 	// or with bit 8 during the last 61 tics. The Kex engine then also leaves out
 	// its display brightness (14018a490), so the view is the scene plus the grey,
@@ -417,10 +424,14 @@ class Doom64MobjExplode : Thinker
 // P_CheckAmmo 140166530, A_ReFire 140166940, A_Raise 140166b10, A_Lower
 // 140166980, P_BringUpWeapon 140166350, A_GunFlash 140166b50, A_Punch
 // 140166ba0, A_Saw 140166cb0, A_ChainSawReady 140166e40, P_BulletSlope
-// 140167180, P_GunShot 140167200, A_FirePistol 140167290, the drawing of the
+// 140167180, P_GunShot 140167200, A_FirePistol 140167290, A_FireShotgun
+// 140167350, A_FireShotgun2 1401674b0, A_FireCGun 140167680, the drawing of the
 // weapon 140191220; docs/doom64/kex/kex-notes.md, "Armes"). For weapons drawn
 // as the Kex engine does: WeaponScaleX and WeaponScaleY 1 (a 320 x 240
 // screen), YAdjust -40 and DONTBOB (these functions move the weapon).
+// The Kex engine never stops a sound to start another one from the same
+// thing (140194a50 takes a free channel): the sounds here overlap
+// (CHANF_OVERLAP), so a chaingun shot does not cut the one before.
 // - A_D64WeaponReady: the weapon bobs with the view, 1 + bob x cos and
 //   32 + bob x |sin| of 128 x 360 / 8192 degrees a tic, without the smoothing
 //   of UZDoom; it goes back to (1, 32) when firing; the player leaves its
@@ -431,6 +442,8 @@ class Doom64MobjExplode : Thinker
 //   else checks the ammo;
 // - A_D64GunFlash / A_D64SetFlash: the flash layer, drawn at the opacity
 //   given (A_GunFlash: 100 of 255, the BFG keeps 255) times the player's;
+//   index: that many states after the flash state (the chaingun); the
+//   flash loses its first tic at once, as in the Kex engine;
 // - A_D64Punch: 3 to 24 damage (x 10 with the berserk strength), up to 80
 //   units, angle off by up to 5.6 degrees; the sound and a turn to the thing
 //   hit only when it hits;
@@ -438,7 +451,14 @@ class Doom64MobjExplode : Thinker
 //   miss or of the hit, and a turn of 4.5 degrees towards the thing hit;
 // - A_D64FirePistol / A_D64GunShot: one bullet of 4 to 16 damage up to 2048
 //   units at the aim of D64BulletSlope, angle off by up to 5.6 degrees after
-//   the first shot.
+//   the first shot;
+// - A_D64FireShotgun: 7 bullets, never straight, and the recoil of the view;
+// - A_D64FireShotgun2: 20 pellets of 5, 10 or 15 damage, angle off by up to
+//   11.2 degrees and slope by up to 0.12, the recoil, and a push of 2 units a
+//   tic backwards when on the floor;
+// - A_D64FireCGun: nothing without ammo; one bullet as the pistol, the weapon
+//   1 unit left or right and at 31 or 35 (even or odd ammo before the shot),
+//   the flash of the frame at opacity 160, the recoil.
 //
 //===========================================================================
 
@@ -527,18 +547,36 @@ extend class Weapon
 		}
 	}
 
-	action void A_D64SetFlash(statelabel flashlabel = null, int alpha = 255)
+	action void A_D64SetFlash(statelabel flashlabel = null, int alpha = 255, int index = 0)
 	{
 		if (player == null || player.ReadyWeapon == null)
 		{
 			return;
 		}
 		let weap = player.ReadyWeapon;
-		player.SetPsprite(PSP_FLASH, flashlabel == null ? weap.FindState('Flash') : weap.FindState(flashlabel));
-		if (player.FindPSprite(PSP_FLASH) != null)
+		State flash = (flashlabel == null) ? weap.FindState('Flash') : weap.FindState(flashlabel);
+		if (flash != null && index > 0)
+		{
+			player.SetSafeFlash(weap, flash, index);
+		}
+		else
+		{
+			player.SetPsprite(PSP_FLASH, flash);
+		}
+		let fl = player.FindPSprite(PSP_FLASH);
+		if (fl != null)
 		{
 			A_OverlayFlags(PSP_FLASH, PSPF_ALPHA, true);
 			A_OverlayAlpha(PSP_FLASH, alpha / 255.);
+			// The Kex engine moves the weapon sprite, then the flash, in the same
+			// pass (P_MovePsprites 1401691f0): a flash set by the weapon loses its
+			// first tic at once (a flash of 3 tics shows 2). UZDoom waits for the
+			// next tic, and fires the first shot after its pass.
+			fl.processPending = false;
+			if (fl.Tics > 0 && --fl.Tics == 0)
+			{
+				fl.SetState(fl.CurState.NextState);
+			}
 		}
 	}
 
@@ -568,7 +606,7 @@ extend class Weapon
 		let hit = D64LineAttack(angle + (r1 - r2) * (360. / 16384), 80, damage, pufftype);
 		if (hit != null)
 		{
-			A_StartSound(hitsound, CHAN_WEAPON);
+			A_StartSound(hitsound, CHAN_WEAPON, CHANF_OVERLAP);
 			angle = AngleTo(hit);
 		}
 	}
@@ -585,10 +623,10 @@ extend class Weapon
 		let hit = D64LineAttack(angle + (r2 - r1) * (360. / 16384), 80 + 1. / 65536, damage, pufftype);
 		if (hit == null)
 		{
-			A_StartSound(fullsound, CHAN_WEAPON);
+			A_StartSound(fullsound, CHAN_WEAPON, CHANF_OVERLAP);
 			return;
 		}
-		A_StartSound(hitsound, CHAN_WEAPON);
+		A_StartSound(hitsound, CHAN_WEAPON, CHANF_OVERLAP);
 		double target = AngleTo(hit);
 		double delta = deltaangle(angle, target);
 		if (delta >= 0)
@@ -621,10 +659,91 @@ extend class Weapon
 		{
 			return;
 		}
-		A_StartSound(firesound, CHAN_WEAPON);
+		A_StartSound(firesound, CHAN_WEAPON, CHANF_OVERLAP);
 		player.mo.PlayAttacking2();
 		player.ReadyWeapon.DepleteAmmo(player.ReadyWeapon.bAltFire, false);
 		A_D64SetFlash(null, 255);
+		A_D64GunShot(player.refire == 0, D64BulletSlope(), pufftype);
+	}
+
+	action void A_D64FireShotgun(class<Actor> pufftype = "BulletPuff", sound firesound = "")
+	{
+		if (player == null || player.ReadyWeapon == null)
+		{
+			return;
+		}
+		A_StartSound(firesound, CHAN_WEAPON, CHANF_OVERLAP);
+		player.mo.PlayAttacking2();
+		player.ReadyWeapon.DepleteAmmo(player.ReadyWeapon.bAltFire, false);
+		A_D64SetFlash(null, 255);
+		double slope = D64BulletSlope();
+		player.mo.D64SetRecoilPitch(0x2AA8000);
+		for (int i = 0; i < 7; i++)
+		{
+			A_D64GunShot(false, slope, pufftype);
+		}
+	}
+
+	action void A_D64FireShotgun2(class<Actor> pufftype = "BulletPuff", sound firesound = "")
+	{
+		if (player == null || player.ReadyWeapon == null)
+		{
+			return;
+		}
+		A_StartSound(firesound, CHAN_WEAPON, CHANF_OVERLAP);
+		player.mo.PlayAttacking2();
+		player.ReadyWeapon.DepleteAmmo(player.ReadyWeapon.bAltFire, false);
+		A_D64SetFlash(null, 255);
+		double slope = D64BulletSlope();
+		player.mo.D64SetRecoilPitch(0x2AA8000);
+		if (player.onground)
+		{
+			Thrust(2, angle + 180);
+		}
+		for (int i = 0; i < 20; i++)
+		{
+			// Kex: damage from the 1st draw, angle (2nd - 3rd) << 19, slope
+			// (4th - 5th) << 5 in 16.16 fixed point.
+			int damage = 5 * (random[D64Weapons](0, 255) % 3 + 1);
+			int r1 = random[D64Weapons](0, 255);
+			int r2 = random[D64Weapons](0, 255);
+			int r3 = random[D64Weapons](0, 255);
+			int r4 = random[D64Weapons](0, 255);
+			D64LineAttack(angle + (r1 - r2) * (360. / 8192), 2048, damage, pufftype, true, slope + (r3 - r4) / 2048.);
+		}
+	}
+
+	action void A_D64FireCGun(class<Actor> pufftype = "BulletPuff", sound firesound = "", int flashalpha = 160)
+	{
+		if (player == null || player.ReadyWeapon == null)
+		{
+			return;
+		}
+		let weap = player.ReadyWeapon;
+		int ammo = (weap.Ammo1 != null) ? weap.Ammo1.Amount : 0;
+		if (weap.Ammo1 != null && ammo <= 0 && !weap.CheckAmmo(Weapon.PrimaryFire, false))
+		{
+			return;
+		}
+		A_StartSound(firesound, CHAN_WEAPON, CHANF_OVERLAP);
+		player.mo.PlayAttacking2();
+		weap.DepleteAmmo(weap.bAltFire, false);
+		int index = 0;
+		let psp = player.GetPSprite(PSP_WEAPON);
+		if (psp != null)
+		{
+			psp.x = (random[D64Weapons](0, 255) & 1) ? 1 : -1;
+			psp.y = (ammo & 1) ? 35 : 31;
+			// The flash as far from the first one as this frame is from the
+			// attack state (Kex: flashstate + state - S_CHAIN1).
+			State atk = weap.FindState('Fire');
+			if (atk != null)
+			{
+				index = max(atk.DistanceTo(psp.CurState), 0);
+			}
+		}
+		A_D64SetFlash(null, flashalpha, index);
+		player.mo.D64SetRecoilPitch(0x2AA8000);
 		A_D64GunShot(player.refire == 0, D64BulletSlope(), pufftype);
 	}
 }

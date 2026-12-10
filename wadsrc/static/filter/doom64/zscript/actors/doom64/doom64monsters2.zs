@@ -49,7 +49,7 @@ class Doom64ShotgunGuy : Doom64Monster
 		ActiveSound "doom64/possessed/active";
 		Obituary "$OB_SHOTGUY";
 		Tag "$FN_SHOTGUN";
-		DropItem "Shotgun";
+		DropItem "Doom64Shotgun";
 	}
 	States
 	{

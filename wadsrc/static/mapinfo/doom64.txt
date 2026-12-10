@@ -40,8 +40,8 @@ gameinfo
 	intermissioncounter = true
 	weaponslot = 1, "Doom64Fist", "Doom64Chainsaw"
 	weaponslot = 2, "Doom64Pistol"
-	weaponslot = 3, "Shotgun", "SuperShotgun"
-	weaponslot = 4, "Chaingun"
+	weaponslot = 3, "Doom64Shotgun", "Doom64SuperShotgun"
+	weaponslot = 4, "Doom64Chaingun"
 	weaponslot = 5, "RocketLauncher"
 	weaponslot = 6, "PlasmaRifle"
 	weaponslot = 7, "BFG9000"
@@ -239,10 +239,10 @@ DoomEdNums
 	2049 = Doom64ShellBox
 
 	// Weapons
-	82 = SuperShotgun
+	82 = Doom64SuperShotgun
 	84 = Unknown		// Unmaker (laser rifle)
-	2001 = Shotgun
-	2002 = Chaingun
+	2001 = Doom64Shotgun
+	2002 = Doom64Chaingun
 	2003 = RocketLauncher
 	2004 = PlasmaRifle
 	2005 = Doom64Chainsaw

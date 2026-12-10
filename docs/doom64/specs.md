@@ -573,7 +573,18 @@ Specials de secteur présents dans les cartes Kex : 1, 2, 3, 8, 9, 11, 13, 17, 1
   - le joueur commence avec le poing, le pistolet et 50 balles ; touche 1 : poing / tronçonneuse ;
     la furie passe au poing ;
   - éclair des armes à l'opacité de Kex (100 pour `A_GunFlash`, 160 mitrailleuse, sinon 255) × celle
-    du joueur.
+    du joueur ; il perd son premier tic dès qu'il est posé (Kex fait avancer l'arme puis l'éclair dans
+    la même passe : 3 tics → 2 affichés).
+- **Armes, deuxième partie** [Ghidra] (étape 3.13b) :
+  - fusil (2001) : 7 balles de 4 à 16, jamais droites, toutes les 30 tics touche tenue ;
+  - super fusil (82) : 2 cartouches pour 20 plombs de 5, 10 ou 15 (± 11,2°, pente ± 0,12), poussée
+    de 2 vers l'arrière au sol seulement, chargement (sons 57, 58) ; choisi seul (munitions
+    épuisées) avec au moins 3 cartouches ;
+  - mitrailleuse (2002) : une balle toutes les 3 tics (la première droite), arme à ± 1 en x et à 31
+    ou 35 en y selon la parité des balles, éclairs D puis C à l'opacité 160, rien sans balle ;
+  - recul de la vue `0x2AA8000` (3,75°, × 3/4 par tic) pour les trois ; touche 3 : super fusil puis
+    fusil ; objets de rayon 20, taille 16, 8 cartouches ou 20 balles (la moitié si lâchés) ;
+  - les sons d'une même origine se superposent (Kex ne coupe jamais un son pour en jouer un autre).
 - Ramassage [Ghidra] : messages `$p_got_*` de `Doom64.kpf` ; clés déjà possédées ramassées sans
   message ; munitions × 2 en difficultés 0 et 4. Mêmes quantités que Doom, sauf les bonus de santé
   et d'armure (+2, Doom +1) ; message du medikit selon la santé d'avant (sous 25) ; sons 24 (objets)

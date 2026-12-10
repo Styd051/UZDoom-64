@@ -24,7 +24,8 @@
 ** - lines are used up to 64 units away (Kex 140160f30; DOOM64-RE says 70);
 ** - view: bobbing from the speed of the player itself, view height coming
 **   back by half a unit more every tic, death view down to 8 units with
-**   taunts, recoil of the view when firing (set by the weapons);
+**   taunts, recoil of the view when firing (set by the weapons through
+**   PlayerPawn.D64SetRecoilPitch);
 ** - starts with the fist and the pistol and 50 bullets (DOOM64-RE
 **   G_PlayerReborn); the weapons of steps 3.13 and 3.14 (doom64weapons.zs);
 ** - attack frames of the Kex thing table: E 12 tics then F (bright) 6 when
@@ -56,8 +57,8 @@ class Doom64Player : DoomPlayer
 		Player.StartItem "Clip", 50;
 		Player.WeaponSlot 1, "Doom64Fist", "Doom64Chainsaw";
 		Player.WeaponSlot 2, "Doom64Pistol";
-		Player.WeaponSlot 3, "Shotgun", "SuperShotgun";
-		Player.WeaponSlot 4, "Chaingun";
+		Player.WeaponSlot 3, "Doom64Shotgun", "Doom64SuperShotgun";
+		Player.WeaponSlot 4, "Doom64Chaingun";
 		Player.WeaponSlot 5, "RocketLauncher";
 		Player.WeaponSlot 6, "PlasmaRifle";
 		Player.WeaponSlot 7, "BFG9000";
@@ -95,6 +96,11 @@ class Doom64Player : DoomPlayer
 	// values).
 	//
 	//===========================================================================
+
+	override void D64SetRecoilPitch(int recoil)
+	{
+		D64RecoilPitch = recoil;
+	}
 
 	override void PlayerThink()
 	{
