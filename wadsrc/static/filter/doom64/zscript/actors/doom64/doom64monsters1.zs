@@ -220,8 +220,9 @@ class Doom64ImpBall : Doom64Missile
 }
 
 // MT_SMOKE_SMALL: the puff of the bullets on walls and on things that do not
-// bleed; it rises by 1 unit per tic. Fists and chainsaw start it later
-// (Melee, Kex engine S_490).
+// bleed; it rises by 1 unit per tic. The fist starts it later (Melee, Kex
+// engine S_490, for a range of exactly 80: the chainsaw reaches 1/65536
+// farther and gets the whole puff).
 class Doom64BulletPuff : Actor
 {
 	Default

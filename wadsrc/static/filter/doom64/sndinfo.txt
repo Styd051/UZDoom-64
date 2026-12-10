@@ -206,6 +206,19 @@ doom64/player/pain			SFX_052		// 20
 $volume	doom64/player/pain	0.901
 doom64/player/death			SFX_071		// 39
 
+// Weapons (step 3.13a): the pistol, the chainsaw and the fist.
+doom64/weapons/pistol		SFX_033		// 1
+$volume	doom64/weapons/pistol	0.557
+doom64/weapons/sawup		SFX_037		// 5, chainsaw brought up
+$volume	doom64/weapons/sawup	0.347
+doom64/weapons/sawidle		SFX_038		// 6
+$volume	doom64/weapons/sawidle	0.557
+doom64/weapons/sawfull		SFX_039		// 7, missing
+$volume	doom64/weapons/sawfull	0.741
+doom64/weapons/sawhit		SFX_040		// 8
+$volume	doom64/weapons/sawhit	0.901
+doom64/weapons/punch		SFX_085		// 53
+
 //===========================================================================
 //
 // Pickups (14015de30): Kex sound 24 for the items, the keys and the backpack,

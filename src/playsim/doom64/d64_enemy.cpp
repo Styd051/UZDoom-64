@@ -744,7 +744,7 @@ static void D64_SpawnPuff(AActor *shooter, PClassActor *pufftype, DVector3 pos, 
 	puff->tics = std::max(1, puff->tics - (pr_d64puff() & 1));
 	if (range == 80 && puff->MeleeState != nullptr)
 	{
-		puff->SetState(puff->MeleeState);	// fists and chainsaw
+		puff->SetState(puff->MeleeState);	// the fist (the chainsaw reaches 1/65536 farther)
 	}
 }
 
@@ -891,12 +891,14 @@ static AActor *D64_LineAttack(AActor *shooter, DAngle angle, double range, int d
 // shooter, a vertical window of slope 0.75 above and below, narrowed by the
 // openings of the two-sided lines crossed; a one-sided line or a closed
 // opening stops it. Returns the slope to the middle of the visible part of the
-// first shootable thing inside it, or 0 if there is none.
+// first shootable thing inside it (stored in linetarget when given), or 0 if
+// there is none.
 //
 //==========================================================================
 
-static double D64_AimLineAttack(AActor *shooter, DAngle angle, double range)
+static double D64_AimLineAttack(AActor *shooter, DAngle angle, double range, AActor **linetarget = nullptr)
 {
+	if (linetarget != nullptr) *linetarget = nullptr;
 	FLevelLocals *Level = shooter->Level;
 	const double shootz = shooter->Z() + shooter->Height / 2 + 12;
 	double topslope = 0.75, bottomslope = -0.75;
@@ -959,6 +961,7 @@ static double D64_AimLineAttack(AActor *shooter, DAngle angle, double range)
 		}
 		thingtopslope = std::min(thingtopslope, topslope);
 		thingbottomslope = std::max(thingbottomslope, bottomslope);
+		if (linetarget != nullptr) *linetarget = th;
 		return (thingtopslope + thingbottomslope) / 2;
 	}
 	return 0;
@@ -1074,6 +1077,52 @@ DEFINE_ACTION_FUNCTION(AActor, A_D64PlayAttack)
 	const int damage = ((pr_d64playattack() % 5) + 1) * 3;
 	D64_LineAttack(self, angle, MISSILERANGE, damage, pufftype, slope);
 	return 0;
+}
+
+//==========================================================================
+//
+// Hitscan of the DOOM 64 weapons
+//
+// D64BulletSlope: P_BulletSlope of the Kex engine (140167180, as DOOM64-RE
+// and Doom64EX): the slope to the first thing in front of the player within
+// 1024 units (D64_AimLineAttack), else 5.625 degrees to its left, else to its
+// right; 0 when there is none. The Kex engine always aims this way (its
+// auto-aim has no setting).
+// D64LineAttack: the hitscan of the Kex engine (D64_LineAttack) for the
+// weapons: from 12 units above the middle of the shooter, inside the window
+// of slope 0.75 above and below, or at the slope given; returns the thing hit.
+// The fist puff (Melee state) is for a range of exactly 80, as P_SpawnPuff
+// 140163800 (the chainsaw reaches 1/65536 farther).
+//
+//==========================================================================
+
+DEFINE_ACTION_FUNCTION(AActor, D64BulletSlope)
+{
+	PARAM_SELF_PROLOGUE(AActor);
+	const DAngle an = self->Angles.Yaw;
+	AActor *target;
+	double slope = D64_AimLineAttack(self, an, 1024, &target);
+	if (target == nullptr)
+	{
+		slope = D64_AimLineAttack(self, an + DAngle::fromBam(0x4000000u), 1024, &target);
+		if (target == nullptr)
+		{
+			slope = D64_AimLineAttack(self, an - DAngle::fromBam(0x4000000u), 1024, &target);
+		}
+	}
+	ACTION_RETURN_FLOAT(slope);
+}
+
+DEFINE_ACTION_FUNCTION(AActor, D64LineAttack)
+{
+	PARAM_SELF_PROLOGUE(AActor);
+	PARAM_ANGLE(angle);
+	PARAM_FLOAT(range);
+	PARAM_INT(damage);
+	PARAM_CLASS(pufftype, AActor);
+	PARAM_BOOL(aimed);
+	PARAM_FLOAT(slope);
+	ACTION_RETURN_OBJECT(D64_LineAttack(self, angle, range, damage, pufftype, aimed ? slope : D64_NOSLOPE));
 }
 
 //==========================================================================

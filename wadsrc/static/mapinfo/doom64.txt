@@ -38,8 +38,8 @@ gameinfo
 	statusbarclass = "DoomStatusBar"
 	intermissionmusic = "$MUSIC_DM2INT"
 	intermissioncounter = true
-	weaponslot = 1, "Fist", "Chainsaw"
-	weaponslot = 2, "Pistol"
+	weaponslot = 1, "Doom64Fist", "Doom64Chainsaw"
+	weaponslot = 2, "Doom64Pistol"
 	weaponslot = 3, "Shotgun", "SuperShotgun"
 	weaponslot = 4, "Chaingun"
 	weaponslot = 5, "RocketLauncher"
@@ -245,7 +245,7 @@ DoomEdNums
 	2002 = Chaingun
 	2003 = RocketLauncher
 	2004 = PlasmaRifle
-	2005 = Chainsaw
+	2005 = Doom64Chainsaw
 	2006 = BFG9000
 
 	// Decorations

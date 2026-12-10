@@ -561,6 +561,19 @@ Specials de secteur présents dans les cartes Kex : 1, 2, 3, 8, 9, 11, 13, 17, 1
   1 / 2 / 3 artefacts = cadence / 2 rayons / 3 rayons, 1 cellule par rayon) ; BFG 40 cellules ;
   coordonnées 1 / 32 / 128, montée et descente 7 par tic ; visée automatique toujours active, portée
   1024, cône ±0,75.
+- **Armes, première partie** [Ghidra] (étape 3.13a, `doom64weapons.zs`, fonctions de `Weapon` dans
+  `doom64shared.zs`) :
+  - dessinées dans un écran de 320 × 240 (échelle hauteur / 240), au repos à (1, 32) : le pistolet
+    a son sommet à 154 / 240 de la hauteur, la main visible ;
+  - balancement de Doom sans lissage (x ± bob sur 64 tics, y + bob sur 32), arrêt net quand le tir
+    part ; montée et descente de 7 par tic ;
+  - poing : 3 à 24 (× 10 en furie), portée 80, son seulement s'il touche ; tronçonneuse : 3 à 24 toutes
+    les 2 tics, portée 80 + 1/65536, rotation de 4,5° vers la cible ; pistolet : une balle de 4 à 16
+    toutes les 11 tics, la première droite ;
+  - le joueur commence avec le poing, le pistolet et 50 balles ; touche 1 : poing / tronçonneuse ;
+    la furie passe au poing ;
+  - éclair des armes à l'opacité de Kex (100 pour `A_GunFlash`, 160 mitrailleuse, sinon 255) × celle
+    du joueur.
 - Ramassage [Ghidra] : messages `$p_got_*` de `Doom64.kpf` ; clés déjà possédées ramassées sans
   message ; munitions × 2 en difficultés 0 et 4. Mêmes quantités que Doom, sauf les bonus de santé
   et d'armure (+2, Doom +1) ; message du medikit selon la santé d'avant (sous 25) ; sons 24 (objets)

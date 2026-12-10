@@ -2649,3 +2649,67 @@ l'opacité `V' × 255`. Couleur de sommet inchangée. Doom64EX : teinte unie (64
   (3.13, phase 6), et une ombre au sol venue de son réglage UZDoom `r_actorspriteshadow=2` (Kex n'en a
   pas) : il choisit de la laisser aussi sous les objets nightmare.
 - Test de l'utilisateur : validé (« Test OK », 09/12/2026).
+
+### Étape 3.13 — Armes, première partie : découpage (10/12/2026)
+
+Vérifiée dans les six sources (notes Kex, « Armes du joueur, première partie », avec le tableau).
+La table et les états des armes de Kex sont ceux de RE ; ce qui compte est dans les fonctions et
+le dessin. Découpage :
+- **3.13a** : la base des armes (dessin, balancement, montée, descente, répétition du tir, éclair,
+  visée et tir de Kex), le poing, la tronçonneuse, le pistolet ;
+- **3.13b** : le fusil, le super fusil, la mitrailleuse (recul, poussée du super fusil, tremblement
+  de la mitrailleuse) et leurs objets.
+
+### Étape 3.13a — Poing, tronçonneuse et pistolet (10/12/2026)
+
+**Vérifié dans les six sources** :
+- **Kex** : table des armes `1404af520`, `A_WeaponReady` `140166830`, `P_FireWeapon` `140166720`,
+  `P_CheckAmmo` `140166530`, `A_Lower` `140166980`, `P_BringUpWeapon` `140166350`, `A_GunFlash`
+  `140166b50`, `A_Punch` `140166ba0`, `A_Saw` `140166cb0`, `A_ChainSawReady` `140166e40`,
+  `P_BulletSlope` `140167180`, `P_GunShot` `140167200`, `A_FirePistol` `140167290`, `P_SpawnPuff`
+  `140163800`, dessin de l'arme `140191220`, choix par numéro `1401806e0`, `P_GiveWeapon`
+  `14015ddb0`, furie dans `14015de30` ; décodées à la main : `A_ReFire` `140166940`, `A_Raise`
+  `140166b10`.
+- **RE** : mêmes états et mêmes fonctions (coordonnées 0 / 96 au lieu de 32 / 128, opacité 100 au
+  seul lance-roquettes).
+- **Doom64EX** : comme Kex, sauf la tronçonneuse (visée verticale) et la mitrailleuse (30 / 34).
+- **DZDoom** (idées) : armes de GZDoom adaptées (écran 320 × 241, recul par `A_SetPitch`).
+- **CE** (indicatif) : écran 320 × 240, recul par paliers (aussi au pistolet), son propre `A_D64Saw`
+  dans `D64DoomWeapon` ; **Unseen Evil** : ses propres armes.
+
+**Ce qui a changé**
+- **Natifs** (`d64_enemy.cpp`) : `D64BulletSlope` (visée de Kex) et `D64LineAttack` (tir de Kex pour
+  les armes) ; `D64_AimLineAttack` rend aussi la cible.
+- **Fonctions de `Weapon`** (`doom64shared.zs`, utilisables par les mods) : `A_D64WeaponReady`,
+  `A_D64Raise`, `A_D64Lower`, `A_D64ReFire`, `A_D64SetFlash`, `A_D64GunFlash`, `A_D64Punch`,
+  `A_D64Saw`, `A_D64GunShot`, `A_D64FirePistol`. Le `A_D64Saw` de CE garde le sien dans ses armes
+  (fonction non virtuelle, ce que ZScript autorise) : nom de Kex gardé.
+- **`doom64weapons.zs`** : `Doom64Weapon` (`WeaponScaleY 1`, `YAdjust -40`, `DONTBOB`), `Doom64Fist`,
+  `Doom64Chainsaw` (2005), `Doom64Pistol`.
+- **Joueur** : poing, pistolet et 50 balles au départ, emplacements 1 et 2, images d'attaque de Kex.
+- **Furie** : passage au poing de Doom 64 (elle sélectionnait le poing de Doom, absent du joueur).
+- Sons du pistolet, de la tronçonneuse et du poing.
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement.
+- Mini-mod de test (scratchpad), `-rngseed 7`, MAP01 :
+  - **changement d'arme** : le pistolet descend de 32 à 128 de 7 en 7, le poing remonte de 121 à 32
+    de 7 en 7 ;
+  - **balancement** en marchant (bob 16) : x de − 15 à 17, y de 32 à 48, sur 64 et 32 tics ;
+  - **pistolet** contre un Baron : un tir toutes les 11 tics, dégâts 8, 12, 8, 4, 12, éclair `D`
+    3 tics à pleine opacité ;
+  - **poing** : 18, 21, 12 toutes les 17 tics ; **en furie** : passage au poing, 180, 210, 120 ;
+  - **tronçonneuse** : un coup toutes les 2 tics (multiples de 3), rotation de 180° à 176,32° (cible
+    à 172,03° + 90 / 21) puis par pas de 4,5° ;
+  - **position** : le sommet du pistolet au repos est à 432 pixels sur 673 (attendu 154 / 240), son
+    bord gauche à 535 (attendu 533) ; la main est visible comme dans Kex.
+- 40 cartes : seuls les 8 objets 2005 changent (`Chainsaw` → `Doom64Chainsaw`). 61 cartes de
+  DOOM64RR ; 4 cartes jouées 900 tics sans erreur (l'arme y est à sa nouvelle place).
+- Non-régression :
+  - les 5 jeux pendant 300 tics, plus Doom II avec `-fast` : captures comparées à la 3.12b, SVE
+    identique, ailleurs seuls des monstres et la tête de la barre d'état changent (hasard), jamais
+    l'arme ;
+  - DOOM 64 CE (son `A_D64Saw` garde le sien) et Unseen Evil ;
+  - sélecteur ;
+  - aucune collision de noms fatale.
+- Test de l'utilisateur : validé (« Test OK », 10/12/2026).

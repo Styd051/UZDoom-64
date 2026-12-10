@@ -418,7 +418,7 @@ class Doom64Berserk : Berserk
 	Pickup:
 		TNT1 A 0 A_GiveInventory("Doom64PowerStrength");
 		TNT1 A 0 HealThing(100, 0);
-		TNT1 A 0 A_SelectWeapon("Fist");
+		TNT1 A 0 A_SelectWeapon("Doom64Fist");	// Kex 14015de30: the fist unless already in hand
 		Stop;
 	}
 }

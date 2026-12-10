@@ -741,6 +741,69 @@ nouvelle action tout de suite, sans enchaîner les états à 0 tic. Le joueur fa
 - Visée automatique : octet par joueur recopié d'une variable globale (`14054342c`, défaut 1,
   forcé à 1 en démo), **sans cvar** ; portée 1024, essais au centre puis ±5,6°.
 
+### Armes du joueur, première partie (vérifiées à l'étape 3.13)
+- **Table** (`1404af520`, 6 entiers par arme : munition, états de montée, descente, attente, tir,
+  éclair) et états (`1403e31a0`), identiques à RE : 0 tronçonneuse `SAWG`, 1 poing `PUNG`,
+  2 pistolet `PISG`, 3 fusil `SHT1`, 4 super fusil `SHT2`, 5 mitrailleuse `CHGG`, 6 lance-roquettes
+  `ROCK`, 7 plasma `PLAS`, 8 BFG `BFGG`, 9 Unmaker `LASR` ; munitions 0 balles, 1 cartouches,
+  2 cellules, 3 roquettes, 5 aucune.
+- **`A_WeaponReady`** (`140166830`) : remet le joueur à son image de repos s'il est dans ses images
+  d'attaque (états 6 et 7) ; arme suivante en attente ou joueur mort → descente ; sinon, sans tir :
+  `sx = 1 + bob·cos(a)`, `sy = 32 + bob·|sin(a)|`, `a = 128 × temps` (8192 par tour : 64 tics en x,
+  32 en y), comme Doom ; avec le tir : **`P_FireWeapon`** (`140166720`) : munitions vérifiées,
+  joueur à l'état 6 (`PLAY` E 12 puis F en pleine lumière 6, puis repos), arme remise à (1, 32),
+  état de tir, bruit pour les monstres.
+- **`P_CheckAmmo`** (`140166530`) : 40 cellules pour le BFG, 2 cartouches pour le super fusil,
+  1 sinon ; sans assez de munitions, l'arme suivante dans l'ordre plasma, super fusil (plus de 2
+  cartouches), mitrailleuse, fusil, pistolet, tronçonneuse, roquettes, BFG (plus de 40), Unmaker,
+  poing (l'ordre de Doom) ; triche des munitions infinies respectée.
+- **`A_ReFire`** (`140166940`, décodée à la main) : touche tenue, aucune arme en attente, joueur
+  vivant → `refire + 1` et `P_FireWeapon` ; sinon `refire = 0` et `P_CheckAmmo`. **`A_Raise`**
+  (`140166b10`, décodée) : − 7 par tic jusqu'à 32 ; **`A_Lower`** (`140166980`) : + 7 jusqu'à 128 ;
+  mort : l'arme reste en bas. **`P_BringUpWeapon`** (`140166350`) : (1, 128), opacités de l'arme et
+  de l'éclair remises à 255, son 5 pour la tronçonneuse, 80 (bourdonnement) pour le plasma.
+- **`A_GunFlash`** (`140166b50`) : joueur à l'état 7 (F en pleine lumière 6) ; opacité de l'éclair
+  100 sauf pour le BFG ; état de l'éclair. Le pistolet, le fusil et le super fusil mettent leur
+  éclair eux-mêmes (opacité 255), la mitrailleuse à 160.
+- **Dessin de l'arme** (`140191220`) : écran virtuel de 320 × 240 centré, échelle hauteur / 240 ;
+  sommet du sprite à `sy − décalage haut` depuis le haut de l'écran, bord gauche à
+  `sx − décalage gauche − 160` depuis le centre ; opacité = opacité du joueur × celle du sprite
+  d'arme / 255 (joueur invisible à 127 : l'arme aussi) ; couleur « objets » du secteur, ou blanc
+  en pleine lumière. Pistolet au repos (décalages 124, 122) : sommet à 154 / 240 de la hauteur.
+- **`A_Punch`** (`140166ba0`) : `((P_Random & 7) + 1) × 3` (× 10 en furie) ; angle ± (deux tirages,
+  premier − second) << 18 ; portée 80, fenêtre ± 0,75 ; s'il touche : son 53 et le joueur se tourne
+  vers lui. **`A_Saw`** (`140166cb0`) : mêmes dégâts, angle (troisième − deuxième tirage) << 18,
+  portée 80 + 1/65536 ; dans le vide son 7, sinon son 8 et rotation de Doom (± 4,5°, ou jusqu'à
+  4,29° de la cible), `JUSTATTACKED`. **`A_ChainSawReady`** (`140166e40`) : son 6 puis
+  `A_WeaponReady`. L'impact « mêlée » (état 490) n'est que pour une portée de 80 exactement
+  (`P_SpawnPuff` `140163800`) : le poing, pas la tronçonneuse.
+- **`P_BulletSlope`** (`140167180`) : `P_AimLineAttack` à 1024 au centre, puis + 5,625°, puis
+  − 5,625° (visée automatique toujours active). **`P_GunShot`** (`140167200`) :
+  `((P_Random & 3) + 1) × 4`, angle (troisième − deuxième) << 18 sauf pour un tir précis, portée
+  2048, à la pente visée. **`A_FirePistol`** (`140167290`) : son 1, état 7, munition − 1, éclair,
+  visée, balle précise si `refire = 0`.
+- Pour la suite (étape 3.13b) : `A_FireShotgun` (`140167350` : son 2, recul `0x2AA8000`, 7 balles),
+  `A_FireShotgun2` (`1401674b0` : son 56, 2 cartouches, recul, poussée de 2 vers l'arrière au sol,
+  20 plombs de `5 × ((P_Random % 3) + 1)`, angle << 19, pente ± (tirage − tirage) << 5),
+  `A_CheckReload` = `P_CheckAmmo`, `A_LoadShotgun2` (son 57), `A_CloseShotgun2` (son 58),
+  `A_FireCGun` (`140167680` : rien sans munition ; son 1, état 7, x = ± 1, y = 35 ou 31 selon la
+  parité des munitions, éclair 160, recul, balle précise si `refire = 0`).
+- **Choix par numéro** (`1401806e0`, commande `weapon N`) : N = l'index de la table ; 1 donne la
+  tronçonneuse si on l'a et qu'elle n'est pas en main, 3 le super fusil de même. **`P_GiveWeapon`**
+  (`14015ddb0`) : 2 recharges de munitions (1 si l'arme a été lâchée), et l'arme devient la suivante
+  si elle est nouvelle ; ramassage : son 90, message `$p_got_*`. Objets des armes (2005 `CSAW`,
+  2001 `SHOT`, 82 `SGN2`, 2002 `MGUN`…) : rayon 20, taille 16, sans gravité. Furie : passage au
+  poing s'il n'est pas en main.
+
+| Point | Kex | DOOM64-RE | Doom64EX | DZDoom (idées) | DOOM 64 CE (indicatif) | Unseen Evil (indicatif) |
+|---|---|---|---|---|---|---|
+| Place de l'arme | 320 × 240, repos (1, 32) | même dessin, coordonnées 0 / 96 | comme Kex | `ResW 320`, `ResH 241` | `WeaponScaleY 1.0` | armes de GZDoom |
+| Montée, descente | 7 par tic | 7 | 7 | celles de GZDoom | réglables | — |
+| Balancement | Doom, sans lissage, arrêt net au tir | idem | idem | `BobStyle Normal` de GZDoom | le sien | — |
+| Opacité de l'éclair | 100 (`A_GunFlash`, sauf BFG), 160 mitrailleuse, sinon 255 | 100 au seul lance-roquettes | comme Kex | `FlashAlpha` | la sienne | — |
+| Tronçonneuse | fenêtre ± 0,75, pas de visée verticale | idem | visée verticale | `A_Saw` de GZDoom | son `A_D64Saw` | — |
+| Recul de la vue | fusils, mitrailleuse, roquettes | idem | idem | `A_SetPitch` | par paliers, aussi au pistolet | `A_D64Recoil` |
+
 ### Ramassage (`14015de30`) : messages de `Doom64.kpf`
 - `$p_got_armor` (100, type 1, si < 100), `$p_got_megaarmor` (200, type 2), `$p_got_health_bonus`
   / `$p_got_armor_bonus` (+2, plafond 200), clés `$p_got_keycard_*` / `$p_got_skull_*` (message

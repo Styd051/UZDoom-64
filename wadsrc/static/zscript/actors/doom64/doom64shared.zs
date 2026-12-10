@@ -118,6 +118,15 @@ extend class Actor
 	native void A_D64SPosAttack(class<Actor> pufftype = "BulletPuff");
 	native void A_D64PlayAttack(class<Actor> pufftype = "BulletPuff");
 
+	// Hitscan of the DOOM 64 weapons (d64_enemy.cpp): D64BulletSlope is the aim
+	// of the player's bullets (the first thing in front within 1024 units, else
+	// 5.625 degrees to the left, else to the right; 0 if none); D64LineAttack
+	// shoots from 12 units above the middle of the shooter, inside the window of
+	// slope 0.75 above and below, or at the slope given when aimed, and returns
+	// the thing hit.
+	native double D64BulletSlope();
+	native Actor D64LineAttack(double angle, double range, int damage, class<Actor> pufftype = "BulletPuff", bool aimed = false, double slope = 0);
+
 	// Attacks of the Kex engine:
 	// - A_D64MeleeAttack: turns to the target; in melee range (seen, under 80
 	//   units from the centre), the sound and (1 to 8) x damage (Imp: 3, Demon: 4);
@@ -398,5 +407,224 @@ class Doom64MobjExplode : Thinker
 		{
 			Destroy();
 		}
+	}
+}
+
+//===========================================================================
+//
+// Weapons of the Kex engine (DOOM 64 remaster; p_pspr of DOOM64-RE). Checked
+// in the Kex engine (A_WeaponReady 140166830, P_FireWeapon 140166720,
+// P_CheckAmmo 140166530, A_ReFire 140166940, A_Raise 140166b10, A_Lower
+// 140166980, P_BringUpWeapon 140166350, A_GunFlash 140166b50, A_Punch
+// 140166ba0, A_Saw 140166cb0, A_ChainSawReady 140166e40, P_BulletSlope
+// 140167180, P_GunShot 140167200, A_FirePistol 140167290, the drawing of the
+// weapon 140191220; docs/doom64/kex/kex-notes.md, "Armes"). For weapons drawn
+// as the Kex engine does: WeaponScaleX and WeaponScaleY 1 (a 320 x 240
+// screen), YAdjust -40 and DONTBOB (these functions move the weapon).
+// - A_D64WeaponReady: the weapon bobs with the view, 1 + bob x cos and
+//   32 + bob x |sin| of 128 x 360 / 8192 degrees a tic, without the smoothing
+//   of UZDoom; it goes back to (1, 32) when firing; the player leaves its
+//   attack frames; then A_WeaponReady;
+// - A_D64Raise / A_D64Lower: 7 units a tic (UZDoom: 6);
+// - A_D64ReFire: fires again while the button is held, no other weapon is
+//   waiting and the player lives (UZDoom also fires while a weapon waits),
+//   else checks the ammo;
+// - A_D64GunFlash / A_D64SetFlash: the flash layer, drawn at the opacity
+//   given (A_GunFlash: 100 of 255, the BFG keeps 255) times the player's;
+// - A_D64Punch: 3 to 24 damage (x 10 with the berserk strength), up to 80
+//   units, angle off by up to 5.6 degrees; the sound and a turn to the thing
+//   hit only when it hits;
+// - A_D64Saw: 3 to 24 damage up to 80 units and 1/65536, the sound of the
+//   miss or of the hit, and a turn of 4.5 degrees towards the thing hit;
+// - A_D64FirePistol / A_D64GunShot: one bullet of 4 to 16 damage up to 2048
+//   units at the aim of D64BulletSlope, angle off by up to 5.6 degrees after
+//   the first shot.
+//
+//===========================================================================
+
+extend class Weapon
+{
+	action void A_D64WeaponReady(int flags = 0)
+	{
+		if (player == null)
+		{
+			return;
+		}
+		let pmo = player.mo;
+		if (pmo != null && (pmo.InStateSequence(pmo.CurState, pmo.MissileState) || pmo.InStateSequence(pmo.CurState, pmo.MeleeState)))
+		{
+			pmo.SetState(pmo.SpawnState);
+		}
+		let psp = player.GetPSprite(PSP_WEAPON);
+		if (psp != null && player.PendingWeapon == WP_NOCHANGE && player.health > 0)
+		{
+			if (player.cmd.buttons & BT_ATTACK)
+			{
+				psp.x = 1;
+				psp.y = WEAPONTOP;
+			}
+			else
+			{
+				double an = ((Level.maptime * 128) & 8191) * (360. / 8192);
+				psp.x = 1 + player.bob * cos(an);
+				psp.y = WEAPONTOP + player.bob * abs(sin(an));
+			}
+		}
+		A_WeaponReady(flags | WRF_NOBOB);
+	}
+
+	action void A_D64Raise()
+	{
+		if (player == null || player.ReadyWeapon == null)
+		{
+			return;
+		}
+		let psp = player.GetPSprite(PSP_WEAPON);
+		if (psp == null)
+		{
+			return;
+		}
+		if (psp.y >= WEAPONBOTTOM)
+		{
+			ResetPSprite(psp);
+		}
+		psp.x = 1;
+		psp.y = (player.cheats & CF_INSTANTWEAPSWITCH) ? WEAPONTOP : psp.y - 7;
+		if (psp.y > WEAPONTOP)
+		{
+			return;
+		}
+		psp.y = WEAPONTOP;
+		psp.SetState(player.ReadyWeapon.GetReadyState());
+	}
+
+	action void A_D64Lower()
+	{
+		A_Lower(7);
+	}
+
+	action void A_D64ReFire()
+	{
+		if (player == null || player.ReadyWeapon == null)
+		{
+			return;
+		}
+		if ((player.cmd.buttons & BT_ATTACK) && player.PendingWeapon == WP_NOCHANGE && player.health > 0)
+		{
+			player.refire++;
+			let psp = player.GetPSprite(PSP_WEAPON);
+			if (psp != null)
+			{
+				psp.x = 1;
+				psp.y = WEAPONTOP;
+			}
+			player.mo.FireWeapon(null);
+		}
+		else
+		{
+			player.refire = 0;
+			player.ReadyWeapon.CheckAmmo(Weapon.PrimaryFire, true);
+		}
+	}
+
+	action void A_D64SetFlash(statelabel flashlabel = null, int alpha = 255)
+	{
+		if (player == null || player.ReadyWeapon == null)
+		{
+			return;
+		}
+		let weap = player.ReadyWeapon;
+		player.SetPsprite(PSP_FLASH, flashlabel == null ? weap.FindState('Flash') : weap.FindState(flashlabel));
+		if (player.FindPSprite(PSP_FLASH) != null)
+		{
+			A_OverlayFlags(PSP_FLASH, PSPF_ALPHA, true);
+			A_OverlayAlpha(PSP_FLASH, alpha / 255.);
+		}
+	}
+
+	action void A_D64GunFlash(statelabel flashlabel = null, int alpha = 100)
+	{
+		if (player == null || player.ReadyWeapon == null)
+		{
+			return;
+		}
+		player.mo.PlayAttacking2();
+		A_D64SetFlash(flashlabel, alpha);
+	}
+
+	action void A_D64Punch(class<Actor> pufftype = "BulletPuff", sound hitsound = "")
+	{
+		if (player == null)
+		{
+			return;
+		}
+		int damage = ((random[D64Weapons](0, 255) & 7) + 1) * 3;
+		if (FindInventory("PowerStrength", true) != null)
+		{
+			damage *= 10;
+		}
+		int r1 = random[D64Weapons](0, 255);
+		int r2 = random[D64Weapons](0, 255);
+		let hit = D64LineAttack(angle + (r1 - r2) * (360. / 16384), 80, damage, pufftype);
+		if (hit != null)
+		{
+			A_StartSound(hitsound, CHAN_WEAPON);
+			angle = AngleTo(hit);
+		}
+	}
+
+	action void A_D64Saw(sound fullsound = "", sound hitsound = "", class<Actor> pufftype = "BulletPuff")
+	{
+		if (player == null)
+		{
+			return;
+		}
+		int damage = ((random[D64Weapons](0, 255) & 7) + 1) * 3;
+		int r1 = random[D64Weapons](0, 255);
+		int r2 = random[D64Weapons](0, 255);
+		let hit = D64LineAttack(angle + (r2 - r1) * (360. / 16384), 80 + 1. / 65536, damage, pufftype);
+		if (hit == null)
+		{
+			A_StartSound(fullsound, CHAN_WEAPON);
+			return;
+		}
+		A_StartSound(hitsound, CHAN_WEAPON);
+		double target = AngleTo(hit);
+		double delta = deltaangle(angle, target);
+		if (delta >= 0)
+		{
+			angle = (delta <= 4.5) ? angle + 4.5 : target - 90. / 21;
+		}
+		else
+		{
+			angle = (delta < -4.5) ? target + 90. / 21 : angle - 4.5;
+		}
+		bJustAttacked = true;
+	}
+
+	action void A_D64GunShot(bool accurate, double slope, class<Actor> pufftype = "BulletPuff")
+	{
+		int damage = ((random[D64Weapons](0, 255) & 3) + 1) * 4;
+		double an = angle;
+		if (!accurate)
+		{
+			int r1 = random[D64Weapons](0, 255);
+			int r2 = random[D64Weapons](0, 255);
+			an += (r2 - r1) * (360. / 16384);
+		}
+		D64LineAttack(an, 2048, damage, pufftype, true, slope);
+	}
+
+	action void A_D64FirePistol(class<Actor> pufftype = "BulletPuff", sound firesound = "")
+	{
+		if (player == null || player.ReadyWeapon == null)
+		{
+			return;
+		}
+		A_StartSound(firesound, CHAN_WEAPON);
+		player.mo.PlayAttacking2();
+		player.ReadyWeapon.DepleteAmmo(player.ReadyWeapon.bAltFire, false);
+		A_D64SetFlash(null, 255);
+		A_D64GunShot(player.refire == 0, D64BulletSlope(), pufftype);
 	}
 }
