@@ -3,7 +3,7 @@
 **
 ** [UZDoom-64] DOOM 64 weapons: the fist, the chainsaw, the pistol, the
 ** shotgun, the super shotgun, the chaingun, the rocket launcher, the plasma
-** rifle and the BFG.
+** rifle, the BFG and the Unmaker.
 **
 **---------------------------------------------------------------------------
 **
@@ -545,5 +545,100 @@ class Doom64BFGExtra : Doom64Decoration
 		BFE2 B 3 Bright { Alpha = (int(round(Alpha * 255)) * 3 >> 2) / 255.; }
 		BFE2 CDEF 2 Bright;
 		Stop;
+	}
+}
+
+// 84, weapon 9 of the Kex engine (wp_laser): the lasers of A_D64FireLaser, as
+// many as the demon artifacts of the player allow (Doom64Artifact1 to 3, bits
+// 1, 2 and 4), one cell each; a shot every 8 tics while the button is held (5
+// with one artifact, 4 with two or three: A_ReFire fires again as soon as its
+// 3-tic frame starts); Kex sound 79; its flash at full opacity. Chosen alone,
+// when out of ammo, after the BFG, with more cells than its last shot used.
+class Doom64Unmaker : Doom64Weapon
+{
+	Default
+	{
+		Weapon.SelectionOrder 3000;
+		Weapon.SlotNumber 8;
+		Weapon.AmmoUse 1;
+		Weapon.AmmoGive 40;
+		Weapon.AmmoType "Cell";
+		Weapon.MinSelectionAmmo1 2;
+		Inventory.PickupMessage "$p_got_unmaker";
+	}
+
+	// The demon artifacts of the owner: bits 1, 2 and 4 (Kex player artifacts).
+	int D64ArtifactBits()
+	{
+		if (Owner == null)
+		{
+			return 0;
+		}
+		return (Owner.CountInv("Doom64Artifact1") > 0 ? 1 : 0) | (Owner.CountInv("Doom64Artifact2") > 0 ? 2 : 0) | (Owner.CountInv("Doom64Artifact3") > 0 ? 4 : 0);
+	}
+
+	States
+	{
+	Ready:
+		LASR A 2 A_D64WeaponReady;
+		Loop;
+	Deselect:
+		LASR A 1 A_D64Lower;
+		Loop;
+	Select:
+		LASR A 1 A_D64Raise;
+		Loop;
+	Fire:
+		LASR A 8 { A_D64FireLaser(invoker.D64ArtifactBits(), "Doom64LaserMarker", "Doom64LaserPuff", "doom64/weapons/laser"); }
+		LASR A 3 A_D64ReFire;
+		Goto Ready;
+	Flash:
+		LASR B 3 Bright;
+		Stop;
+	Spawn:
+		LSRG A -1;
+		Stop;
+	}
+}
+
+// MT_LASERMARKER (Kex type 24): at the middle of each piece of a laser, in the
+// subsector of that piece; drawn as the piece itself (D64RENDERLASER: BOLT A
+// stretched along it, a strip facing the camera). It goes with its piece.
+class Doom64LaserMarker : Actor
+{
+	Default
+	{
+		Radius 20;
+		Height 16;
+		+NOBLOCKMAP
+		+NOGRAVITY
+		+NOINTERACTION
+		+D64RENDERLASER
+	}
+	States
+	{
+	Spawn:
+		BOLT A -1 Bright;
+		Stop;
+	}
+}
+
+// Kex type 28: the end of a laser, LASS A and B for 3 tics each at full
+// brightness; it fades out by 24 a tic once the laser is gone.
+class Doom64LaserPuff : Doom64Decoration
+{
+	Default
+	{
+		Radius 8;
+		Height 8;
+		+NOBLOCKMAP
+		RenderStyle "Translucent";
+		Alpha 1;
+	}
+	States
+	{
+	Spawn:
+		LASS AB 3 Bright;
+		Loop;
 	}
 }

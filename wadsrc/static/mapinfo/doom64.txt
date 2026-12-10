@@ -45,6 +45,7 @@ gameinfo
 	weaponslot = 5, "Doom64RocketLauncher"
 	weaponslot = 6, "Doom64PlasmaRifle"
 	weaponslot = 7, "Doom64BFG9000"
+	weaponslot = 8, "Doom64Unmaker"
 	dimcolor = "30 26 00"
 	dimamount = 0.5
 	bluramount = 0.0
@@ -240,7 +241,7 @@ DoomEdNums
 
 	// Weapons
 	82 = Doom64SuperShotgun
-	84 = Unknown		// Unmaker (laser rifle)
+	84 = Doom64Unmaker
 	2001 = Doom64Shotgun
 	2002 = Doom64Chaingun
 	2003 = Doom64RocketLauncher

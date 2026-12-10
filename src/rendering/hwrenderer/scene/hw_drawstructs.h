@@ -378,6 +378,8 @@ public:
 	bool fullbright;
 	bool polyoffset;
 	bool d64nightmare;		// [UZDoom-64] DOOM 64 nightmare thing: green silhouette, always blended
+	bool d64laser;			// [UZDoom-64] DOOM 64 laser marker: drawn as its piece of laser (d64laserv)
+	FVector3 d64laserv[4];
 	PalEntry ThingColor;	// thing's own color
 	FColormap Colormap;
 	FSpriteModelFrame * modelframe;

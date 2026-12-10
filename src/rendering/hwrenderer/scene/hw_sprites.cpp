@@ -53,6 +53,7 @@
 #include "quaternion.h"
 
 #include "p_visualthinker.h"
+#include "d64_laser.h"
 
 extern TArray<spritedef_t> sprites;
 extern TArray<spriteframe_t> SpriteFrames;
@@ -371,6 +372,12 @@ void HandleSpriteOffsets(Matrix3x4 *mat, const FRotator *HW, FVector2 *offset, b
 
 bool HWSprite::CalculateVertices(HWDrawInfo* di, FVector3* v, DVector3* vp)
 {
+	if (d64laser)	// [UZDoom-64] a piece of the DOOM 64 laser, set up by Process
+	{
+		for (int i = 0; i < 4; i++) v[i] = d64laserv[i];
+		return false;
+	}
+
 	float pixelstretch = di->Level->pixelstretch;
 
 	FVector3 center = FVector3((x1 + x2) * 0.5, (y1 + y2) * 0.5, (z1 + z2) * 0.5);
@@ -1265,6 +1272,38 @@ void HWSprite::Process(HWDrawInfo *di, AActor* thing, sector_t * sector, area_t 
 	// shader turns it into a green silhouette whose dark pixels are see-through, so it is blended.
 	d64nightmare = (thing->flags9 & MF9_D64NIGHTMARE) && !isSpriteShadow && modelframe == nullptr;
 
+	// [UZDoom-64] DOOM 64 laser marker (Kex engine 14018e8d0): its sprite (BOLT A) is drawn from the
+	// current start of its piece of laser to the end, as a strip facing the camera; the strip goes
+	// from (top offset - height) x 0.35 to (top offset + height) x 0.35 units off the line (BOLT:
+	// 0 to 1.4), on the side given by the cross product of the laser and of the strip's width; the
+	// texture runs along the laser from its end. The marker stays where Kex puts it (the middle of
+	// its piece), which decides in which sector it is drawn and how it is sorted.
+	d64laser = false;
+	if ((thing->flags9 & MF9_D64RENDERLASER) && !isSpriteShadow && modelframe == nullptr && texture != nullptr)
+	{
+		DVector3 p1, p2;
+		if (!D64_GetLaserSegment(thing, p1, p2)) return;
+		const DVector3 dir = p2 - p1;
+		const DVector3 view = p2 - vp.Pos;
+		if (dir.LengthSquared() < EQUAL_EPSILON || view.LengthSquared() < EQUAL_EPSILON) return;
+		const DVector3 d = dir.Unit();
+		const DVector3 v = view.Unit();
+		const DVector3 across = d - v * (d | v);
+		DVector3 side = d ^ across;
+		if (side.LengthSquared() < EQUAL_EPSILON) return;
+		side.MakeUnit();
+		const double top = texture->GetDisplayTopOffset();
+		const double height = texture->GetDisplayHeight();
+		const DVector3 near1 = side * ((top - height) * 0.35);
+		const DVector3 far1 = side * ((top + height) * 0.35);
+		const DVector3 c0 = p2 + near1, c1 = p1 + near1, c2 = p2 + far1, c3 = p1 + far1;
+		d64laserv[0] = FVector3(float(c0.X), float(c0.Z), float(c0.Y));
+		d64laserv[1] = FVector3(float(c1.X), float(c1.Z), float(c1.Y));
+		d64laserv[2] = FVector3(float(c2.X), float(c2.Z), float(c2.Y));
+		d64laserv[3] = FVector3(float(c3.X), float(c3.Z), float(c3.Y));
+		d64laser = true;
+	}
+
 	// colormap stuff is a little more complicated here...
 	if (di->isFullbrightScene())
 	{
@@ -1489,6 +1528,7 @@ void HWSprite::ProcessParticle(HWDrawInfo *di, particle_t *particle, sector_t *s
 	trans = particle->alpha;
 	OverrideShader = (particle->flags & SPF_ALLOWSHADERS) ? -1 : 0;
 	d64nightmare = false;	// [UZDoom-64]
+	d64laser = false;
 	modelframe = nullptr;
 	texture = nullptr;
 	topclip = LARGE_VALUE;

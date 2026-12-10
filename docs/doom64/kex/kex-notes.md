@@ -393,7 +393,7 @@ virgule fixe 16.16.
 |---|---|---|
 | états | `1403e31a0` | 797 × `0x20` : sprite, image (`0x8000` = pleine lumière), tics, action, état suivant |
 | objets (`mobjinfo`) | `1403e9540` | 131 × `0x60`, 24 entiers (ordre de RE : n° d'éditeur, états, santé, sons, réaction, douleur, vitesse, rayon et hauteur en FU, masse, dégâts, flags, **palette**, **alpha**) |
-| noms de sprites | `1404af100` | 128 entrées : celles d'EX (127, jusqu'à `RBLD` / `GBLD`) plus `BOLT`, utilisé par aucun état |
+| noms de sprites | `1404af100` | 128 entrées : celles d'EX (127, jusqu'à `RBLD` / `GBLD`) plus `BOLT`, utilisé par aucun état mais dessiné pour le laser de l'Unmaker (sprite 127, étape 3.14c) |
 | armes | `1404af520` | 10 × `0x18` : munition, états montée / descente / prêt / tir / éclair |
 | munitions | `1403ec798` / `1403ec7b0` | chargeurs {10, 4, 20, 1} ; maximum {200, 50, 300, 50} |
 | déplacements | `1403ec7a8` / `1403ec718` / `1403ec7c0` | avant et côté {`0xE000`, `0x16000`} ; table de rotation de RE |
@@ -947,6 +947,59 @@ nouvelle action tout de suite, sans enchaîner les états à 0 tic. Le joueur fa
 | Flash vert | (0, `bfgcount`, 0), 100 puis − 6 par tic, au joueur qui a tiré | idem, au joueur 0 | au joueur qui a tiré | `A_BFGFlash("00 ff 00", 100)` | un bonus `D64BFGFlash` | selon la distance |
 | Opacité de la boule à l'explosion | 170, puis × 3/4 trois fois | idem | idem | — | 0,8 puis 0,67 | `A_FadeAlpha` |
 | Rayons | 40 sur 90° depuis le tireur, 15 à 120, objet 46 | idem | idem | `A_BFGSpray` de GZDoom | celui de GZDoom | celui de GZDoom |
+
+### Armes du joueur, cinquième partie : l'Unmaker et son laser (vérifiés à l'étape 3.14c)
+- **États** (791 à 796, identiques à RE) : prêt A 2 `A_WeaponReady` ; tir A 8 `A_FireLaser`, A 3
+  `A_ReFire` ; éclair B 3 en pleine lumière. Munitions : cellules.
+- **`A_FireLaser`** (`140168b00`, appel de `P_LineAttack` relu en octets) :
+  - artefacts du joueur (`+ 0x5c`, bits 1, 2, 4) comptés : `((a & 3) != 0) + ((a & 3) == 3) +
+    ((a & 4) != 0)` (Doom64EX : la table 0, 1, 1, 2, 1, 2, 2, 3 de la N64) ;
+  - 0 : 1 laser, image de 8 tics ; 1 : 1 laser, image de **5** tics ; 2 : 2 lasers, 4 tics, départ
+    à l'angle − `0xB60000` (1°), écart `0x16C0000` (2°) ; 3 : 3 lasers, 4 tics, écart
+    `((refire & 3) + 1) × 0x2220000` (3° à 12°), départ à l'angle − écart ;
+  - le nombre de lasers est gardé dans une variable du jeu (`140540f78`, 1 au départ) : c'est le
+    coût que `P_CheckAmmo` exige, et le seuil (« plus que ») pour choisir l'Unmaker seul ;
+  - pour chaque laser : visée depuis z + 40, portée 4096 ; 1 cellule ; dégâts `((P_Random & 7) + 1)
+    × 10` ; `P_LineAttack(joueur, angle, 4096, pente visée ou 0, dégâts)`, qui part du milieu + 12 ;
+    l'angle n'avance que si ce tir n'a touché aucune chose ;
+  - le laser : début à 30 unités devant le joueur (selon **son** angle) et z + 40 ; fin = là où le
+    tir s'est arrêté ; avance de 32 par tic le long du tir (`cos`, `sin`, pente × 32) ; longueur
+    entière ; découpé (`140167ba0`), un objet laser (`kexDoomThinkerLaser`), un objet de type 28 à la
+    fin ;
+  - après les lasers : son 79 (0,741), joueur posé directement sur l'état 7 (F en pleine lumière
+    6), éclair (opacité inchangée).
+- **Mode laser du tir** (`140179640`, portée `0x10000000`) : ni impact ni sang ; une chose touchée :
+  fin 10 unités avant elle, dégâts du joueur ; un mur : fin 4 unités avant (même contre une face
+  `BLANK`, même sous un ciel si l'autre côté est aussi un ciel) ; au-dessus d'un plafond de ciel ou
+  sans rien toucher : la fin reste à la position du joueur (ses pieds).
+- **Découpe** (`140167ba0`, `P_LaserCrossBSP` de RE) : à chaque nœud dont la ligne sépare les deux
+  bouts, morceau coupé au point d'intersection (calcul entier 16.16), longueur partagée ; dans chaque
+  sous-secteur, un marqueur de type 24 (numéro 90, drapeau `0x10000000`) au milieu du morceau.
+- **Réflexion** (`140168a70`) : compteur du premier morceau + 64 par tic ; sous sa longueur, son début
+  avance d'un pas (32 unités) ; sinon, le morceau et son marqueur disparaissent et le suivant prend la
+  suite ; après le dernier, l'objet de fin s'efface (`P_FadeMobj` − 24 jusqu'à 0).
+- **Dessin** (`14018e8d0`, appelé par `14018fe90` pour les objets au drapeau `0x10000000`, sprite
+  127 = `BOLT` A) : une bande du début actuel du morceau à sa fin, tournée vers la caméra (côté =
+  produit vectoriel du laser et de sa part perpendiculaire à la vue), de (décalage haut − hauteur) ×
+  0,35 à (décalage haut + hauteur) × 0,35 unités de la ligne : 0 à 1,4 pour `BOLT` (16 × 2, décalages
+  8 et 2, rouge) ; couleur de sommet (255, 0, 0, opacité du marqueur). La table des sprites de Kex
+  compte 128 noms : ceux de RE, puis `RBLD`, `GBLD`, `BOLT`. RE : bande horizontale de 2 unités, rouge
+  au centre, sans texture ; Doom64EX : `BOLT` à plat, de − 2 à 0, teinte rouge.
+- **Objets** : type 24, invisible sans laser, rayon 20, taille 16 ; type 28 (`LASS` A / B 3 en pleine
+  lumière), rayon 8, taille 8.
+- **UZDoom-64** (étape 3.14c) : natif `D64FireLaser` (un laser), mode laser de `D64_LineAttack`,
+  `d64_laser.cpp` (réflexion `DDoom64Laser`, découpe par les nœuds **d'UZDoom**, qui reconstruit
+  ceux des cartes : les coupes ne sont pas celles de Kex), drapeau `D64RENDERLASER` dessiné par
+  `HWSprite` ; `A_D64FireLaser` (`Weapon`) ; `Doom64Unmaker` (son coût `AmmoUse1` et son seuil
+  `MinSelAmmo1` suivent le dernier tir), `Doom64LaserMarker`, `Doom64LaserPuff`.
+
+| Point | Kex | DOOM64-RE | Doom64EX | DZDoom (idées) | DOOM 64 CE (indicatif) | Unseen Evil (indicatif) |
+|---|---|---|---|---|---|---|
+| Lasers selon les artefacts | 1 / 1 / 2 / 3, images 8 / 5 / 4 / 4 tics | idem (table) | idem | états par artefact | les siens | les siens |
+| Dégâts | tir de Kex sans impact, 10 à 80 | `P_DamageMobj` après la visée | comme Kex | `A_FireLaser` de GEC | `LineAttack` + son impact | les siens |
+| Fin du laser | où le tir s'arrête | fraction de la visée, ou 2048 | comme Kex | marqueurs GEC | son impact | — |
+| Disparition | + 64 par tic, début + 32, morceaux par nœud BSP | idem | idem | — | la sienne | la sienne |
+| Dessin | bande `BOLT` de 1,4 face à la caméra, rouge | bande horizontale de 2, rouge au centre | `BOLT` à plat, 2 de large | marqueurs | son objet | le sien |
 
 ### Ramassage (`14015de30`) : messages de `Doom64.kpf`
 - `$p_got_armor` (100, type 1, si < 100), `$p_got_megaarmor` (200, type 2), `$p_got_health_bonus`

@@ -175,6 +175,14 @@ extend class Actor
 	}
 	native void A_D64BFGSpray(class<Actor> spraytype = "BFGExtra");
 
+	// One laser of the Unmaker (d64_enemy.cpp, d64_laser.cpp, Kex A_FireLaser
+	// 140168b00): aimed from 40 units above the feet up to 4096 units, the shot
+	// of the Kex engine with (1 to 8) x 10 damage and neither puff nor blood, and
+	// the laser from 30 units ahead to where the shot stopped, cut along the BSP
+	// with a markertype (D64RENDERLASER) in each piece and a pufftype at the end;
+	// it shrinks from its start. Returns true if the shot hit a thing.
+	native bool D64FireLaser(double angle, class<Actor> markertype = null, class<Actor> pufftype = null);
+
 	// Attacks of the Kex engine:
 	// - A_D64MeleeAttack: turns to the target; in melee range (seen, under 80
 	//   units from the centre), the sound and (1 to 8) x damage (Imp: 3, Demon: 4);
@@ -468,8 +476,8 @@ class Doom64MobjExplode : Thinker
 // 140167180, P_GunShot 140167200, A_FirePistol 140167290, A_FireShotgun
 // 140167350, A_FireShotgun2 1401674b0, A_FireCGun 140167680, A_FireMissile
 // 140166f60, A_PlasmaAnimate 140167060, A_FirePlasma 1401670a0, A_FireBFG
-// 140167030, P_SpawnPlayerMissile 140163c20, the drawing of the weapon
-// 140191220; docs/doom64/kex/kex-notes.md, "Armes"). For weapons drawn
+// 140167030, A_FireLaser 140168b00, P_SpawnPlayerMissile 140163c20, the drawing
+// of the weapon 140191220; docs/doom64/kex/kex-notes.md, "Armes"). For weapons drawn
 // as the Kex engine does: WeaponScaleX and WeaponScaleY 1 (a 320 x 240
 // screen), YAdjust -40 and DONTBOB (these functions move the weapon).
 // The Kex engine never stops a sound to start another one from the same
@@ -509,7 +517,15 @@ class Doom64MobjExplode : Thinker
 // - A_D64PlasmaAnimate: the flash layer (the coil) at the next of its three
 //   frames (D64PlasmaAnimPic), its loop running on by itself;
 // - A_D64FireBFG: 40 cells (the weapon's AmmoUse) and the missile from 32 units
-//   up, 30 ahead, without recoil.
+//   up, 30 ahead, without recoil;
+// - A_D64FireLaser: the Unmaker; artifacts holds the demon artifacts of the
+//   player (bits 1, 2, 4). With none, one laser; with one, one laser and a
+//   5-tic frame; with two, two lasers 2 degrees apart from 1 degree to the
+//   left, a 4-tic frame; with three, three lasers (1 to 4) x 3 degrees apart
+//   by the refire count; the angle only moves on after a laser that hit no
+//   thing. One cell a laser; the cells of the last shot are those needed to
+//   fire (AmmoUse), and one more to be chosen when out of ammo. Then the sound,
+//   the attack frame of the player and the flash.
 //
 //===========================================================================
 
@@ -837,5 +853,51 @@ extend class Weapon
 		}
 		player.ReadyWeapon.DepleteAmmo(player.ReadyWeapon.bAltFire, false);
 		D64SpawnPlayerMissile(missiletype, 32, 30);
+	}
+
+	action void A_D64FireLaser(int artifacts = 0, class<Actor> markertype = null, class<Actor> pufftype = null, sound firesound = "")
+	{
+		if (player == null || player.ReadyWeapon == null)
+		{
+			return;
+		}
+		let weap = player.ReadyWeapon;
+		let psp = player.GetPSprite(PSP_WEAPON);
+		int count = ((artifacts & 3) != 0) + ((artifacts & 3) == 3) + ((artifacts & 4) != 0);
+		int lasers = 1;
+		double an = angle;
+		double spread = 0;
+		double bam = 360. / 4294967296.;
+		if (count == 1)
+		{
+			if (psp != null) psp.Tics = 5;
+		}
+		else if (count == 2)
+		{
+			if (psp != null) psp.Tics = 4;
+			lasers = 2;
+			spread = 0x16C0000 * bam;
+			an -= 0xB60000 * bam;
+		}
+		else if (count == 3)
+		{
+			if (psp != null) psp.Tics = 4;
+			lasers = 3;
+			spread = ((player.refire & 3) + 1) * 0x2220000 * bam;
+			an -= spread;
+		}
+		weap.AmmoUse1 = lasers;
+		weap.MinSelAmmo1 = lasers + 1;
+		for (int i = 0; i < lasers; i++)
+		{
+			weap.DepleteAmmo(weap.bAltFire, false, 1, true);
+			if (!D64FireLaser(an, markertype, pufftype))
+			{
+				an += spread;
+			}
+		}
+		A_StartSound(firesound, CHAN_WEAPON, CHANF_OVERLAP);
+		player.mo.PlayAttacking2();
+		A_D64SetFlash(null, 255);
 	}
 }

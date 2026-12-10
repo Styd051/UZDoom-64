@@ -56,6 +56,7 @@
 #include "vm.h"
 
 #include "d64_mobj.h"
+#include "d64_laser.h"
 
 //==========================================================================
 //
@@ -781,9 +782,14 @@ static bool D64_BlankSide(FLevelLocals *Level, const line_t *line)
 
 static constexpr double D64_NOSLOPE = DBL_MAX;
 
-static AActor *D64_LineAttack(AActor *shooter, DAngle angle, double range, int damage, PClassActor *pufftype, double slope = D64_NOSLOPE)
+// laserend, when given, makes the shot that of the Unmaker (Kex 140179640 with the range 4096): no
+// puff and no blood, and laserend gets where it stopped (10 units before the thing hit, 4 before
+// the wall, under a sky too), or keeps the shooter's position (its feet) when it hit nothing or
+// went over a sky ceiling.
+static AActor *D64_LineAttack(AActor *shooter, DAngle angle, double range, int damage, PClassActor *pufftype, double slope = D64_NOSLOPE, DVector3 *laserend = nullptr)
 {
 	FLevelLocals *Level = shooter->Level;
+	if (laserend != nullptr) *laserend = shooter->Pos();
 	const double shootz = shooter->Z() + shooter->Height / 2 + 12;
 	double topslope = 0.75, bottomslope = -0.75;
 	if (slope != D64_NOSLOPE)
@@ -832,14 +838,23 @@ static AActor *D64_LineAttack(AActor *shooter, DAngle angle, double range, int d
 			// the shot stops on this line
 			const double frac = in->frac - 4 / range;
 			const DVector3 pos(start + move * frac, shootz + aimslope * frac * range);
-			if (D64_BlankSide(Level, li))
+			if (D64_BlankSide(Level, li) && laserend == nullptr)
 			{
 				return nullptr;
 			}
 			if (front->GetTexture(sector_t::ceiling) == skyflatnum)
 			{
 				if (pos.Z > front->ceilingplane.ZatPoint(pos.XY())) return nullptr;
-				if (back != nullptr && back->GetTexture(sector_t::ceiling) == skyflatnum) return nullptr;
+				if (back != nullptr && back->GetTexture(sector_t::ceiling) == skyflatnum)
+				{
+					if (laserend != nullptr) *laserend = pos;
+					return nullptr;
+				}
+			}
+			if (laserend != nullptr)
+			{
+				*laserend = pos;
+				return nullptr;
 			}
 			D64_SpawnPuff(shooter, pufftype, pos, range);
 			return nullptr;
@@ -865,7 +880,11 @@ static AActor *D64_LineAttack(AActor *shooter, DAngle angle, double range, int d
 
 		const double frac = in->frac - 10 / range;
 		const DVector3 pos(start + move * frac, shootz + (thingtopslope + thingbottomslope) / 2 * frac * range);
-		if (th->flags & MF_NOBLOOD)
+		if (laserend != nullptr)
+		{
+			*laserend = pos;
+		}
+		else if (th->flags & MF_NOBLOOD)
 		{
 			D64_SpawnPuff(shooter, pufftype, pos, range);
 		}
@@ -1259,6 +1278,40 @@ DEFINE_ACTION_FUNCTION(AActor, A_D64BFGSpray)
 	}
 	self->Alpha = (int(round(self->Alpha * 255)) * 3 / 4) / 255.;
 	return 0;
+}
+
+//==========================================================================
+//
+// D64FireLaser
+//
+// One laser of the Unmaker, as the Kex engine's A_FireLaser (140168b00) fires
+// each of them: it aims from 40 units above the shooter's feet, up to 4096
+// units (D64_AimLineAttack: the slope to the thing found, else 0); then the
+// shot of the Kex engine at that slope, from 12 units above the middle of the
+// shooter, with (1 to 8) x 10 damage, without puff or blood (D64_LineAttack's
+// laser mode); then the laser from 30 units ahead of the shooter (along its
+// own angle), 40 units up, to where the shot stopped (D64_SpawnLaser).
+// Returns true if the shot hit a thing.
+//
+//==========================================================================
+
+static FRandom pr_d64laser("D64FireLaser");
+
+DEFINE_ACTION_FUNCTION(AActor, D64FireLaser)
+{
+	PARAM_SELF_PROLOGUE(AActor);
+	PARAM_ANGLE(angle);
+	PARAM_CLASS(markertype, AActor);
+	PARAM_CLASS(pufftype, AActor);
+
+	AActor *target;
+	const double slope = D64_AimLineAttack(self, angle, 4096, &target, 40);
+	const int damage = ((pr_d64laser() & 7) + 1) * 10;
+	DVector3 end;
+	AActor *hit = D64_LineAttack(self, angle, 4096, damage, nullptr, slope, &end);
+	const DVector3 start = self->Pos() + DVector3(self->Angles.Yaw.ToVector(30), 40);
+	D64_SpawnLaser(self, start, end, angle, slope, markertype, pufftype);
+	ACTION_RETURN_BOOL(hit != nullptr);
 }
 
 static int d64_plasmaanimpic;

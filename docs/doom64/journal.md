@@ -2887,3 +2887,56 @@ tableau) :
   - sélecteur ;
   - aucune collision de noms fatale (les 5 nouveaux noms ne sont dans aucun mod connu).
 - Test de l'utilisateur : validé (« Test OK », 10/12/2026).
+
+### Étape 3.14c — Unmaker, artefacts et laser (10/12/2026)
+
+**Vérifié dans les six sources** (notes Kex, « Armes du joueur, cinquième partie : l'Unmaker et son
+laser », avec le tableau) :
+- **Kex** : états 791 à 796, `A_FireLaser` `140168b00` (appel de `P_LineAttack` relu en octets), mode
+  laser du tir `140179640` / `1401799d0`, découpe `140167ba0`, réflexion `kexDoomThinkerLaser`
+  `140168a70`, dessin `14018e8d0` (appelé par `14018fe90` pour le drapeau `0x10000000`), table des
+  noms de sprites `1404af100` (le n° 127 est `BOLT`), types 24 et 28.
+- **RE** : mêmes lasers et même découpe ; dégâts après la visée, fin du laser tirée de la visée (ou
+  2048), bande horizontale sans texture.
+- **Doom64EX** : comme Kex pour le tir (`P_LineAttack`, fin du laser où le tir s'arrête), `BOLT`
+  dessiné à plat.
+- **DZDoom** (idées) : `A_FireLaser` de GEC avec des marqueurs ; **CE** et **Unseen Evil** (indicatif) :
+  leurs propres lasers.
+
+**Ce qui a changé**
+- **`d64_laser.cpp`** (nouveau) : réflexion `DDoom64Laser` (morceaux en virgule fixe 16.16, + 64 par
+  tic, début + 32, sauvegardée), découpe par les nœuds BSP **d'UZDoom** (il reconstruit ceux des
+  cartes : les coupes diffèrent de celles de Kex, qui garde les nœuds de la carte), marqueurs au
+  milieu des morceaux, fondu du bout (− 24) par `A_D64Fade`.
+- **`d64_enemy.cpp`** : natif `D64FireLaser` (un laser) ; `D64_LineAttack` gagne le mode laser.
+- **Rendu** (`hw_sprites.cpp`) : un objet `D64RENDERLASER` (nouveau drapeau) est dessiné comme son
+  morceau de laser, une bande `BOLT` face à la caméra, de 0 à 1,4 unité de la ligne, comme Kex.
+- **`doom64shared.zs`** : `A_D64FireLaser` (`Weapon` : artefacts, images de 5 ou 4 tics, angles, coût
+  et seuil de choix qui suivent le dernier tir, son, image du joueur, éclair).
+- **`doom64weapons.zs`** : `Doom64Unmaker` (84), `Doom64LaserMarker`, `Doom64LaserPuff` ; emplacement 8 ;
+  son 79.
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement (seuls ceux de CMake pour les bibliothèques tierces, à la
+  reconfiguration due au nouveau fichier).
+- Mini-mod de test (scratchpad), `-rngseed 7`, MAP01 :
+  - **sans artefact** : 1 cellule, image de 8 tics, éclair B affiché 2 tics ; le Baron touché perd 40,
+    sans sang ; laser de 30 unités devant le joueur à 10 unités avant le Baron, 8 morceaux (un
+    marqueur chacun) qui disparaissent un par tic, puis le bout s'efface (255, 231, 207…) ;
+  - **1 artefact** : image de 5 tics ; **2 artefacts** : 2 lasers, 4 tics ; le premier touche, donc le
+    second part au même angle (− 1°) ; **3 artefacts**, touche tenue : 3 lasers toutes les 4 tics,
+    écarts de 3°, 6° puis 9° (répétition 0, 1, 2), 3 cellules par tir ;
+  - **choix automatique** : 1 cellule → poing, 2 → Unmaker ; **ramassage** : 40 cellules ;
+  - **captures** : le laser rouge fin de l'arme à la cible ; vu de côté, trois traits fins.
+- Une erreur ZScript de mon code (`const` dans une fonction) a ouvert la fenêtre d'erreur chez
+  l'utilisateur pendant un de mes lancements ; corrigée, et la vérification en mode batch lit
+  désormais son journal au lieu de relancer le moteur en fenêtre.
+- 40 cartes ; 61 cartes de DOOM64RR ; 4 cartes jouées 900 tics sans erreur.
+- Non-régression (le dessin des sprites a changé, donc captures regardées une à une) :
+  - les 5 jeux pendant 300 tics, plus Doom II avec `-fast` : Strife identique ; ailleurs seuls des
+    monstres, la tête de la barre d'état, le garde de SVE et la classe tirée au hasard dans Hexen
+    changent ; tous les sprites sont dessinés comme avant ;
+  - DOOM 64 CE et Unseen Evil (captures identiques) ;
+  - sélecteur ;
+  - aucune collision de noms fatale (les 3 nouveaux noms ne sont dans aucun mod connu).
+- Test de l'utilisateur : validé (« Test OK », 10/12/2026).

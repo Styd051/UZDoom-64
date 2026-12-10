@@ -64,6 +64,7 @@ class Doom64Player : DoomPlayer
 		Player.WeaponSlot 5, "Doom64RocketLauncher";
 		Player.WeaponSlot 6, "Doom64PlasmaRifle";
 		Player.WeaponSlot 7, "Doom64BFG9000";
+		Player.WeaponSlot 8, "Doom64Unmaker";
 	}
 
 	States

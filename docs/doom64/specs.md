@@ -600,6 +600,12 @@ Specials de secteur présents dans les cartes Kex : 1, 2, 3, 8, 9, 11, 13, 17, 1
   de 40 cellules ; boule de vitesse 40, dégâts 100 à 800 ; à l'explosion : flash vert (0, n, 0) de
   n = 100 puis − 6 par tic pour le joueur qui a tiré, opacité 170 puis × 3/4 trois fois, 40 rayons
   sur 90° depuis le tireur (15 à 120 chacun, petite explosion au milieu de la cible).
+- **Unmaker** [Ghidra] (étape 3.14c, 84) : selon les artefacts (0, 1, 2, 3) : 1, 1, 2 ou 3 lasers,
+  un tir toutes les 8, 5, 4 ou 4 tics touche tenue ; deux lasers à − 1° et + 1°, trois écartés de
+  3° à 12° selon la répétition ; l'angle n'avance qu'après un laser qui n'a rien touché ; 1 cellule
+  par laser, 10 à 80 de dégâts sans sang ; le laser (une bande rouge `BOLT` de 1,4 unité face à la
+  caméra) va de 30 unités devant le joueur, 40 de haut, jusqu'où le tir s'arrête, et disparaît par
+  morceaux (découpés selon les nœuds BSP) en partant du joueur ; son bout s'efface ensuite.
 - Ramassage [Ghidra] : messages `$p_got_*` de `Doom64.kpf` ; clés déjà possédées ramassées sans
   message ; munitions × 2 en difficultés 0 et 4. Mêmes quantités que Doom, sauf les bonus de santé
   et d'armure (+2, Doom +1) ; message du medikit selon la santé d'avant (sous 25) ; sons 24 (objets)
