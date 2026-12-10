@@ -913,6 +913,41 @@ nouvelle action tout de suite, sans enchaîner les états à 0 tic. Le joueur fa
 | Bobine du plasma | B, C, D en boucle, départ par un compteur du jeu | idem (`pls_animpic`) | idem | inventaire `PLS_AnimPic` | ses images | ses images |
 | Bourdonnement | son 80 en boucle de 3426 à 47360, coupé quand une autre arme sort | coupé par `A_Lower` | coupé par `A_Lower` | `A_PlaySound` en boucle (son entier) | `CHANF_LOOPING` | `CHANF_LOOP` |
 
+### Armes du joueur, quatrième partie : le BFG (vérifié à l'étape 3.14b)
+- **États** (781 à 790, identiques à RE) : A 20 `A_BFGsound` (`140167b20` : son 4), B 10
+  `A_GunFlash` (le BFG garde son éclair opaque), B 10 `A_FireBFG`, B 20 `A_ReFire` ; éclair C 8, D 5,
+  E 3 en pleine lumière. Touche tenue : un tir toutes les 40 tics.
+- **`A_FireBFG`** (`140167030`, décodée à la main) : 40 cellules (`add [munition], -40`), puis
+  `P_SpawnPlayerMissile` du type 27 (z + 32, 30 devant) ; ni recul ni état du joueur.
+- **Boule** (type 27) : `BFS1` A / B 2 en pleine lumière ; rayon 13, taille 8, vitesse 40 (aussi avec
+  `-fast`, qui n'accélère que les boules de l'Imp, du Baron, du Hell Knight et du Cacodemon), dégâts
+  100, son de mort 11 (0,557) ; mort : C 8 `A_BFGFlash`, D 6 opacité × 3/4 (`14015ca30`), E 3
+  `A_BFGSpray`, F 3 × 3/4, G 2, H 2.
+- **`A_BFGFlash`** (`1401677f0`, décodée à la main) : sans tireur, rien ; si le tireur est un joueur,
+  son `bfgcount` (`+ 0x110`) passe à 100 ; opacité de la boule 170. RE : `players[0].bfgcount`.
+- **`A_BFGSpray`** (`140167820`, comme RE) : 40 visées depuis le tireur (z + moitié + 12, fenêtre
+  ± 0,75, portée 1024 + 1/65536), de l'angle de la boule − 45° par pas de `0x1999999` (2,25°) ; chaque
+  chose trouvée : objet de type 46 au milieu de sa hauteur, puis dégâts du tireur (infligés et causés)
+  `15 + Σ (15 tirages & 7)` (15 à 120) ; enfin opacité de la boule × 3/4.
+- **Type 46** (`MT_BFGSPREAD`) : `BFE2` A 4, B 3 (× 3/4), C à F 2, en pleine lumière ; rayon 20,
+  taille 16, ne tombe pas.
+- **Flash vert** (`140197240`) : juste après celui de l'invulnérabilité, si `bfgcount` n'est pas nul,
+  couleur (0, `bfgcount`, 0) ; `bfgcount` − 6 par tic, vivant (`1401806e0`) ou mort (`140180510`),
+  borné à 0 (RE `p_user.c` aussi).
+- **`P_CheckAmmo`** : le BFG n'est choisi seul qu'avec plus de 40 cellules.
+- **UZDoom-64** (étape 3.14b) : `A_D64FireBFG` (`Weapon`), `A_D64BFGFlash` et natif `A_D64BFGSpray`
+  (`Actor`), compteur par `PlayerPawn.D64SetBFGCount` / `D64GetBFGCount` (gardé par `Doom64Player`,
+  lu par `D64FlashColor`) ; `Doom64BFG9000` (`MinSelectionAmmo1 41`), `Doom64BFGBall`,
+  `Doom64BFGExtra` ; type de dégâts `BFGSplash` d'UZDoom pour les rayons (messages de mort).
+
+| Point | Kex | DOOM64-RE | Doom64EX | DZDoom (idées) | DOOM 64 CE (indicatif) | Unseen Evil (indicatif) |
+|---|---|---|---|---|---|---|
+| Tir | son, éclair 20 tics plus tard, boule 10 tics après, 40 cellules | idem | idem | `A_FireCustomMissile` | le sien | `A_FireBFG` de Doom |
+| Boule | vitesse 40, dégâts 100, aussi avec `-fast` | idem | idem | `FastSpeed 80` | la sienne | celle de Doom |
+| Flash vert | (0, `bfgcount`, 0), 100 puis − 6 par tic, au joueur qui a tiré | idem, au joueur 0 | au joueur qui a tiré | `A_BFGFlash("00 ff 00", 100)` | un bonus `D64BFGFlash` | selon la distance |
+| Opacité de la boule à l'explosion | 170, puis × 3/4 trois fois | idem | idem | — | 0,8 puis 0,67 | `A_FadeAlpha` |
+| Rayons | 40 sur 90° depuis le tireur, 15 à 120, objet 46 | idem | idem | `A_BFGSpray` de GZDoom | celui de GZDoom | celui de GZDoom |
+
 ### Ramassage (`14015de30`) : messages de `Doom64.kpf`
 - `$p_got_armor` (100, type 1, si < 100), `$p_got_megaarmor` (200, type 2), `$p_got_health_bonus`
   / `$p_got_armor_bonus` (+2, plafond 200), clés `$p_got_keycard_*` / `$p_got_skull_*` (message

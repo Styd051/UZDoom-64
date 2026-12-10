@@ -595,6 +595,11 @@ Specials de secteur présents dans les cartes Kex : 1, 2, 3, 8, 9, 11, 13, 17, 1
   - fusil à plasma (2004) : une boule toutes les 4 tics (vitesse 40, dégâts 5 à 40), sans recul ; la
     bobine B, C, D tourne en boucle sur le calque de l'éclair ; bourdonnement (son 80) en boucle
     de l'échantillon 3426 à 47360 tant qu'aucune autre arme ne sort.
+- **BFG** [Ghidra] (étape 3.14b, 2006) : son, éclair opaque 20 tics plus tard, boule 10 tics après
+  (40 cellules, z + 32, 30 devant), un tir toutes les 40 tics touche tenue ; choisi seul avec plus
+  de 40 cellules ; boule de vitesse 40, dégâts 100 à 800 ; à l'explosion : flash vert (0, n, 0) de
+  n = 100 puis − 6 par tic pour le joueur qui a tiré, opacité 170 puis × 3/4 trois fois, 40 rayons
+  sur 90° depuis le tireur (15 à 120 chacun, petite explosion au milieu de la cible).
 - Ramassage [Ghidra] : messages `$p_got_*` de `Doom64.kpf` ; clés déjà possédées ramassées sans
   message ; munitions × 2 en difficultés 0 et 4. Mêmes quantités que Doom, sauf les bonus de santé
   et d'armure (+2, Doom +1) ; message du medikit selon la santé d'avant (sous 25) ; sons 24 (objets)

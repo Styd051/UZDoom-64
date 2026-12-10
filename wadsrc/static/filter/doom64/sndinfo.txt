@@ -238,6 +238,11 @@ $volume	doom64/weapons/plasmax	0.823
 doom64/weapons/plasmahum	SFX_112		// 80, hum of the plasma rifle
 $volume	doom64/weapons/plasmahum	0.184
 
+// Weapons (step 3.14b): the BFG.
+doom64/weapons/bfgf			SFX_036		// 4, the BFG charging (A_BFGsound)
+doom64/weapons/bfgx			SFX_043		// 11, explosion of the ball
+$volume	doom64/weapons/bfgx	0.557
+
 //===========================================================================
 //
 // Pickups (14015de30): Kex sound 24 for the items, the keys and the backpack,

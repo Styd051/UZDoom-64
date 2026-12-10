@@ -1213,6 +1213,54 @@ DEFINE_ACTION_FUNCTION(AActor, D64SpawnPlayerMissile)
 	ACTION_RETURN_OBJECT(D64_SpawnPlayerMissile(self, type, height, offset));
 }
 
+//==========================================================================
+//
+// A_D64BFGSpray
+//
+// A_BFGSpray of the Kex engine (140167820, as DOOM64-RE): 40 aims from the
+// missile's target (the one who fired it), from 45 degrees to the left of the
+// missile's angle, 2.25 degrees apart, up to 1024 units (D64_AimLineAttack);
+// each thing found gets a spraytype at the middle of its height and
+// 15 + (15 draws of 0 to 7) damage from the shooter. Then the missile keeps
+// 3/4 of its opacity.
+//
+//==========================================================================
+
+static FRandom pr_d64bfgspray("D64BFGSpray");
+
+DEFINE_ACTION_FUNCTION(AActor, A_D64BFGSpray)
+{
+	PARAM_SELF_PROLOGUE(AActor);
+	PARAM_CLASS(spraytype, AActor);
+
+	AActor *shooter = self->target;
+	if (shooter != nullptr)
+	{
+		const uint32_t first = self->Angles.Yaw.BAMs() - 0x20000000u;
+		for (unsigned i = 0; i < 40; i++)
+		{
+			AActor *hit;
+			D64_AimLineAttack(shooter, DAngle::fromBam(first + i * 0x1999999u), 1024, &hit);
+			if (hit == nullptr)
+			{
+				continue;
+			}
+			if (spraytype != nullptr)
+			{
+				Spawn(self->Level, spraytype, hit->PosPlusZ(hit->Height / 2), ALLOW_REPLACE);
+			}
+			int damage = 15;
+			for (int j = 0; j < 15; j++)
+			{
+				damage += pr_d64bfgspray() & 7;
+			}
+			P_DamageMobj(hit, shooter, shooter, damage, NAME_BFGSplash);
+		}
+	}
+	self->Alpha = (int(round(self->Alpha * 255)) * 3 / 4) / 255.;
+	return 0;
+}
+
 static int d64_plasmaanimpic;
 
 DEFINE_ACTION_FUNCTION(AActor, D64PlasmaAnimPic)

@@ -2845,3 +2845,45 @@ Les états 761 à 796 et la table des armes 6 à 9 sont ceux de RE. Découpage :
   - sélecteur ;
   - aucune collision de noms fatale (les 5 nouveaux noms ne sont dans aucun mod connu).
 - Test de l'utilisateur : validé (« Test OK », 10/12/2026).
+
+### Étape 3.14b — BFG (10/12/2026)
+
+**Vérifié dans les six sources** (notes Kex, « Armes du joueur, quatrième partie : le BFG », avec le
+tableau) :
+- **Kex** : états 781 à 790, `A_BFGsound` `140167b20`, `A_BFGSpray` `140167820`, flash
+  `140197240`, baisse du compteur dans `1401806e0` et `140180510`, table des objets (types 27 et 46),
+  sons ; décodées à la main : `A_FireBFG` `140167030` (40 cellules, type 27), `A_BFGFlash`
+  `1401677f0` (compteur du tireur à 100, opacité 170).
+- **RE** : mêmes fonctions, flash donné au joueur 0.
+- **Doom64EX** : comme Kex (flash au joueur qui a tiré).
+- **DZDoom** (idées) : armes de GZDoom, boule plus rapide avec `-fast` (pas dans Kex).
+- **CE** (indicatif) : ses propres fonctions et un bonus `D64BFGFlash` ; **Unseen Evil** : armes de
+  Doom, flash selon la distance.
+
+**Ce qui a changé**
+- **Natif** (`d64_enemy.cpp`) : `A_D64BFGSpray`, les 40 visées de Kex depuis le tireur.
+- **`doom64shared.zs`** : `A_D64FireBFG` (`Weapon`), `A_D64BFGFlash` (`Actor`), compteur du vert par
+  `PlayerPawn.D64SetBFGCount` / `D64GetBFGCount`, lu par `D64FlashColor` (0, n, 0).
+- **`doom64weapons.zs`** : `Doom64BFG9000` (2006, `MinSelectionAmmo1 41`), `Doom64BFGBall`,
+  `Doom64BFGExtra` ; **joueur** : compteur − 6 par tic, emplacement 7 ; sons 4 et 11.
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement.
+- Mini-mod de test (scratchpad), `-rngseed 7`, MAP01 :
+  - **tir** : son au tic 42, éclair opaque au tic 62 (C affiché 7 tics sur 8), boule au tic 72,
+    40 cellules ;
+  - **explosion sur un Baron** : coup direct de 100, compteur vert 100 puis 94, 88… (couleur
+    (0, 94, 0)), opacité de la boule 170, 127 puis 95 ; **rayons** : 20 des 40 touchent (9 sur le
+    Baron du milieu, 5 sur chacun des deux autres, 1 sur un tonneau), de 54 à 88 chacun, infligés
+    par le joueur, type `BFGSplash`, petite explosion au milieu de chaque cible ;
+  - **choix automatique** sans balles : 40 cellules → poing, 41 → BFG ;
+  - **ramassage** : 40 cellules et son message ; capture du vert à l'explosion contre un mur.
+- 40 cartes ; 61 cartes de DOOM64RR ; 4 cartes jouées 900 tics sans erreur.
+- Non-régression :
+  - les 5 jeux pendant 300 tics, plus Doom II avec `-fast` : captures comparées à la 3.14a,
+    seuls des monstres (dont le garde de Strife et de SVE qui marche) et la tête de la barre d'état
+    changent (hasard), jamais l'arme ;
+  - DOOM 64 CE et Unseen Evil (captures identiques) ;
+  - sélecteur ;
+  - aucune collision de noms fatale (les 5 nouveaux noms ne sont dans aucun mod connu).
+- Test de l'utilisateur : validé (« Test OK », 10/12/2026).

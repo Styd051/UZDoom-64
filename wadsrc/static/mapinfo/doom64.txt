@@ -44,7 +44,7 @@ gameinfo
 	weaponslot = 4, "Doom64Chaingun"
 	weaponslot = 5, "Doom64RocketLauncher"
 	weaponslot = 6, "Doom64PlasmaRifle"
-	weaponslot = 7, "BFG9000"
+	weaponslot = 7, "Doom64BFG9000"
 	dimcolor = "30 26 00"
 	dimamount = 0.5
 	bluramount = 0.0
@@ -246,7 +246,7 @@ DoomEdNums
 	2003 = Doom64RocketLauncher
 	2004 = Doom64PlasmaRifle
 	2005 = Doom64Chainsaw
-	2006 = BFG9000
+	2006 = Doom64BFG9000
 
 	// Decorations
 	24 = Doom64CrushedGibs		// crushed gibs

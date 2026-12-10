@@ -33,6 +33,12 @@ extend class PlayerPawn
 	// others ignore it.
 	virtual void D64SetRecoilPitch(int recoil) {}
 
+	// Green screen flash of the BFG in the Kex engine (player bfgcount): set to
+	// 100 by the ball's A_D64BFGFlash, 6 less every tic. A player class that shows
+	// it keeps the count (Doom64Player); the others ignore it.
+	virtual void D64SetBFGCount(int count) {}
+	virtual clearscope int D64GetBFGCount() { return 0; }
+
 	// True while the invulnerability's grey flash is shown: its counter above 61,
 	// or with bit 8 during the last 61 tics. The Kex engine then also leaves out
 	// its display brightness (14018a490), so the view is the scene plus the grey,
@@ -48,7 +54,7 @@ extend class PlayerPawn
 	// players with D64PHYSICS instead of UZDoom's pickup and pain blends
 	// (D64_DrawFlash, src/playsim/doom64/d64_colors.cpp). The first that applies:
 	// - invulnerability: grey 128, blinking every 8 tics during the last 61;
-	// - BFG: green (step 3.14);
+	// - BFG: green, its count (D64GetBFGCount);
 	// - damage (twice the damage taken, at most 100, down by 1 per tic) or
 	//   berserk (Inventory.D64RedFlash, at most 32): red, the greater of the two;
 	// - radiation suit: (0, 32, 4), blinking like the invulnerability;
@@ -62,6 +68,11 @@ extend class PlayerPawn
 		if (D64InvulnerabilityFlash())
 		{
 			return Color(255, 128, 128, 128);
+		}
+		int bfg = D64GetBFGCount();
+		if (bfg > 0)
+		{
+			return Color(255, 0, bfg & 255, 0);
 		}
 		int red = min(player.damagecount, 160);
 		int berserk = 0;
@@ -142,6 +153,27 @@ extend class Actor
 	// of the plasma rifle's coil: 0, 1, 2, 0..., one counter for the whole game.
 	native Actor D64SpawnPlayerMissile(class<Actor> type, double height = 32, double offset = 0);
 	native static int D64PlasmaAnimPic();
+
+	// The BFG ball of the Kex engine:
+	// - A_D64BFGFlash (A_BFGFlash 1401677f0): the green screen flash of the
+	//   player who fired it (count 100) and the opacity 170 of 255;
+	// - A_D64BFGSpray (140167820, d64_enemy.cpp): 40 aims from the one who fired
+	//   it, from 45 degrees left of its angle, 2.25 degrees apart, up to 1024
+	//   units; each thing found gets a spraytype at the middle of its height and
+	//   15 to 120 damage; then the ball keeps 3/4 of its opacity.
+	void A_D64BFGFlash()
+	{
+		if (target == null)
+		{
+			return;
+		}
+		if (target.player != null && target.player.mo != null)
+		{
+			target.player.mo.D64SetBFGCount(100);
+		}
+		Alpha = 170 / 255.;
+	}
+	native void A_D64BFGSpray(class<Actor> spraytype = "BFGExtra");
 
 	// Attacks of the Kex engine:
 	// - A_D64MeleeAttack: turns to the target; in melee range (seen, under 80
@@ -435,8 +467,9 @@ class Doom64MobjExplode : Thinker
 // 140166ba0, A_Saw 140166cb0, A_ChainSawReady 140166e40, P_BulletSlope
 // 140167180, P_GunShot 140167200, A_FirePistol 140167290, A_FireShotgun
 // 140167350, A_FireShotgun2 1401674b0, A_FireCGun 140167680, A_FireMissile
-// 140166f60, A_PlasmaAnimate 140167060, A_FirePlasma 1401670a0,
-// P_SpawnPlayerMissile 140163c20, the drawing of the weapon 140191220; docs/doom64/kex/kex-notes.md, "Armes"). For weapons drawn
+// 140166f60, A_PlasmaAnimate 140167060, A_FirePlasma 1401670a0, A_FireBFG
+// 140167030, P_SpawnPlayerMissile 140163c20, the drawing of the weapon
+// 140191220; docs/doom64/kex/kex-notes.md, "Armes"). For weapons drawn
 // as the Kex engine does: WeaponScaleX and WeaponScaleY 1 (a 320 x 240
 // screen), YAdjust -40 and DONTBOB (these functions move the weapon).
 // The Kex engine never stops a sound to start another one from the same
@@ -474,7 +507,9 @@ class Doom64MobjExplode : Thinker
 // - A_D64FirePlasma: one ammo, no flash, and the missile from 32 units up,
 //   40 ahead;
 // - A_D64PlasmaAnimate: the flash layer (the coil) at the next of its three
-//   frames (D64PlasmaAnimPic), its loop running on by itself.
+//   frames (D64PlasmaAnimPic), its loop running on by itself;
+// - A_D64FireBFG: 40 cells (the weapon's AmmoUse) and the missile from 32 units
+//   up, 30 ahead, without recoil.
 //
 //===========================================================================
 
@@ -792,5 +827,15 @@ extend class Weapon
 	action void A_D64PlasmaAnimate(statelabel flashlabel = null)
 	{
 		A_D64SetFlash(flashlabel, 255, D64PlasmaAnimPic());
+	}
+
+	action void A_D64FireBFG(class<Actor> missiletype = "BFGBall")
+	{
+		if (player == null || player.ReadyWeapon == null)
+		{
+			return;
+		}
+		player.ReadyWeapon.DepleteAmmo(player.ReadyWeapon.bAltFire, false);
+		D64SpawnPlayerMissile(missiletype, 32, 30);
 	}
 }

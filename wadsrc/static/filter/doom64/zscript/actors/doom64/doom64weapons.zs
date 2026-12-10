@@ -2,8 +2,8 @@
 ** doom64weapons.zs
 **
 ** [UZDoom-64] DOOM 64 weapons: the fist, the chainsaw, the pistol, the
-** shotgun, the super shotgun, the chaingun, the rocket launcher and the
-** plasma rifle.
+** shotgun, the super shotgun, the chaingun, the rocket launcher, the plasma
+** rifle and the BFG.
 **
 **---------------------------------------------------------------------------
 **
@@ -442,6 +442,108 @@ class Doom64PlasmaBall : Doom64Missile
 	Death:
 		PLSS C 2 Bright { Alpha = (int(round(Alpha * 255)) * 3 >> 2) / 255.; }
 		PLSS DEFGH 2 Bright;
+		Stop;
+	}
+}
+
+// 2006, weapon 8 of the Kex engine (wp_bfg): its sound (Kex 4, A_BFGsound),
+// 20 tics later its flash (A_GunFlash, which leaves the BFG's opaque), 10 tics
+// later 40 cells for one ball (Doom64BFGBall) from 32 units up and 30 ahead,
+// without recoil; 20 more tics before it may fire again. Chosen alone, when out
+// of ammo, only with more than 40 cells (P_CheckAmmo).
+class Doom64BFG9000 : Doom64Weapon
+{
+	Default
+	{
+		Weapon.SelectionOrder 2800;
+		Weapon.SlotNumber 7;
+		Weapon.AmmoUse 40;
+		Weapon.AmmoGive 40;
+		Weapon.AmmoType "Cell";
+		Weapon.MinSelectionAmmo1 41;
+		Inventory.PickupMessage "$p_got_bfg";
+		Obituary "$OB_MPBFG_BOOM";
+		Tag "$TAG_BFG9000";
+	}
+	States
+	{
+	Ready:
+		BFGG A 1 A_D64WeaponReady;
+		Loop;
+	Deselect:
+		BFGG A 1 A_D64Lower;
+		Loop;
+	Select:
+		BFGG A 1 A_D64Raise;
+		Loop;
+	Fire:
+		BFGG A 20 A_StartSound("doom64/weapons/bfgf", CHAN_WEAPON, CHANF_OVERLAP);
+		BFGG B 10 A_D64GunFlash(null, 255);
+		BFGG B 10 A_D64FireBFG("Doom64BFGBall");
+		BFGG B 20 A_D64ReFire;
+		Goto Ready;
+	Flash:
+		BFGG C 8 Bright;
+		BFGG D 5 Bright;
+		BFGG E 3 Bright;
+		Stop;
+	Spawn:
+		BFUG A -1;
+		Stop;
+	}
+}
+
+// MT_PROJ_BFG: the BFG's ball, radius 13, height 8, speed 40 (also with
+// -fast), (1 to 8) x 100 damage; Kex sound 11 when it explodes. Its
+// explosion: the green screen flash of the player who fired it and opacity
+// 170 (A_D64BFGFlash), 3/4 of it (14015ca30), the 40 rays (A_D64BFGSpray,
+// which also takes a quarter off), a quarter off again, then two images.
+class Doom64BFGBall : Doom64Missile
+{
+	Default
+	{
+		Radius 13;
+		Height 8;
+		Speed 40;
+		Damage 100;
+		RenderStyle "Translucent";
+		Alpha 1;
+		DeathSound "doom64/weapons/bfgx";
+		Obituary "$OB_MPBFG_BOOM";
+	}
+	States
+	{
+	Spawn:
+		BFS1 AB 2 Bright;
+		Loop;
+	Death:
+		BFS1 C 8 Bright A_D64BFGFlash;
+		BFS1 D 6 Bright { Alpha = (int(round(Alpha * 255)) * 3 >> 2) / 255.; }
+		BFS1 E 3 Bright A_D64BFGSpray("Doom64BFGExtra");
+		BFS1 F 3 Bright { Alpha = (int(round(Alpha * 255)) * 3 >> 2) / 255.; }
+		BFS1 GH 2 Bright;
+		Stop;
+	}
+}
+
+// MT_BFGSPREAD: what each ray of the BFG leaves at the middle of the thing it
+// hit; its second image fades to 3/4 of its opacity (14015ca30).
+class Doom64BFGExtra : Doom64Decoration
+{
+	Default
+	{
+		Radius 20;
+		Height 16;
+		+NOBLOCKMAP
+		RenderStyle "Translucent";
+		Alpha 1;
+	}
+	States
+	{
+	Spawn:
+		BFE2 A 4 Bright;
+		BFE2 B 3 Bright { Alpha = (int(round(Alpha * 255)) * 3 >> 2) / 255.; }
+		BFE2 CDEF 2 Bright;
 		Stop;
 	}
 }

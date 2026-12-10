@@ -41,6 +41,8 @@ class Doom64Player : DoomPlayer
 	int D64RecoilPitch;
 	// Time of the last taunt while dead (counted from the death).
 	int D64MockTime;
+	// Green screen flash of the BFG (Kex bfgcount): 100, then 6 less every tic.
+	int D64BFGCount;
 
 	Default
 	{
@@ -61,7 +63,7 @@ class Doom64Player : DoomPlayer
 		Player.WeaponSlot 4, "Doom64Chaingun";
 		Player.WeaponSlot 5, "Doom64RocketLauncher";
 		Player.WeaponSlot 6, "Doom64PlasmaRifle";
-		Player.WeaponSlot 7, "BFG9000";
+		Player.WeaponSlot 7, "Doom64BFG9000";
 	}
 
 	States
@@ -102,6 +104,16 @@ class Doom64Player : DoomPlayer
 		D64RecoilPitch = recoil;
 	}
 
+	override void D64SetBFGCount(int count)
+	{
+		D64BFGCount = count;
+	}
+
+	override int D64GetBFGCount()
+	{
+		return D64BFGCount;
+	}
+
 	override void PlayerThink()
 	{
 		Super.PlayerThink();
@@ -117,6 +129,12 @@ class Doom64Player : DoomPlayer
 			D64RecoilPitch = (D64RecoilPitch * 3) >> 2;
 		}
 		A_SetViewPitch(-D64RecoilPitch * (360. / 4294967296.), SPF_INTERPOLATE);
+
+		// The green flash of the BFG, alive or dead (Kex 1401806e0, 140180510).
+		if (D64BFGCount > 0)
+		{
+			D64BFGCount = max(D64BFGCount - 6, 0);
+		}
 	}
 
 	//===========================================================================
