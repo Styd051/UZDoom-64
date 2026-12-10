@@ -888,19 +888,21 @@ static AActor *D64_LineAttack(AActor *shooter, DAngle angle, double range, int d
 //
 // Aim of the Kex engine (P_AimLineAttack 140179540, PTR_AimTraverse
 // 140179370, which are DOOM64-RE's): from 12 units above the middle of the
-// shooter, a vertical window of slope 0.75 above and below, narrowed by the
-// openings of the two-sided lines crossed; a one-sided line or a closed
-// opening stops it. Returns the slope to the middle of the visible part of the
-// first shootable thing inside it (stored in linetarget when given), or 0 if
-// there is none.
+// shooter (or zheight above its feet when given), a vertical window of slope
+// 0.75 above and below, narrowed by the openings of the two-sided lines
+// crossed; a one-sided line or a closed opening stops it (blockfrac, when
+// given, gets the fraction of the range where it stopped, else -1). Returns
+// the slope to the middle of the visible part of the first shootable thing
+// inside it (stored in linetarget when given), or 0 if there is none.
 //
 //==========================================================================
 
-static double D64_AimLineAttack(AActor *shooter, DAngle angle, double range, AActor **linetarget = nullptr)
+static double D64_AimLineAttack(AActor *shooter, DAngle angle, double range, AActor **linetarget = nullptr, double zheight = 0, double *blockfrac = nullptr)
 {
 	if (linetarget != nullptr) *linetarget = nullptr;
+	if (blockfrac != nullptr) *blockfrac = -1;
 	FLevelLocals *Level = shooter->Level;
-	const double shootz = shooter->Z() + shooter->Height / 2 + 12;
+	const double shootz = (zheight != 0) ? shooter->Z() + zheight : shooter->Z() + shooter->Height / 2 + 12;
 	double topslope = 0.75, bottomslope = -0.75;
 	const DVector2 start = shooter->Pos().XY();
 	const DVector2 move = angle.ToVector(range);
@@ -918,12 +920,14 @@ static double D64_AimLineAttack(AActor *shooter, DAngle angle, double range, AAc
 			const sector_t *back = li->backsector;
 			if (back == nullptr)
 			{
+				if (blockfrac != nullptr) *blockfrac = in->frac;
 				return 0;
 			}
 			FLineOpening open;
 			P_LineOpening(open, nullptr, li, it.InterceptPoint(in));
 			if (open.bottom >= open.top)
 			{
+				if (blockfrac != nullptr) *blockfrac = in->frac;
 				return 0;
 			}
 			if (dist > 0)	// a line under the shooter's centre does not narrow the window
@@ -939,6 +943,7 @@ static double D64_AimLineAttack(AActor *shooter, DAngle angle, double range, AAc
 			}
 			if (topslope <= bottomslope)
 			{
+				if (blockfrac != nullptr) *blockfrac = in->frac;
 				return 0;
 			}
 			continue;
@@ -1123,6 +1128,99 @@ DEFINE_ACTION_FUNCTION(AActor, D64LineAttack)
 	PARAM_BOOL(aimed);
 	PARAM_FLOAT(slope);
 	ACTION_RETURN_OBJECT(D64_LineAttack(self, angle, range, damage, pufftype, aimed ? slope : D64_NOSLOPE));
+}
+
+//==========================================================================
+//
+// D64SpawnPlayerMissile
+//
+// P_SpawnPlayerMissile of the Kex engine (140163c20, as DOOM64-RE; the Kex
+// engine picks height and offset by missile type: rocket 42 and 30, plasma
+// 32 and 40, BFG 32 and 30, others 32 and 0):
+// - it aims from height units above the shooter's feet, up to 1024 units, at
+//   its angle, then 5.625 degrees to the left, then to the right; with no
+//   target, at its angle without slope;
+// - the missile starts height units above the shooter's feet, plays its
+//   SeeSound from itself, and flies at its speed along the angle and slope;
+// - if the last aim stopped at a wall within 50 units (0xC80 of the trace),
+//   or if the missile cannot move offset units ahead of the shooter, it
+//   explodes at once; what blocked it is not hurt (DOOM 64 missiles hurt at
+//   the end of the tic, P_ExplodeMissile does not).
+//
+// D64PlasmaAnimPic: the frame of the plasma rifle's coil that A_PlasmaAnimate
+// shows next (Kex 140167060: a counter of the whole game, 0, 1, 2, 0...).
+//
+//==========================================================================
+
+static AActor *D64_SpawnPlayerMissile(AActor *source, PClassActor *type, double height, double offset)
+{
+	if (type == nullptr)
+	{
+		return nullptr;
+	}
+	const DAngle facing = source->Angles.Yaw;
+	DAngle an = facing;
+	AActor *target;
+	double blockfrac;
+	double slope = D64_AimLineAttack(source, an, 1024, &target, height, &blockfrac);
+	if (target == nullptr)
+	{
+		an = facing + DAngle::fromBam(0x4000000u);
+		slope = D64_AimLineAttack(source, an, 1024, &target, height, &blockfrac);
+		if (target == nullptr)
+		{
+			an = facing - DAngle::fromBam(0x4000000u);
+			slope = D64_AimLineAttack(source, an, 1024, &target, height, &blockfrac);
+			if (target == nullptr)
+			{
+				an = facing;
+				slope = 0;
+			}
+		}
+	}
+
+	AActor *th = Spawn(source->Level, type, source->Pos() + DVector3(0, 0, height), ALLOW_REPLACE);
+	if (th == nullptr)
+	{
+		return nullptr;
+	}
+	if (th->SeeSound.isvalid())
+	{
+		S_Sound(th, CHAN_VOICE, 0, th->SeeSound, 1, ATTN_NORM);
+	}
+	th->target = source;
+	th->Angles.Yaw = an;
+	th->Vel = DVector3(an.ToVector(th->Speed), th->Speed * slope);
+
+	const DVector2 ahead = source->Pos().XY() + an.ToVector(offset);
+	if ((blockfrac >= 0 && blockfrac <= 0xC80 / 65536.) || !P_TryMove(th, ahead, false))
+	{
+		if (th->ObjectFlags & OF_EuthanizeMe)
+		{
+			return nullptr;
+		}
+		D64_ExplodeMissile(th, th->BlockingLine, th->BlockingMobj);
+	}
+	return (th->ObjectFlags & OF_EuthanizeMe) ? nullptr : th;
+}
+
+DEFINE_ACTION_FUNCTION(AActor, D64SpawnPlayerMissile)
+{
+	PARAM_SELF_PROLOGUE(AActor);
+	PARAM_CLASS(type, AActor);
+	PARAM_FLOAT(height);
+	PARAM_FLOAT(offset);
+	ACTION_RETURN_OBJECT(D64_SpawnPlayerMissile(self, type, height, offset));
+}
+
+static int d64_plasmaanimpic;
+
+DEFINE_ACTION_FUNCTION(AActor, D64PlasmaAnimPic)
+{
+	PARAM_PROLOGUE;
+	const int pic = d64_plasmaanimpic;
+	d64_plasmaanimpic = (pic + 1) % 3;
+	ACTION_RETURN_INT(pic);
 }
 
 //==========================================================================

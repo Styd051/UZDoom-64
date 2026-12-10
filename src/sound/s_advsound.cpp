@@ -37,6 +37,7 @@
 #include "sc_include.h"
 #include "serializer.h"
 #include "vm.h"
+#include "d64_sound.h"
 
 using namespace FileSys;
 
@@ -634,6 +635,11 @@ void S_ParseSndInfo (bool redefine)
 	S_ShrinkPlayerSoundLists ();
 
 	S_CheckIntegrity();
+
+	if (gameinfo.flags & GI_DOOM64)
+	{
+		D64_SetSoundLoops();	// [UZDoom-64] loop points of the Kex engine's looping sounds
+	}
 }
 
 void S_LockLocalSndinfo()

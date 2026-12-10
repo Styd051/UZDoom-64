@@ -2781,3 +2781,67 @@ tableau) :
   - sélecteur ;
   - aucune collision de noms fatale (les nouveaux noms ne sont dans aucun mod connu).
 - Test de l'utilisateur : validé (« Test OK », 10/12/2026).
+
+### Étape 3.14 — Armes, deuxième partie : découpage (10/12/2026)
+
+Vérifiée dans les six sources (notes Kex, « Armes du joueur, troisième partie », avec le tableau).
+Les états 761 à 796 et la table des armes 6 à 9 sont ceux de RE. Découpage :
+- **3.14a** : le tir des missiles du joueur (`P_SpawnPlayerMissile`), le lance-roquettes et le fusil
+  à plasma (bobine, bourdonnement en boucle) ;
+- **3.14b** : le BFG (`A_BFGsound` `140167b20`, `A_FireBFG` `140167030`, boule de type 27, ses
+  40 rayons `140167820`, son éclair `1401677f0`, le flash vert de l'écran) ;
+- **3.14c** : l'Unmaker (`A_FireLaser` `140168b00`, objet laser `kexDoomThinkerLaser`), les
+  artefacts et le laser.
+
+### Étape 3.14a — Lance-roquettes et fusil à plasma (10/12/2026)
+
+**Vérifié dans les six sources** :
+- **Kex** : `A_FireMissile` `140166f60`, `A_PlasmaAnimate` `140167060`, `A_FirePlasma` `1401670a0`,
+  `P_SpawnPlayerMissile` `140163c20` (octets relus : son de départ joué depuis le missile),
+  `P_AimLineAttack` `140179540` et son parcours `140179370`, `P_BringUpWeapon` `140166350`
+  (bourdonnement), table des objets (types 25 à 27), sons et boucles (`1403ec9f0`, appel de
+  `FMOD::Channel::setLoopPoints` en octets dans `140194a50`).
+- **RE** : mêmes fonctions ; son de départ depuis le joueur, bourdonnement coupé dans `A_Lower`.
+- **Doom64EX** : comme RE, plus une vitesse réglée par la vue (vue haut / bas).
+- **DZDoom** (idées) : `A_FireCustomMissile` de GZDoom, poussée toujours appliquée, bobine par un
+  objet d'inventaire.
+- **CE** (indicatif) : ses propres armes, poussée par réglage ; **Unseen Evil** : armes de Doom.
+
+**Ce qui a changé**
+- **Natifs** (`d64_enemy.cpp`) : `D64SpawnPlayerMissile` (visée depuis la hauteur du départ,
+  explosion immédiate près d'un mur ou d'un monstre), `D64PlasmaAnimPic` ; `D64_AimLineAttack` part de
+  la hauteur donnée et rend la fraction de la ligne qui l'arrête.
+- **Fonctions de `Weapon`** (`doom64shared.zs`) : `A_D64FireMissile`, `A_D64FirePlasma`,
+  `A_D64PlasmaAnimate`.
+- **`doom64weapons.zs`** : `Doom64RocketLauncher` (2003, tire la `Doom64Rocket` du Cyberdemon),
+  `Doom64PlasmaRifle` (2004), `Doom64PlasmaBall` ; `Doom64Weapon.PlayUpSound` (son de sortie
+  superposé, fin du bourdonnement quand une autre arme sort).
+- **Sons** : points de boucle de Kex posés au chargement des sons en mode Doom 64
+  (`D64_SetSoundLoops`, `s_advsound.cpp`) ; sons du plasma (3, 12, 80).
+- **Joueur et MAPINFO** : emplacements 5 et 6, numéros 2003 et 2004 ; le bourdonnement s'arrête aussi
+  à la renaissance (dans Kex, l'arme du nouveau joueur le coupe en sortant).
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement.
+- Mini-mod de test (scratchpad), `-rngseed 7`, MAP01 :
+  - **lance-roquettes** : éclair C, D, E, F à l'opacité 100 / 255 (C affichée 2 tics), joueur en
+    F 6 tics ; roquette 8 tics plus tard, à 30 unités devant et z + 42, vitesse 30, pente 0,029 vers
+    un Baron à 300 ; poussée de 2 puis × 0,8203 ; recul 2,81° ; le Baron touché passe de 1000 à 860 ;
+  - **à bout portant** (Baron à 40) : la roquette explose sur place, le Baron perd exactement 112
+    (le souffle seul, 128 − 16) ;
+  - **contre un mur** : à 34 unités, explosion au départ ; à 60, la roquette avance de 30 puis
+    explose sur le mur au tic suivant ; même chose pour la boule de plasma à 34 ;
+  - **plasma** : une boule toutes les 4 tics, à 40 unités devant et z + 32, vitesse 40 ; éclair
+    retiré au tir, bobine relancée ensuite (B, C, D de 2 tics, le premier affiché 1 tic) ;
+    bourdonnement joué tant que le plasma est en main (1 son), coupé quand le pistolet sort (0) ;
+    « Setting loop points 3426 -> 47361 » au chargement du son ;
+  - **ramassage** : 2 roquettes et passage au lance-roquettes ; fusil à plasma ramassé.
+- 40 cartes ; 61 cartes de DOOM64RR ; 4 cartes jouées 900 tics sans erreur.
+- Non-régression :
+  - les 5 jeux pendant 300 tics, plus Doom II avec `-fast` : captures comparées à la 3.13b, SVE
+    identique, ailleurs seuls des monstres (dont le garde de Strife qui marche) et la tête de la
+    barre d'état changent (hasard), jamais l'arme ;
+  - DOOM 64 CE (capture identique) et Unseen Evil ;
+  - sélecteur ;
+  - aucune collision de noms fatale (les 5 nouveaux noms ne sont dans aucun mod connu).
+- Test de l'utilisateur : validé (« Test OK », 10/12/2026).

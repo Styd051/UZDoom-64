@@ -134,6 +134,15 @@ extend class Actor
 	native double D64BulletSlope();
 	native Actor D64LineAttack(double angle, double range, int damage, class<Actor> pufftype = "BulletPuff", bool aimed = false, double slope = 0);
 
+	// Missiles of the DOOM 64 weapons (d64_enemy.cpp): D64SpawnPlayerMissile aims
+	// as D64BulletSlope but from height units above the shooter's feet, fires the
+	// missile from there, and explodes it at once when a wall is within 50 units
+	// or when it cannot move offset units ahead (the Kex engine: rocket 42 and
+	// 30, plasma 32 and 40, BFG 32 and 30). D64PlasmaAnimPic gives the next frame
+	// of the plasma rifle's coil: 0, 1, 2, 0..., one counter for the whole game.
+	native Actor D64SpawnPlayerMissile(class<Actor> type, double height = 32, double offset = 0);
+	native static int D64PlasmaAnimPic();
+
 	// Attacks of the Kex engine:
 	// - A_D64MeleeAttack: turns to the target; in melee range (seen, under 80
 	//   units from the centre), the sound and (1 to 8) x damage (Imp: 3, Demon: 4);
@@ -425,8 +434,9 @@ class Doom64MobjExplode : Thinker
 // 140166980, P_BringUpWeapon 140166350, A_GunFlash 140166b50, A_Punch
 // 140166ba0, A_Saw 140166cb0, A_ChainSawReady 140166e40, P_BulletSlope
 // 140167180, P_GunShot 140167200, A_FirePistol 140167290, A_FireShotgun
-// 140167350, A_FireShotgun2 1401674b0, A_FireCGun 140167680, the drawing of the
-// weapon 140191220; docs/doom64/kex/kex-notes.md, "Armes"). For weapons drawn
+// 140167350, A_FireShotgun2 1401674b0, A_FireCGun 140167680, A_FireMissile
+// 140166f60, A_PlasmaAnimate 140167060, A_FirePlasma 1401670a0,
+// P_SpawnPlayerMissile 140163c20, the drawing of the weapon 140191220; docs/doom64/kex/kex-notes.md, "Armes"). For weapons drawn
 // as the Kex engine does: WeaponScaleX and WeaponScaleY 1 (a 320 x 240
 // screen), YAdjust -40 and DONTBOB (these functions move the weapon).
 // The Kex engine never stops a sound to start another one from the same
@@ -458,7 +468,13 @@ class Doom64MobjExplode : Thinker
 //   tic backwards when on the floor;
 // - A_D64FireCGun: nothing without ammo; one bullet as the pistol, the weapon
 //   1 unit left or right and at 31 or 35 (even or odd ammo before the shot),
-//   the flash of the frame at opacity 160, the recoil.
+//   the flash of the frame at opacity 160, the recoil;
+// - A_D64FireMissile: one ammo, the recoil, a push of 2 units a tic backwards
+//   when on the floor, and the missile from 42 units up, 30 ahead;
+// - A_D64FirePlasma: one ammo, no flash, and the missile from 32 units up,
+//   40 ahead;
+// - A_D64PlasmaAnimate: the flash layer (the coil) at the next of its three
+//   frames (D64PlasmaAnimPic), its loop running on by itself.
 //
 //===========================================================================
 
@@ -745,5 +761,36 @@ extend class Weapon
 		A_D64SetFlash(null, flashalpha, index);
 		player.mo.D64SetRecoilPitch(0x2AA8000);
 		A_D64GunShot(player.refire == 0, D64BulletSlope(), pufftype);
+	}
+
+	action void A_D64FireMissile(class<Actor> missiletype = "Rocket")
+	{
+		if (player == null || player.ReadyWeapon == null)
+		{
+			return;
+		}
+		player.ReadyWeapon.DepleteAmmo(player.ReadyWeapon.bAltFire, false);
+		player.mo.D64SetRecoilPitch(0x2AA8000);
+		if (player.onground)
+		{
+			Thrust(2, angle + 180);
+		}
+		D64SpawnPlayerMissile(missiletype, 42, 30);
+	}
+
+	action void A_D64FirePlasma(class<Actor> missiletype = "PlasmaBall")
+	{
+		if (player == null || player.ReadyWeapon == null)
+		{
+			return;
+		}
+		player.ReadyWeapon.DepleteAmmo(player.ReadyWeapon.bAltFire, false);
+		player.SetPsprite(PSP_FLASH, null);
+		D64SpawnPlayerMissile(missiletype, 32, 40);
+	}
+
+	action void A_D64PlasmaAnimate(statelabel flashlabel = null)
+	{
+		A_D64SetFlash(flashlabel, 255, D64PlasmaAnimPic());
 	}
 }

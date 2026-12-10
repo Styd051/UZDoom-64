@@ -861,6 +861,58 @@ nouvelle action tout de suite, sans enchaîner les états à 0 tic. Le joueur fa
 | Éclair de la mitrailleuse | 160, D puis C, 2 tics sur 3 | 160 | 160 | `FlashAlpha 0.627` | le sien | 100 |
 | Sons superposés | oui (canal libre) | non relu | non relu | son du tir sur le canal de l'arme | `CHAN_AUTO` pour les tirs | canal de l'arme |
 
+### Armes du joueur, troisième partie : lance-roquettes et plasma (vérifiées à l'étape 3.14a)
+- **États** (`1403e31a0`, 761 à 796 relus, identiques à RE) : lance-roquettes `ROCK` (tir 764 : B 8
+  `A_GunFlash`, B 10 `A_FireMissile`, B 0 `A_ReFire` ; éclair C 3, D 4, E 4, F 4 en pleine lumière) ;
+  plasma `PLAS` (montée 773 : A 0 `A_PlasmaAnimate` puis A 1 `A_Raise` ; tir 775 : E 2 en pleine
+  lumière `A_FirePlasma`, A 2 `A_PlasmaAnimate`, A 1 `A_ReFire` ; pas d'éclair dans la table, la
+  bobine B, C, D de 2 tics en boucle, 778 à 780, sur le calque de l'éclair) ; BFG 781-790 et Unmaker
+  791-796 pour les étapes 3.14b et 3.14c. Munitions : roquettes 3, cellules 2.
+- Touche tenue : une roquette toutes les 18 tics, une boule de plasma toutes les 4 (`A_ReFire` agit
+  dès l'entrée de son état).
+- **`A_FireMissile`** (`140166f60`) : 1 roquette, recul `0x2AA8000`, poussée de 2 vers l'arrière au
+  sol (comme le super fusil), `P_SpawnPlayerMissile` du type 25 (la roquette du Cyberdemon).
+- **`A_PlasmaAnimate`** (`140167060`) : éclair = 778 + compteur, puis compteur + 1 modulo 3 ; un seul
+  compteur pour tout le jeu (RE : `pls_animpic`).
+- **`A_FirePlasma`** (`1401670a0`) : 1 cellule, éclair retiré, `P_SpawnPlayerMissile` du type 26 ; ni
+  recul ni état du joueur.
+- **`P_SpawnPlayerMissile`** (`140163c20`, comme RE) : hauteur et avance selon le type (25 : 42 et 30 ;
+  26 : 32 et 40 ; 27 : 32 et 30 ; sinon 32 et 0) ; visée `P_AimLineAttack` (`140179540`) depuis cette
+  hauteur, portée 1024, au centre puis ± 5,625° ; sans cible : angle du joueur, pente 0 ; missile
+  créé à z + hauteur, **son de départ joué depuis le missile** (octets relus ; RE : depuis le joueur),
+  vitesse × (cos, sin, pente) ; puis, si le **dernier tracé** de visée s'est arrêté sur une ligne à
+  moins de `0xC80` (50 unités sur 1024), ou si `P_TryMove` vers le point situé à l'avance devant le
+  joueur échoue : `P_ExplodeMissile` tout de suite. `PIT_CheckThing` (RE `p_move.c`) ne blesse pas
+  ce que le missile touche (les dégâts viennent en fin de tic) : à bout portant, seule l'explosion
+  compte.
+- **`P_AimLineAttack`** : départ à z + hauteur (z + moitié + 12 si 0), fenêtre ± 0,75 ; une ligne à
+  une face, une ouverture fermée ou une fenêtre refermée arrête le tracé et garde la ligne et sa
+  fraction ; la première chose touchable dans la fenêtre devient la cible.
+- **`P_BringUpWeapon`** (`140166350`) : son 80 si l'arme qui sort est le plasma (et note qu'il joue) ;
+  quand une autre arme sort, coupe tous les canaux qui jouent ce son (RE et EX : coupé dans
+  `A_Lower`).
+- **Son 80** (`SFX_112`, volume 0,184) : boucle de la table (`1403ec9f0`) donnée à
+  `FMOD::Channel::setLoopPoints(6852, 4, 94720, 4)`, l'unité 4 étant `FMOD_TIMEUNIT_PCMBYTES` : des
+  octets, donc les échantillons 3426 à 47360 de ce WAV 16 bits mono (le son 83, `SFX_115`, boucle de
+  4050 à 34470). Tir du plasma : son 3 (0,469) ; explosion : son 12 (0,823).
+- **Objets** (table `1403e9540`) : type 26, boule de plasma `PLSS` A / B 3 en pleine lumière, mort C 2
+  (opacité × 3/4, `14015ca30`), D à H 2 ; rayon 13, taille 8, vitesse 40, dégâts 5 ; type 25 = la
+  roquette (vitesse 30, dégâts 20, fumée, explosion de rayon 128) ; type 27 = boule du BFG (3.14b).
+- **UZDoom-64** (étape 3.14a) : natif `D64SpawnPlayerMissile` (hauteur et avance en paramètres),
+  `D64_AimLineAttack` avec la hauteur de départ et la fraction de la ligne qui l'arrête,
+  `D64PlasmaAnimPic` (compteur du jeu) ; `A_D64FireMissile`, `A_D64FirePlasma`, `A_D64PlasmaAnimate` ;
+  bourdonnement sur un canal à part, coupé par `Doom64Weapon.PlayUpSound` (et à la renaissance) ;
+  points de boucle posés au chargement des sons (`D64_SetSoundLoops`).
+
+| Point | Kex | DOOM64-RE | Doom64EX | DZDoom (idées) | DOOM 64 CE (indicatif) | Unseen Evil (indicatif) |
+|---|---|---|---|---|---|---|
+| Départ du missile | z + 42 / 32, 30 / 40 devant, visée depuis cette hauteur | idem | idem, vitesse réduite par la vue | `A_FireCustomMissile` (+ 4 ou − 8) | `A_FireProjectile` | missiles de Doom |
+| Mur ou monstre tout près | explosion immédiate (ligne à 50 unités, `P_TryMove`) | idem | idem | non | non | non |
+| Son de départ | depuis le missile | depuis le joueur | depuis le missile | du missile | les siens | ceux de Doom |
+| Poussée du lance-roquettes | 2 vers l'arrière au sol | `P_Thrust` 1 (doublé), au sol | `P_Thrust` × 2, au sol | `ThrustThing` 2, toujours | réglage | aucune |
+| Bobine du plasma | B, C, D en boucle, départ par un compteur du jeu | idem (`pls_animpic`) | idem | inventaire `PLS_AnimPic` | ses images | ses images |
+| Bourdonnement | son 80 en boucle de 3426 à 47360, coupé quand une autre arme sort | coupé par `A_Lower` | coupé par `A_Lower` | `A_PlaySound` en boucle (son entier) | `CHANF_LOOPING` | `CHANF_LOOP` |
+
 ### Ramassage (`14015de30`) : messages de `Doom64.kpf`
 - `$p_got_armor` (100, type 1, si < 100), `$p_got_megaarmor` (200, type 2), `$p_got_health_bonus`
   / `$p_got_armor_bonus` (+2, plafond 200), clés `$p_got_keycard_*` / `$p_got_skull_*` (message

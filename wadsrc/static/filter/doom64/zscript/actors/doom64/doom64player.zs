@@ -59,8 +59,8 @@ class Doom64Player : DoomPlayer
 		Player.WeaponSlot 2, "Doom64Pistol";
 		Player.WeaponSlot 3, "Doom64Shotgun", "Doom64SuperShotgun";
 		Player.WeaponSlot 4, "Doom64Chaingun";
-		Player.WeaponSlot 5, "RocketLauncher";
-		Player.WeaponSlot 6, "PlasmaRifle";
+		Player.WeaponSlot 5, "Doom64RocketLauncher";
+		Player.WeaponSlot 6, "Doom64PlasmaRifle";
 		Player.WeaponSlot 7, "BFG9000";
 	}
 
@@ -304,6 +304,7 @@ class Doom64Player : DoomPlayer
 			if (Level.maptime >= player.respawn_time || (pressed && player.Bot == NULL))
 			{
 				player.cls = NULL;		// Force a new class if the player is using a random class
+				A_StopSound(Doom64Weapon.HUMCHANNEL);	// Kex: the new player's weapon coming up stops the plasma rifle's hum
 				player.playerstate = (multiplayer || level.AllowRespawn || sv_singleplayerrespawn || G_SkillPropertyInt(SKILLP_PlayerRespawn)) ? PST_REBORN : PST_ENTER;
 				if (special1 > 2)
 				{

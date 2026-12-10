@@ -228,6 +228,16 @@ $volume	doom64/weapons/sshotl	0.707
 doom64/weapons/sshotc		SFX_090		// 58, closed
 $volume	doom64/weapons/sshotc	0.707
 
+// Weapons (step 3.14a): the plasma rifle (the rocket launcher fires the
+// Cyberdemon's rocket). The hum loops (Kex sound table: from sample 3426 to
+// 47360, set by the engine, sound/d64_sound.cpp).
+doom64/weapons/plasmaf		SFX_035		// 3, plasma ball fired
+$volume	doom64/weapons/plasmaf	0.469
+doom64/weapons/plasmax		SFX_044		// 12, plasma ball exploding
+$volume	doom64/weapons/plasmax	0.823
+doom64/weapons/plasmahum	SFX_112		// 80, hum of the plasma rifle
+$volume	doom64/weapons/plasmahum	0.184
+
 //===========================================================================
 //
 // Pickups (14015de30): Kex sound 24 for the items, the keys and the backpack,

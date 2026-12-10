@@ -1,8 +1,9 @@
 /*
 ** doom64weapons.zs
 **
-** [UZDoom-64] DOOM 64 weapons (1): the fist, the chainsaw, the pistol, the
-** shotgun, the super shotgun and the chaingun.
+** [UZDoom-64] DOOM 64 weapons: the fist, the chainsaw, the pistol, the
+** shotgun, the super shotgun, the chaingun, the rocket launcher and the
+** plasma rifle.
 **
 **---------------------------------------------------------------------------
 **
@@ -29,8 +30,13 @@
 // The pickups do not fall and use the DOOM 64 physics; Kex sound 90 when
 // picked up, and they become the weapon in hand when new (P_GiveWeapon: two
 // clips of ammo, one when dropped).
+// Kex P_BringUpWeapon (140166350): the new weapon's up sound (the chainsaw's)
+// stops no other sound, as the Kex engine never does; the hum of the plasma
+// rifle, which loops on HUMCHANNEL, stops when another weapon comes up.
 class Doom64Weapon : DoomWeapon
 {
+	const HUMCHANNEL = CHAN_7;
+
 	Default
 	{
 		Radius 20;
@@ -43,6 +49,15 @@ class Doom64Weapon : DoomWeapon
 		+D64PHYSICS
 		+D64LATECALL
 		Inventory.PickupSound "misc/w_pkup";
+	}
+
+	override void PlayUpSound(Actor origin)
+	{
+		origin.A_StopSound(HUMCHANNEL);
+		if (UpSound)
+		{
+			origin.A_StartSound(UpSound, CHAN_WEAPON, CHANF_OVERLAP);
+		}
 	}
 }
 
@@ -294,6 +309,139 @@ class Doom64Chaingun : Doom64Weapon
 		Stop;
 	Spawn:
 		MGUN A -1;
+		Stop;
+	}
+}
+
+// 2003, weapon 6 of the Kex engine (wp_missile): its flash at opacity 100
+// (A_GunFlash), then one rocket (Doom64Rocket, MT_PROJ_ROCKET, the
+// Cyberdemon's too) from 42 units up and 30 ahead, the recoil, and a push of 2
+// units a tic backwards when on the floor. It fires again while the button is
+// held (no NOAUTOFIRE).
+class Doom64RocketLauncher : Doom64Weapon
+{
+	Default
+	{
+		Weapon.SelectionOrder 2500;
+		Weapon.SlotNumber 5;
+		Weapon.AmmoUse 1;
+		Weapon.AmmoGive 2;
+		Weapon.AmmoType "RocketAmmo";
+		Inventory.PickupMessage "$p_got_rocket_launcher";
+		Obituary "$OB_MPROCKET";
+		Tag "$TAG_ROCKETLAUNCHER";
+	}
+	States
+	{
+	Ready:
+		ROCK A 1 A_D64WeaponReady;
+		Loop;
+	Deselect:
+		ROCK A 1 A_D64Lower;
+		Loop;
+	Select:
+		ROCK A 1 A_D64Raise;
+		Loop;
+	Fire:
+		ROCK B 8 A_D64GunFlash;
+		ROCK B 10 A_D64FireMissile("Doom64Rocket");
+		ROCK B 0 A_D64ReFire;
+		Goto Ready;
+	Flash:
+		ROCK C 3 Bright;
+		ROCK D 4 Bright;
+		ROCK E 4 Bright;
+		ROCK F 4 Bright;
+		Stop;
+	Spawn:
+		LAUN A -1;
+		Stop;
+	}
+}
+
+// 2004, weapon 7 of the Kex engine (wp_plasma): one ball (Doom64PlasmaBall)
+// every 4 tics while the button is held (A_ReFire fires again as soon as its
+// frame starts), from 32 units up and 40 ahead, without recoil. Its flash layer
+// is the coil (B, C, D, 2 tics each, looping), started at one of its three
+// frames when the rifle comes up and after each shot (A_D64PlasmaAnimate), and
+// removed when it fires. Its hum (Kex sound 80) loops from the moment it comes
+// up until another weapon comes up.
+class Doom64PlasmaRifle : Doom64Weapon
+{
+	Default
+	{
+		Weapon.SelectionOrder 100;
+		Weapon.SlotNumber 6;
+		Weapon.AmmoUse 1;
+		Weapon.AmmoGive 40;
+		Weapon.AmmoType "Cell";
+		Weapon.UpSound "doom64/weapons/plasmahum";
+		Inventory.PickupMessage "$p_got_plasma_gun";
+		Obituary "$OB_MPPLASMARIFLE";
+		Tag "$TAG_PLASMARIFLE";
+	}
+
+	override void PlayUpSound(Actor origin)
+	{
+		if (UpSound)
+		{
+			origin.A_StartSound(UpSound, HUMCHANNEL, CHANF_LOOPING);
+		}
+	}
+
+	States
+	{
+	Ready:
+		PLAS A 1 A_D64WeaponReady;
+		Loop;
+	Deselect:
+		PLAS A 1 A_D64Lower;
+		Loop;
+	Select:
+		PLAS A 0 A_D64PlasmaAnimate;
+	SelectLoop:
+		PLAS A 1 A_D64Raise;
+		Loop;
+	Fire:
+		PLAS E 2 Bright A_D64FirePlasma("Doom64PlasmaBall");
+		PLAS A 2 A_D64PlasmaAnimate;
+		PLAS A 1 A_D64ReFire;
+		Goto Ready;
+	Flash:
+		PLAS B 2;
+		PLAS C 2;
+		PLAS D 2;
+		Loop;
+	Spawn:
+		PLSM A -1;
+		Stop;
+	}
+}
+
+// MT_PROJ_PLASMA: the plasma rifle's ball, radius 13, height 8, speed 40,
+// (1 to 8) x 5 damage; Kex sound 3 when fired, 12 when it explodes. Its
+// explosion's first image fades to 3/4 of its opacity (14015ca30).
+class Doom64PlasmaBall : Doom64Missile
+{
+	Default
+	{
+		Radius 13;
+		Height 8;
+		Speed 40;
+		Damage 5;
+		RenderStyle "Translucent";
+		Alpha 1;
+		SeeSound "doom64/weapons/plasmaf";
+		DeathSound "doom64/weapons/plasmax";
+	}
+	States
+	{
+	Spawn:
+		PLSS AB 3 Bright;
+		Loop;
+	Death:
+		PLSS C 2 Bright { Alpha = (int(round(Alpha * 255)) * 3 >> 2) / 255.; }
+		PLSS DEFGH 2 Bright;
 		Stop;
 	}
 }

@@ -585,6 +585,16 @@ Specials de secteur présents dans les cartes Kex : 1, 2, 3, 8, 9, 11, 13, 17, 1
   - recul de la vue `0x2AA8000` (3,75°, × 3/4 par tic) pour les trois ; touche 3 : super fusil puis
     fusil ; objets de rayon 20, taille 16, 8 cartouches ou 20 balles (la moitié si lâchés) ;
   - les sons d'une même origine se superposent (Kex ne coupe jamais un son pour en jouer un autre).
+- **Armes, troisième partie** [Ghidra] (étape 3.14a) :
+  - missiles du joueur (`P_SpawnPlayerMissile`) : visée depuis la hauteur du départ (roquette 42,
+    plasma et BFG 32), au centre puis ± 5,625° ; départ à 30 (roquette, BFG) ou 40 (plasma) unités
+    devant ; explosion immédiate si un mur arrête la visée à moins de 50 unités ou si le missile ne
+    peut pas avancer jusque-là (un monstre tout près ne prend alors que le souffle) ;
+  - lance-roquettes (2003) : éclair à l'opacité 100, roquette 8 tics plus tard, recul, poussée de 2
+    vers l'arrière au sol, une roquette toutes les 18 tics touche tenue ;
+  - fusil à plasma (2004) : une boule toutes les 4 tics (vitesse 40, dégâts 5 à 40), sans recul ; la
+    bobine B, C, D tourne en boucle sur le calque de l'éclair ; bourdonnement (son 80) en boucle
+    de l'échantillon 3426 à 47360 tant qu'aucune autre arme ne sort.
 - Ramassage [Ghidra] : messages `$p_got_*` de `Doom64.kpf` ; clés déjà possédées ramassées sans
   message ; munitions × 2 en difficultés 0 et 4. Mêmes quantités que Doom, sauf les bonus de santé
   et d'armure (+2, Doom +1) ; message du medikit selon la santé d'avant (sous 25) ; sons 24 (objets)
