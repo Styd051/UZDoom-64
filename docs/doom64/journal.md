@@ -3152,3 +3152,29 @@ visent des macros ou sont retenus par l'option `0x20`, ce qui relève de la phas
   - sélecteur ;
   - aucune collision de noms fatale (aucun nouveau nom global).
 - Test de l'utilisateur : validé (« Test OK », 11/12/2026).
+
+---
+
+## Mise à jour depuis UZDoom après la phase 3 (11/12/2026)
+
+- `trunk` avancé en rapide sur `UZDoom/UZDoom:trunk` (`f7b7f0cf83`), puis **fusionné** (sans rebase)
+  dans `doom64`, au début de la phase 4, à la demande de l'utilisateur (« Mise à jour puis 4.1 »).
+  Quatre commits amont :
+  - réglage de compatibilité `compat_gapsqueeze` (glissement contre un mur en biais calculé comme
+    Doom et Boom), activé par les préréglages de compatibilité Doom, Boom et MBF ;
+  - démarrage : l'écran de chargement est préparé plus tôt ;
+  - deux corrections DeHackEd (munitions lâchées données à moitié, objet lâché 0 de MBF21).
+
+  Sans effet sur Doom 64 : le mode Doom 64 n'active pas `compat_gapsqueeze` et n'a pas de DeHackEd.
+- Aucun conflit.
+- Compilation : 0 erreur, 0 avertissement.
+- Tests :
+  - démarrage avec le mod de test ;
+  - 40 cartes et 61 cartes de DOOM64RR chargées sans erreur ;
+  - MAP01, MAP02, MAP05 et MAP12 jouées 900 tics : captures identiques au pixel à celles de la
+    3.16b ;
+  - Doom, Doom II (+ `-fast`), Heretic, Hexen, Strife, Strife Veteran Edition, Unseen Evil et
+    DOOM 64 CE sans erreur ; Strife, Veteran Edition et CE identiques au pixel, ailleurs seuls des
+    monstres bougent autrement (hasard) ;
+  - sélecteur sans fenêtre d'assertion ; aucune collision de noms fatale.
+- Test de l'utilisateur : validé (« Test OK », 11/12/2026).
