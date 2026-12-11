@@ -3022,3 +3022,75 @@ visent des macros ou sont retenus par l'option `0x20`, ce qui relève de la phas
   - aucune collision de noms fatale (88 noms globaux, dont les 4 nouveaux ; aucun dans un mod
     connu).
 - Test de l'utilisateur : validé (« Test OK », 11/12/2026).
+
+### Étape 3.16 — Le hasard de Kex : vérification et découpage (11/12/2026)
+
+Étape optionnelle, choisie par l'utilisateur (« Faire la 3.16 »), utile surtout aux démos d'origine.
+
+**Vérifié dans les six sources** (notes Kex, « Hasard », avec le tableau) :
+- **Kex** :
+  - table `1403e2fa0`, identique octet par octet à `rndtable` de Doom et de RE ;
+  - index `P_Random` `140668124` (simulation) et `M_Random` `140668134` (ciel), avancés avant chaque
+    lecture ;
+  - remis à 0 à chaque carte (`P_SetupLevel` `140178df0`), en nouvelle partie, au démarrage et pour
+    une démo ; gardés par les sauvegardes (`140171f30`, `1401741a0`) ;
+  - environ 70 tirages relevés dans le code machine, y compris dans `A_Scream`, absente de l'export.
+- **RE** : même table, mêmes index ; remis à 0 aussi par `P_Start`.
+- **Doom64EX** : le générateur de Boom (une graine par usage).
+- **DZDoom** (idées) : les générateurs de GZDoom.
+- **CE** (indicatif) : ceux d'UZDoom ; la table seulement pour son ciel de feu.
+- **Unseen Evil** (indicatif) : ceux d'UZDoom.
+
+**Découpage**
+- **3.16a** : le générateur, et tous les tirages de notre code natif (monstres, impacts, BFG,
+  laser, plateformes), les dégâts d'impact des missiles et les sons en paire.
+- **3.16b** : les armes du joueur (ZScript), `P_DamageMobj`, `P_KillMobj`, `P_SpawnMapThing`, le
+  joueur mort et `P_TryMove`.
+- **Phases 4 et 5** : les tirages des lumières, des specials et du ciel, à écrire avec eux.
+
+### Étape 3.16a — Le générateur de Kex, l'IA, les attaques et les impacts (11/12/2026)
+
+**Ce qui a changé**
+- **`d64_random.cpp`** (nouveau) :
+  - la table, `D64_Random` (`P_Random`) et `D64_MRandom` (`M_Random`) ;
+  - remise à 0 dans `P_SetupLevel` ; les index sont gardés par les sauvegardes (`g_game.cpp`,
+    relus après la carte) ;
+  - `D64_PickSound` : un son `$random` est choisi par un tirage, comme les paires de sons de vue
+    (27 / 28, 30 / 31) et de mort (40 / 41, 43 / 44) de Kex. UZDoom les tirait avec le `rand()` du
+    C.
+- **`d64_enemy.cpp`, `d64_mobj.cpp`, `d64_movers.cpp`** : les 19 générateurs d'UZDoom de notre code
+  natif sont remplacés par `D64_Random`. L'ordre des tirages, relu dans Kex, était déjà le bon
+  (par exemple le sang : 7 tirages par goutte).
+- **`A_D64Scream`** devient native, pour le choix du son de mort.
+- **`p_map.cpp`** : l'impact d'un missile Doom 64 fait ((r & 7) + 1) × dégâts avec `D64_Random`
+  (Kex `140162d00`).
+- **`doom64shared.zs`** : fonctions `D64Random` / `D64MRandom` pour les mods ; les explosions des
+  boss tirent dans l'ordre de Kex.
+- **Commande `d64_random`** : index et prochains nombres ; avec un index (triche), le règle.
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement (seuls ceux de CMake pour les bibliothèques tierces, à la
+  reconfiguration due au nouveau fichier).
+- Mini-mod de test (scratchpad) :
+  - **Index** : 0 au début de MAP01, 37 une fois réglé, 0 sur MAP02, 200 gardé par une sauvegarde
+    rechargée.
+  - **Tir d'un Zombieman** sur un tonneau : 15 dégâts depuis l'index 0 (angle sur 2 tirages, puis
+    dégâts : ((220 & 7) + 1) × 3), 9 depuis l'index 10 ; l'index avance de 6 (3 pour le tir, 3 pour
+    l'impact).
+  - **Unmaker** : 10 dégâts depuis l'index 0, 60 depuis l'index 1.
+  - **Son de mort** : `death1` depuis l'index 0 (8, pair), `death2` depuis l'index 1 (109, impair).
+  - **Graines** : avec deux graines différentes d'UZDoom (7 et 99), un Zombieman et un Imp près du
+    joueur font les mêmes 128 tirages, aux mêmes positions.
+- Pendant les tests :
+  - `developer 3`, laissé dans la configuration de test par la 3.15, est remis à 0 ;
+  - une commande de comparaison mal formée a fait tourner Python en boucle 5 minutes, sans fenêtre.
+    Elle a été arrêtée.
+- 40 cartes ; 61 cartes de DOOM64RR ; 4 cartes jouées 900 tics, sans erreur ; MAP01 et MAP02 jouées
+  identiques au pixel.
+- Non-régression :
+  - les 5 jeux pendant 300 tics, plus Doom II avec `-fast` : seuls des monstres, le garde de Strife
+    (une autre image de sa marche) et la classe tirée au hasard dans Hexen changent ;
+  - DOOM 64 CE (écart d'au plus 4 sur 255 dans un coin) et Unseen Evil ;
+  - sélecteur ;
+  - aucune collision de noms fatale (91 noms globaux, dont les 3 nouveaux).
+- Test de l'utilisateur : validé (« Test OK », 11/12/2026).

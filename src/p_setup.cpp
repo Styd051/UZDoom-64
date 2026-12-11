@@ -73,6 +73,7 @@
 #include "texturemanager.h"
 #include "p_lnspec.h"
 #include "d_main.h"
+#include "d64_random.h"
 
 extern AActor *SpawnMapThing (int index, FMapThing *mthing, int position);
 
@@ -423,6 +424,10 @@ void P_FreeLevelData (bool fullgc)
 void P_SetupLevel(FLevelLocals *Level, int position, bool newGame)
 {
 	unsigned int i;
+
+	// [UZDoom-64] The random numbers of the DOOM 64 Kex engine start again with each map
+	// (P_SetupLevel 140178df0); a saved game sets them back afterwards.
+	D64_ClearRandom();
 
 	Level->ShaderStartTime = I_msTimeFS(); // indicate to the shader system that the level just started
 

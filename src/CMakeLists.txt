@@ -927,6 +927,7 @@ set (PCH_SOURCES
 	playsim/doom64/d64_laser.cpp
 	playsim/doom64/d64_mobj.cpp
 	playsim/doom64/d64_movers.cpp
+	playsim/doom64/d64_random.cpp
 	playsim/doom64/d64_scroll.cpp
 	playsim/doom64/d64_specials.cpp
 	playsim/doom64/d64_switches.cpp

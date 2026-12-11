@@ -36,8 +36,7 @@
 #include "r_data/r_interpolate.h"
 
 #include "d64_movers.h"
-
-static FRandom pr_d64plat("D64Plat");
+#include "d64_random.h"
 
 static constexpr int D64_CRUSHDAMAGE = 10;			// every 4 tics
 static constexpr double D64_CEILSPEED = 2.;
@@ -682,7 +681,7 @@ bool D64_DoPlat(FLevelLocals *Level, line_t *line, int tag, DDoom64Plat::EPlatTy
 			speed = 2;
 			low = std::min(D64_LowestFloorSurrounding(sec), floor);
 			high = std::max(D64_HighestFloorSurrounding(sec), floor);
-			status = (pr_d64plat() & 1) ? DDoom64Plat::up : DDoom64Plat::down;
+			status = (D64_Random() & 1) ? DDoom64Plat::up : DDoom64Plat::down;
 			break;
 		}
 

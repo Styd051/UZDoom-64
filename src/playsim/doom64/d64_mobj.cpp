@@ -57,6 +57,7 @@
 
 #include "d64_defs.h"
 #include "d64_mobj.h"
+#include "d64_random.h"
 
 //==========================================================================
 //
@@ -174,15 +175,12 @@ bool D64_DeferSkullBash(AActor *mo, AActor *hit)
 //
 //==========================================================================
 
-static FRandom pr_d64explode("D64ExplodeMissile");
-static FRandom pr_d64skullbash("D64SkullBash");
-
 void D64_ExplodeMissile(AActor *mo, line_t *line, AActor *hit)
 {
 	P_ExplodeMissile(mo, line, hit);
 	if (!(mo->ObjectFlags & OF_EuthanizeMe) && mo->tics > 0)
 	{
-		mo->tics = std::max(1, mo->tics - (pr_d64explode() & 1));
+		mo->tics = std::max(1, mo->tics - (D64_Random() & 1));
 	}
 }
 
@@ -240,7 +238,7 @@ void D64_RunLateCalls(FLevelLocals *Level)
 			mo->tracer = nullptr;
 			if (hit != nullptr && !(hit->ObjectFlags & OF_EuthanizeMe))
 			{
-				const int damage = ((pr_d64skullbash() & 7) + 1) * mo->GetMissileDamage(0, 1);
+				const int damage = ((D64_Random() & 7) + 1) * mo->GetMissileDamage(0, 1);
 				P_DamageMobj(hit, mo, mo, damage, mo->DamageType);
 			}
 			if (!(mo->ObjectFlags & OF_EuthanizeMe))

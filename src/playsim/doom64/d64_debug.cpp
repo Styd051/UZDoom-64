@@ -26,6 +26,7 @@
 #include "actor.h"
 #include "filesystem.h"
 #include "s_sound.h"
+#include "d64_random.h"
 
 static FString TexName(FTextureID id)
 {
@@ -331,4 +332,26 @@ CCMD(d64_sound)
 	Printf("Sound %s: lump %s, volume %g, rolloff type %d from %g to %g, distance %g -> %.4f\n", argv[1],
 		lump >= 0 ? fileSystem.GetFileShortName(lump) : "-", sfx->Volume, rolloff->RolloffType, rolloff->MinDistance,
 		rolloff->MaxDistance, distance, soundEngine->GetRolloff(rolloff, distance));
+}
+
+//==========================================================================
+//
+// d64_random [index]
+//
+// The indices of the random numbers of the Kex engine (P_Random and
+// M_Random, d64_random.cpp) and the next number of each; with an index
+// (cheat), sets the P_Random one.
+//
+//==========================================================================
+
+CCMD(d64_random)
+{
+	if (argv.argc() > 1)
+	{
+		if (CheckCheatmode()) return;
+		D64_SetRandomIndex(atoi(argv[1]));
+	}
+	const int p = D64_RandomIndex(), m = D64_MRandomIndex();
+	Printf("DOOM 64 random numbers: P_Random index %d (next %d), M_Random index %d (next %d)\n",
+		p, D64_RandomTableValue(p + 1), m, D64_RandomTableValue(m + 1));
 }

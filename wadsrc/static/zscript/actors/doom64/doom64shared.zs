@@ -297,11 +297,9 @@ extend class Actor
 	}
 
 	// Death sound from the place of the thing, also for the bosses (Kex engine
-	// A_Scream; the random choice between the death sounds is in the SNDINFO).
-	void A_D64Scream()
-	{
-		A_StartSound(DeathSound, CHAN_VOICE, CHANF_DEFAULT, 1, ATTN_NORM);
-	}
+	// A_Scream). A $random death sound of the SNDINFO is picked with the random
+	// numbers of the Kex engine (D64Random), as its pairs of death sounds.
+	native void A_D64Scream();
 
 	// The corpse stops blocking (Kex engine A_Fall). Unlike A_NoBlocking, it drops
 	// nothing: DOOM 64 drops the items at the death (Doom64Monster.Die).
@@ -333,6 +331,15 @@ extend class Actor
 	// given (none by default; the barrel of DOOM 64 gives Doom64BarrelExplosion),
 	// radius attack of 128, then its trigger on death.
 	native void A_D64BarrelExplode(class<Actor> spawntype = null);
+
+	// Random numbers of the Kex engine (src/playsim/doom64/d64_random.cpp):
+	// DOOM's table of 256 numbers, with one index for the play simulation
+	// (D64Random, Kex P_Random) and one for the sky effects (D64MRandom, Kex
+	// M_Random), back to 0 when a map is set up and kept by saved games. 0 to
+	// 255. The DOOM 64 actions draw them where the Kex engine does; UZDoom's
+	// random() does not move them.
+	native static int D64Random();
+	native static int D64MRandom();
 
 	// Triggers of the Kex engine, set by the DOOM 64 map options 0x40 and 0x80
 	// as the flags D64TRIGTOUCH and D64TRIGDEATH:
@@ -468,9 +475,13 @@ class Doom64MobjExplode : Thinker
 		delay = delaymax;
 		if (mo != null && spawntype != null)
 		{
-			double dx = (random[D64MobjExplode](0, 255) - random[D64MobjExplode](0, 255)) / 4.;
-			double dy = (random[D64MobjExplode](0, 255) - random[D64MobjExplode](0, 255)) / 4.;
-			double dz = (random[D64MobjExplode](0, 255) - random[D64MobjExplode](0, 255)) / 4.;
+			// The six draws of the Kex engine, in its order.
+			int r1 = Actor.D64Random(), r2 = Actor.D64Random();
+			int r3 = Actor.D64Random(), r4 = Actor.D64Random();
+			int r5 = Actor.D64Random(), r6 = Actor.D64Random();
+			double dx = (r1 - r2) / 4.;
+			double dy = (r3 - r4) / 4.;
+			double dz = (r5 - r6) / 4.;
 			let e = Actor.Spawn(spawntype, mo.Pos + (dx, dy, dz + mo.Height * 2), ALLOW_REPLACE);
 			if (e != null && !(count & 1))
 			{

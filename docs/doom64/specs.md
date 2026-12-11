@@ -636,7 +636,11 @@ Specials de secteur présents dans les cartes Kex : 1, 2, 3, 8, 9, 11, 13, 17, 1
   plus grand de 300 et de la luminosité, plus 100, puis − 4 par tic une fois finie), furie (santé
   100, poing), carte refusée si déjà connue. Voiles d'écran : flashs additifs (§ 12, étape 3.7c).
   UZDoom-64 : étape 3.7b.
-- Hasard : table `rndtable` vanilla [Ghidra], réinitialisée au chargement d'un niveau [RE].
+- Hasard [Ghidra] : table `rndtable` de Doom, un index pour la simulation (`P_Random`) et un pour le
+  ciel (`M_Random`), avancés avant chaque lecture, remis à 0 à chaque carte (comme RE), en nouvelle
+  partie et pour une démo, gardés par les sauvegardes. UZDoom-64 : `d64_random.cpp` (étape 3.16a :
+  monstres, impacts, sons en paire ; 3.16b : joueur, dégâts, mort, apparition ; specials et ciel avec
+  les phases 4 et 5).
 
 ## 14. Déroulement du jeu [RE] [données]
 

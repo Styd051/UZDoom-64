@@ -59,6 +59,7 @@
 #include "d64_mobj.h"
 #include "d64_laser.h"
 #include "d64_specials.h"
+#include "d64_random.h"
 
 //==========================================================================
 //
@@ -216,6 +217,23 @@ DEFINE_ACTION_FUNCTION(AActor, A_D64OnDeathTrigger)
 
 //==========================================================================
 //
+// A_D64Scream
+//
+// Kex engine A_Scream (14015c800, decoded by hand): the death sound from the
+// place of the thing, also for the bosses; the pairs of death sounds are
+// picked with P_Random & 1 (D64_PickSound).
+//
+//==========================================================================
+
+DEFINE_ACTION_FUNCTION(AActor, A_D64Scream)
+{
+	PARAM_SELF_PROLOGUE(AActor);
+	S_Sound(self, CHAN_VOICE, 0, D64_PickSound(self->DeathSound), 1, ATTN_NORM);
+	return 0;
+}
+
+//==========================================================================
+//
 // A_D64Explode
 //
 // The radius attack of DOOM 64 explosions (rockets, barrels), from this thing,
@@ -276,12 +294,6 @@ DEFINE_ACTION_FUNCTION(AActor, A_D64BarrelExplode)
 // - diagonal speed 47000 / 65536 (Doom: 0.7071).
 //
 //==========================================================================
-
-static FRandom pr_d64look("D64Look");
-static FRandom pr_d64chase("D64Chase");
-static FRandom pr_d64newdir("D64NewChaseDir");
-static FRandom pr_d64face("D64FaceTarget");
-static FRandom pr_d64posattack("D64PosAttack");
 
 enum
 {
@@ -507,7 +519,7 @@ static bool D64_TryWalk(AActor *self)
 	{
 		return false;
 	}
-	self->movecount = pr_d64newdir() & 7;
+	self->movecount = D64_Random() & 7;
 	return true;
 }
 
@@ -546,7 +558,7 @@ static void D64_NewChaseDir(AActor *self)
 	}
 
 	// try the other directions
-	if (pr_d64newdir() > 200 || fabs(delta.Y) > fabs(delta.X))
+	if (D64_Random() > 200 || fabs(delta.Y) > fabs(delta.X))
 	{
 		std::swap(d1, d2);
 	}
@@ -570,7 +582,7 @@ static void D64_NewChaseDir(AActor *self)
 		self->movedir = olddir;
 		if (D64_TryWalk(self)) return;
 	}
-	if (pr_d64newdir() & 1)
+	if (D64_Random() & 1)
 	{
 		for (int dir = D64_DI_EAST; dir <= D64_DI_SOUTHEAST; dir++)
 		{
@@ -615,8 +627,8 @@ static void D64_FaceTarget(AActor *self)
 	self->Angles.Yaw = self->AngleTo(self->target);
 	if (self->target->flags & MF_SHADOW)
 	{
-		const int r1 = pr_d64face();
-		const int r2 = pr_d64face();
+		const int r1 = D64_Random();
+		const int r2 = D64_Random();
 		self->Angles.Yaw += DAngle::fromBam(unsigned(r2 - r1) << 21);
 	}
 }
@@ -657,7 +669,7 @@ DEFINE_ACTION_FUNCTION(AActor, A_D64Look)
 
 	if (self->SeeSound.isvalid())
 	{
-		S_Sound(self, CHAN_VOICE, 0, self->SeeSound, 1, (self->flags8 & MF8_FULLVOLSEE) ? ATTN_NONE : ATTN_NORM);
+		S_Sound(self, CHAN_VOICE, 0, D64_PickSound(self->SeeSound), 1, (self->flags8 & MF8_FULLVOLSEE) ? ATTN_NONE : ATTN_NORM);
 	}
 	self->SetState(self->SeeState);
 	return 0;
@@ -738,7 +750,7 @@ static void D64_Chase(AActor *self)
 			// MinMissileChance: 200 by default, as in the Kex engine.
 			const double dist = (D64_ApproxDistance(self, self->target) - (self->MeleeState != nullptr ? 64 : 192)) * self->missilechancemult;
 			const int idist = std::min(int(floor(dist)), int(self->MinMissileChance));
-			attack = idist <= pr_d64chase();
+			attack = idist <= D64_Random();
 		}
 		if (attack)
 		{
@@ -754,7 +766,7 @@ static void D64_Chase(AActor *self)
 		D64_NewChaseDir(self);
 	}
 
-	if (self->ActiveSound.isvalid() && pr_d64chase() < 3)
+	if (self->ActiveSound.isvalid() && D64_Random() < 3)
 	{
 		S_Sound(self, CHAN_VOICE, 0, self->ActiveSound, 1, ATTN_NORM);
 	}
@@ -789,20 +801,17 @@ DEFINE_ACTION_FUNCTION(AActor, A_D64Chase)
 //
 //==========================================================================
 
-static FRandom pr_d64puff("D64SpawnPuff");
-static FRandom pr_d64blood("D64SpawnBlood");
-
 static void D64_SpawnPuff(AActor *shooter, PClassActor *pufftype, DVector3 pos, double range)
 {
 	if (pufftype == nullptr) return;
-	const int r1 = pr_d64puff();
-	const int r2 = pr_d64puff();
+	const int r1 = D64_Random();
+	const int r2 = D64_Random();
 	pos.Z += (r2 - r1) / 64.;
 	AActor *puff = Spawn(shooter->Level, pufftype, pos, ALLOW_REPLACE);
 	if (puff == nullptr) return;
 	puff->target = shooter;
 	puff->Vel.Z = 1;
-	puff->tics = std::max(1, puff->tics - (pr_d64puff() & 1));
+	puff->tics = std::max(1, puff->tics - (D64_Random() & 1));
 	if (range == 80 && puff->MeleeState != nullptr)
 	{
 		puff->SetState(puff->MeleeState);	// the fist (the chainsaw reaches 1/65536 farther)
@@ -815,16 +824,16 @@ static void D64_SpawnBlood(AActor *bleeder, DVector3 pos, int damage)
 	if (bloodtype == nullptr) return;
 	for (int i = 0; i < 3; i++)
 	{
-		int r1 = pr_d64blood(), r2 = pr_d64blood();
+		int r1 = D64_Random(), r2 = D64_Random();
 		pos.Z += (r1 - r2) / 32.;
-		r1 = pr_d64blood(); r2 = pr_d64blood();
+		r1 = D64_Random(); r2 = D64_Random();
 		pos.X += (r1 - r2) / 16.;
-		r1 = pr_d64blood(); r2 = pr_d64blood();
+		r1 = D64_Random(); r2 = D64_Random();
 		pos.Y += (r1 - r2) / 16.;
 		AActor *blood = Spawn(bleeder->Level, bloodtype, pos, ALLOW_REPLACE);
 		if (blood == nullptr) continue;
 		blood->Vel.Z = 2;
-		blood->tics = std::max(1, blood->tics - (pr_d64blood() & 1));
+		blood->tics = std::max(1, blood->tics - (D64_Random() & 1));
 		if (damage < 9)
 		{
 			blood->SetState(blood->SpawnState + 2);	// small drops (DOOM64-RE: also from 9 to 12)
@@ -1076,10 +1085,10 @@ DEFINE_ACTION_FUNCTION(AActor, A_D64PosAttack)
 	}
 	D64_FaceTarget(self);
 
-	const int r1 = pr_d64posattack();
-	const int r2 = pr_d64posattack();
+	const int r1 = D64_Random();
+	const int r2 = D64_Random();
 	const DAngle angle = self->Angles.Yaw + DAngle::fromBam(unsigned(r2 - r1) << 20);
-	const int damage = ((pr_d64posattack() & 7) + 1) * 3;
+	const int damage = ((D64_Random() & 7) + 1) * 3;
 	D64_LineAttack(self, angle, MISSILERANGE, damage, pufftype);
 	return 0;
 }
@@ -1095,8 +1104,6 @@ DEFINE_ACTION_FUNCTION(AActor, A_D64PosAttack)
 // Doom64EX aims them up or down at the target.
 //
 //==========================================================================
-
-static FRandom pr_d64sposattack("D64SPosAttack");
 
 DEFINE_ACTION_FUNCTION(AActor, A_D64SPosAttack)
 {
@@ -1116,10 +1123,10 @@ DEFINE_ACTION_FUNCTION(AActor, A_D64SPosAttack)
 	const DAngle bangle = self->Angles.Yaw;
 	for (int i = 0; i < 3; i++)
 	{
-		const int r1 = pr_d64sposattack();
-		const int r2 = pr_d64sposattack();
+		const int r1 = D64_Random();
+		const int r2 = D64_Random();
 		const DAngle angle = bangle + DAngle::fromBam(unsigned(r1 - r2) << 20);
-		const int damage = ((pr_d64sposattack() % 5) + 1) * 3;
+		const int damage = ((D64_Random() % 5) + 1) * 3;
 		D64_LineAttack(self, angle, MISSILERANGE, damage, pufftype);
 	}
 	return 0;
@@ -1135,8 +1142,6 @@ DEFINE_ACTION_FUNCTION(AActor, A_D64SPosAttack)
 // to 22 degrees at that slope, 3 to 15 damage. The other monsters do not aim.
 //
 //==========================================================================
-
-static FRandom pr_d64playattack("D64PlayAttack");
 
 DEFINE_ACTION_FUNCTION(AActor, A_D64PlayAttack)
 {
@@ -1155,10 +1160,10 @@ DEFINE_ACTION_FUNCTION(AActor, A_D64PlayAttack)
 
 	const DAngle bangle = self->Angles.Yaw;
 	const double slope = D64_AimLineAttack(self, bangle, MISSILERANGE);
-	const int r1 = pr_d64playattack();
-	const int r2 = pr_d64playattack();
+	const int r1 = D64_Random();
+	const int r2 = D64_Random();
 	const DAngle angle = bangle + DAngle::fromBam(unsigned(r1 - r2) << 20);
-	const int damage = ((pr_d64playattack() % 5) + 1) * 3;
+	const int damage = ((D64_Random() % 5) + 1) * 3;
 	D64_LineAttack(self, angle, MISSILERANGE, damage, pufftype, slope);
 	return 0;
 }
@@ -1305,8 +1310,6 @@ DEFINE_ACTION_FUNCTION(AActor, D64SpawnPlayerMissile)
 //
 //==========================================================================
 
-static FRandom pr_d64bfgspray("D64BFGSpray");
-
 DEFINE_ACTION_FUNCTION(AActor, A_D64BFGSpray)
 {
 	PARAM_SELF_PROLOGUE(AActor);
@@ -1331,7 +1334,7 @@ DEFINE_ACTION_FUNCTION(AActor, A_D64BFGSpray)
 			int damage = 15;
 			for (int j = 0; j < 15; j++)
 			{
-				damage += pr_d64bfgspray() & 7;
+				damage += D64_Random() & 7;
 			}
 			P_DamageMobj(hit, shooter, shooter, damage, NAME_BFGSplash);
 		}
@@ -1355,8 +1358,6 @@ DEFINE_ACTION_FUNCTION(AActor, A_D64BFGSpray)
 //
 //==========================================================================
 
-static FRandom pr_d64laser("D64FireLaser");
-
 DEFINE_ACTION_FUNCTION(AActor, D64FireLaser)
 {
 	PARAM_SELF_PROLOGUE(AActor);
@@ -1366,7 +1367,7 @@ DEFINE_ACTION_FUNCTION(AActor, D64FireLaser)
 
 	AActor *target;
 	const double slope = D64_AimLineAttack(self, angle, 4096, &target, 40);
-	const int damage = ((pr_d64laser() & 7) + 1) * 10;
+	const int damage = ((D64_Random() & 7) + 1) * 10;
 	DVector3 end;
 	AActor *hit = D64_LineAttack(self, angle, 4096, damage, nullptr, slope, &end);
 	const DVector3 start = self->Pos() + DVector3(self->Angles.Yaw.ToVector(30), 40);
@@ -1395,8 +1396,6 @@ DEFINE_ACTION_FUNCTION(AActor, D64PlasmaAnimPic)
 //
 //==========================================================================
 
-static FRandom pr_d64melee("D64MeleeAttack");
-
 DEFINE_ACTION_FUNCTION(AActor, A_D64MeleeAttack)
 {
 	PARAM_SELF_PROLOGUE(AActor);
@@ -1414,7 +1413,7 @@ DEFINE_ACTION_FUNCTION(AActor, A_D64MeleeAttack)
 		{
 			S_Sound(self, CHAN_WEAPON, 0, hitsound, 1, ATTN_NORM);
 		}
-		P_DamageMobj(self->target, self, self, ((pr_d64melee() & 7) + 1) * damage, NAME_Melee);
+		P_DamageMobj(self->target, self, self, ((D64_Random() & 7) + 1) * damage, NAME_Melee);
 	}
 	return 0;
 }
@@ -1439,8 +1438,6 @@ DEFINE_ACTION_FUNCTION(AActor, A_D64MeleeAttack)
 //
 //==========================================================================
 
-static FRandom pr_d64missile("D64SpawnMissile");
-
 static AActor *D64_SpawnMissile(AActor *source, AActor *dest, PClassActor *type, double xoffs, double yoffs, double height, bool aim)
 {
 	if (type == nullptr)
@@ -1462,8 +1459,8 @@ static AActor *D64_SpawnMissile(AActor *source, AActor *dest, PClassActor *type,
 	DAngle an = (aim && dest != nullptr) ? (dest->Pos().XY() - pos.XY()).Angle() : source->Angles.Yaw;
 	if (dest != nullptr && (dest->flags & MF_SHADOW))
 	{
-		const int r1 = pr_d64missile();
-		const int r2 = pr_d64missile();
+		const int r1 = D64_Random();
+		const int r2 = D64_Random();
 		an += DAngle::fromBam(unsigned(r2 - r1) << 20);
 	}
 	th->Angles.Yaw = an;
@@ -1551,8 +1548,6 @@ DEFINE_ACTION_FUNCTION(AActor, A_D64MissileAttack)
 //
 //==========================================================================
 
-static FRandom pr_d64combo("D64ComboAttack");
-
 DEFINE_ACTION_FUNCTION(AActor, A_D64ComboAttack)
 {
 	PARAM_SELF_PROLOGUE(AActor);
@@ -1576,7 +1571,7 @@ DEFINE_ACTION_FUNCTION(AActor, A_D64ComboAttack)
 		{
 			S_Sound(self, CHAN_WEAPON, 0, meleesound, 1, ATTN_NORM);
 		}
-		P_DamageMobj(self->target, self, self, ((pr_d64combo() & 7) + 1) * damage, NAME_Melee);
+		P_DamageMobj(self->target, self, self, ((D64_Random() & 7) + 1) * damage, NAME_Melee);
 		return 0;
 	}
 	D64_SpawnMissile(self, self->target, missiletype, 0, 0, height, true);
@@ -1749,14 +1744,12 @@ DEFINE_ACTION_FUNCTION(AActor, A_D64PainDie)
 //
 //==========================================================================
 
-static FRandom pr_d64spidrefire("D64SpidRefire");
-
 DEFINE_ACTION_FUNCTION(AActor, A_D64SpidRefire)
 {
 	PARAM_SELF_PROLOGUE(AActor);
 
 	D64_FaceTarget(self);
-	if (pr_d64spidrefire() < 10)
+	if (D64_Random() < 10)
 	{
 		return 0;
 	}
@@ -1933,8 +1926,6 @@ DEFINE_ACTION_FUNCTION(AActor, A_D64RectMissile)
 //
 //==========================================================================
 
-static FRandom pr_d64tracer("D64Tracer");
-
 DEFINE_ACTION_FUNCTION(AActor, A_D64Tracer)
 {
 	PARAM_SELF_PROLOGUE(AActor);
@@ -1946,7 +1937,7 @@ DEFINE_ACTION_FUNCTION(AActor, A_D64Tracer)
 		if (smoke != nullptr)
 		{
 			smoke->Vel.Z = 1;
-			smoke->tics -= pr_d64tracer() & 3;
+			smoke->tics -= D64_Random() & 3;
 			if (smoke->tics < 1)
 			{
 				smoke->tics = 1;

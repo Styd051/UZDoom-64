@@ -1599,6 +1599,83 @@ nouvelle action tout de suite, sans enchaîner les états à 0 tic. Le joueur fa
 | Ligne sans effet | file des macros (4 places) | idem, mais « sans effet » = special inconnu | file des tags | `P_QueueSpecial` (ACS) | idem | — |
 | Réseau | — | — | armes et clés à déclencheur recréées | — | — | — |
 
+### Hasard (vérifié à l'étape 3.16)
+- **Table** (`1403e2fa0`) : les 256 octets de `rndtable` de Doom, identiques octet par octet à ceux
+  de RE (`d_main.c`).
+- **Deux index** : `P_Random` (`140668124`) pour la simulation, `M_Random` (`140668134`) pour le
+  ciel (feu `14018b9e0`, éclairs `14018b5f0`, phase 5). Un tirage avance l'index de 1 (sur 256),
+  puis lit la table. `P_Random` n'est pas une fonction : son code est recopié à chaque tirage, et
+  une différence `a − b` avance l'index de 2.
+- **Remise à 0** des deux index :
+  - **à chaque carte** (`P_SetupLevel` `140178df0`), comme RE ;
+  - en nouvelle partie (`140140c00`, menus `14014ec70` / `14014f8c0`, `-warp` `140139ad0`) ;
+  - à la lecture d'une démo (`140140e00`) et au démarrage (`14017eb30`).
+  Une sauvegarde les garde (`140171f30`, relus par `1401741a0`).
+- **Tirages de `P_Random`**, relevés dans le code machine (toutes les instructions qui lisent ou
+  écrivent l'index, y compris `A_Scream`, absente de l'export) :
+  - IA :
+    - `P_TryWalk` `14015a640` (`movecount` = r & 7) ;
+    - `P_NewChaseDir` `14015a690` (r > 200, puis r & 1) ;
+    - `A_Look` `14015ac70` : sons de vue 27 à 29 → 27 + (r & 1), 30 et 31 → 30 + (r & 1) ;
+    - `A_Chase` `14015ada0` (tir, puis son d'activité si r < 3) ;
+    - `A_FaceTarget` `14015b070` (2, cible `SHADOW`) ;
+    - `A_Tracer` `14015b0f0` (fumée, r & 3) ;
+    - `A_SpidRefire` `14015b650`.
+  - Attaques des monstres :
+    - `A_PosAttack` `14015b3a0` (angle `(r2 − r1) << 20`, puis dégâts) ;
+    - `A_SPosAttack` `14015b430`, `A_PlayAttack` `14015b510` ;
+    - `A_TroopMelee` `14015b6e0`, `A_SargAttack` `14015b780`, `A_HeadAttack` `14015b7f0`,
+      `A_BruisAttack` `14015b900` ;
+    - `A_Scream` `14015c800` : sons de mort 40 à 42 → 40 + (r & 1), 43 et 44 → 43 + (r & 1) ;
+    - `P_SpawnMissile` `1401639d0` (2, cible `SHADOW`) ;
+    - explosions des boss `140164480` (6).
+  - Impacts :
+    - `P_SpawnPuff` `140163800` (3) ;
+    - `P_SpawnBlood` `1401638b0` (7 par goutte, 3 gouttes) ;
+    - impact d'un missile `140162d00` : ((r & 7) + 1) × dégâts ;
+    - charge d'une âme `140162df0` ;
+    - `P_ExplodeMissile` `140162bb0` (r & 1) ;
+    - `P_TryMove` `140160e10` : un missile ou une âme qui touche un objet pendant ce déplacement.
+  - Dégâts, mort, apparition :
+    - `P_DamageMobj` `14015ec10` (chute en avant r & 1, douleur) ;
+    - `P_KillMobj` `14015ea20` (r & 1) ;
+    - `P_SpawnMapThing` `140163410` (durée d'état).
+  - Joueur :
+    - armes : `A_Punch` `140166ba0`, `A_Saw` `140166cb0`, `P_GunShot` `140167200`,
+      `A_FireShotgun` `140167350`, `A_FireShotgun2` `1401674b0`, `A_FireCGun` `140167680`,
+      `A_BFGSpray` `140167820`, `A_FireLaser` `140168b00` ;
+    - joueur mort : `P_DeathThink` `140180510` (phrase).
+  - Specials, lumières, secteurs (phase 4) :
+    - lumières `14015f150`, `14015f230`, `14015f5d0`, `14015fa00` ;
+    - `P_AddSectorSpecial` `14017dfb0` ;
+    - special 240 (ligne au hasard, dans `14017a910`) ;
+    - apparition par le special 224 `1401555f0` ;
+    - séisme `140162330` ;
+    - plateforme perpétuelle `140165890` ;
+    - secteurs à dégâts `14017dd30` (r < 5).
+- **UZDoom-64** :
+  - `d64_random.cpp` : table, `D64_Random` (`P_Random`), `D64_MRandom` (`M_Random`), remise à 0
+    dans `P_SetupLevel` ; les index vont dans la sauvegarde (après la carte) ;
+  - fonctions ZScript `D64Random` / `D64MRandom` ; commande `d64_random` ;
+  - étape 3.16a : tous les tirages de notre code natif Doom 64 ; dégâts d'impact des missiles
+    (`P_DoMissileDamage`) ; explosions des boss ; choix des sons de vue et de mort en paire
+    (`D64_PickSound`, `A_D64Scream` devenue native). UZDoom tire ces sons `$random` avec le
+    `rand()` du C.
+  - Restent pour la 3.16b : armes du joueur (ZScript), `P_DamageMobj`, `P_KillMobj`,
+    `P_SpawnMapThing`, `P_DeathThink`, `P_TryMove`. Les tirages des specials, des lumières et du ciel
+    viendront avec leurs phases (4 et 5).
+  - Les générateurs d'UZDoom (`FRandom`) ne touchent pas ces index : le reste du moteur peut tirer
+    à sa façon sans décaler la suite de Kex. La suite reste quand même liée à l'ordre de pensée des
+    objets (étape optionnelle des démos).
+
+| Point | Kex | DOOM64-RE | Doom64EX | DZDoom (idées) | DOOM 64 CE (indicatif) | Unseen Evil (indicatif) |
+|---|---|---|---|---|---|---|
+| Générateur | table de Doom, un index | idem | celui de Boom (une graine par usage, `rngseed`) | ceux de GZDoom (`FRandom`) | ceux d'UZDoom ; la table seulement pour son ciel de feu | ceux d'UZDoom |
+| Remise à 0 | chaque carte, nouvelle partie, démo | chaque carte (et `P_Start`), nouvelle partie | `M_ClearRandom` : graines refaites à chaque carte | graine de partie | idem | idem |
+| Sauvegarde | les deux index | — (pas de sauvegarde) | graines | états des générateurs | idem | idem |
+| Ciel | second index (`M_Random`) | second index, table lue directement pour le feu | `P_Random(pr_misc)` | — | table | — |
+| Sons en paire | `P_Random & 1` | idem | `P_Random(pr_see / pr_scream) & 1` | `$random` de SNDINFO | idem | idem |
+
 ### Numéros des sons des acteurs (son n = lump `SFX_<n + 32>`)
 1 pistolet · 2 fusil · 3 plasma · 4 BFG · 5-8 tronçonneuse (montée, ralenti, dans le vide,
 touche) · 9 roquette · 10 apparition · 11 explosion BFG · 12 impact · 20 douleur du joueur ·

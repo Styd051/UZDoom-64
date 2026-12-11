@@ -81,6 +81,7 @@
 #include "version.h"
 #include "vm.h"
 #include "wi_stuff.h"
+#include "d64_random.h"
 
 // MACROS ------------------------------------------------------------------
 
@@ -2252,6 +2253,7 @@ void G_DoLoadGame ()
 
 	STAT_Serialize(arc);
 	FRandom::StaticReadRNGState(arc);
+	D64_SerializeRandom(arc);	// [UZDoom-64] DOOM 64 random numbers (Kex engine)
 	P_ReadACSDefereds(arc);
 	P_ReadACSVars(arc);
 
@@ -2546,6 +2548,7 @@ void G_DoSaveGame (bool okForQuicksave, bool forceQuicksave, FString filename, c
 
 	STAT_Serialize(savegameglobals);
 	FRandom::StaticWriteRNGState(savegameglobals);
+	D64_SerializeRandom(savegameglobals);	// [UZDoom-64] DOOM 64 random numbers (Kex engine)
 	P_WriteACSDefereds(savegameglobals);
 	P_WriteACSVars(savegameglobals);
 	G_WriteVisited(savegameglobals);

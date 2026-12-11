@@ -59,6 +59,7 @@
 #include "r_utility.h"
 #include "shadowinlines.h"
 #include "vm.h"
+#include "d64_random.h"
 
 // State.
 
@@ -1318,7 +1319,17 @@ void P_DoMissileDamage(AActor* self, AActor* victim)
 		P_PoisonMobj(victim, self, self->target, self->PoisonDamage, self->PoisonDuration, self->PoisonPeriod, self->PoisonDamageType);
 
 	// Do damage
-	int damage = ripper ? self->GetMissileDamage(3, 2) : self->GetMissileDamage((self->flags4 & MF4_STRIFEDAMAGE) ? 3 : 7, 1);
+	int damage;
+	if (!ripper && (self->flags9 & MF9_D64LATECALL) && self->DamageVal >= 0)
+	{
+		// [UZDoom-64] A DOOM 64 missile: (1 to 8) x its damage, drawn from the random numbers of
+		// the Kex engine (missile impact 140162d00).
+		damage = ((D64_Random() & 7) + 1) * self->DamageVal;
+	}
+	else
+	{
+		damage = ripper ? self->GetMissileDamage(3, 2) : self->GetMissileDamage((self->flags4 & MF4_STRIFEDAMAGE) ? 3 : 7, 1);
+	}
 	if (damage > 0 || (self->flags6 & MF6_FORCEPAIN) || (self->flags7 & MF7_CAUSEPAIN))
 	{
 		if (ripper)
