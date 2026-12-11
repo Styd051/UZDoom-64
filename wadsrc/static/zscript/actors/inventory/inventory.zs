@@ -876,6 +876,10 @@ class Inventory : Actor
 				give.ClearCounters();
 		}
 
+		// [UZDoom-64] DOOM 64 trigger on touch (D64TRIGTOUCH, map option 0x40): its thing id, read
+		// before the pickup (an item kept in the inventory loses it).
+		int d64triggertid = bD64TRIGTOUCH ? tid : 0;
+
 		bool res;
 		[res, toucher] = give.CallTryPickup(toucher, true);
 		if (!res)
@@ -916,6 +920,9 @@ class Inventory : Actor
 
 		// [RH] Execute an attached special (if any)
 		DoPickupSpecial (toucher);
+
+		// [UZDoom-64] DOOM 64 trigger on touch (Kex engine 14015de30): the line whose tag is the thing id.
+		if (d64triggertid != 0) D64TouchTrigger(d64triggertid, toucher);
 
 		if (bCountItem)
 		{

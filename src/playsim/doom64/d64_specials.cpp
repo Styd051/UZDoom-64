@@ -36,6 +36,7 @@
 #include "actorinlines.h"
 #include "serializer_doom.h"
 #include "g_mapinfo.h"
+#include "vm.h"
 
 #include "d64_defs.h"
 #include "d64_doors.h"
@@ -166,13 +167,21 @@ static bool D64_CheckKeys(AActor *player, int word)
 // Kex engine (1401624f0): a player without the first, second or third
 // artifact gets the message $p_need_artifact of Doom64.kpf, without a sound.
 // With it, the first line whose tag is this tag + 1 is run as if the player
-// had used it, whatever its own activation (P_UseSpecialLine, 14017a910):
-// its special, then its switch texture if it is a use or shoot line, and its
-// special is cleared unless it repeats. DOOM64-RE checks the first artifact
-// for all three switches and plays the "oof" sound; Doom64EX is like Kex.
-// Things that are not players do nothing (the Kex engine would crash).
+// had used it, whatever its own activation (D64_UseSpecialLine). DOOM64-RE
+// checks the first artifact for all three switches and plays the "oof"
+// sound; Doom64EX is like Kex. Things that are not players do nothing (the
+// Kex engine would crash), nor does a missing line (Kex reads line -1).
 //
 //==========================================================================
+
+static line_t *D64_FindLineByTag(FLevelLocals *Level, int tag)
+{
+	for (auto &line : Level->lines)
+	{
+		if (Level->LineHasId(&line, tag)) return &line;
+	}
+	return nullptr;
+}
 
 static bool D64_ArtifactSwitch(FLevelLocals *Level, AActor *activator, int tag, int artifact)
 {
@@ -185,23 +194,8 @@ static bool D64_ArtifactSwitch(FLevelLocals *Level, AActor *activator, int tag, 
 		return false;
 	}
 
-	for (auto &target : Level->lines)
-	{
-		if (!Level->LineHasId(&target, tag + 1)) continue;
-		if (target.special != Doom64_Special) return false;
-
-		const int word = target.args[0];
-		if (!D64_ExecuteLineSpecial(Level, &target, activator, word, target.args[1])) return false;
-
-		const bool repeat = (target.flags & ML_REPEAT_SPECIAL) != 0;
-		if (word & (D64_SPECIAL_USE | D64_SPECIAL_SHOOT))
-		{
-			P_ChangeSwitchTexture(target.sidedef[0], repeat, target.special);
-		}
-		if (!repeat) target.special = 0;
-		return true;
-	}
-	return false;
+	line_t *target = D64_FindLineByTag(Level, tag + 1);
+	return target != nullptr && D64_UseSpecialLine(Level, target, activator);
 }
 
 //==========================================================================
@@ -413,4 +407,89 @@ bool D64_ExecuteLineSpecial(FLevelLocals *Level, line_t *line, AActor *activator
 			number & D64_SPECIAL_MACRO ? number - D64_SPECIAL_MACRO : number, line != nullptr ? line->Index() : -1);
 		return false;
 	}
+}
+
+//==========================================================================
+//
+// D64_UseSpecialLine
+//
+// A line run by a trigger, an artifact switch or (phase 4) a macro, whatever
+// its own activation, as the Kex engine's P_UseSpecialLine (14017a910): its
+// special with the rules of the activator (keys for a player; the rules of
+// the monsters for any other thing: THINGTRIGGER, or the few specials they
+// may use), then, if it did something, its switch if it is a use or shoot
+// line, and its special is cleared unless it repeats. Returns true when the
+// special did something, as the Kex engine (DOOM64-RE returns true for any
+// special it knows).
+//
+//==========================================================================
+
+bool D64_UseSpecialLine(FLevelLocals *Level, line_t *line, AActor *activator)
+{
+	if (line == nullptr || line->special != Doom64_Special) return false;
+
+	const int word = line->args[0];
+	if (!D64_ExecuteLineSpecial(Level, line, activator, word, line->args[1])) return false;
+
+	const bool repeat = (line->flags & ML_REPEAT_SPECIAL) != 0;
+	if (word & (D64_SPECIAL_USE | D64_SPECIAL_SHOOT))
+	{
+		P_ChangeSwitchTexture(line->sidedef[0], repeat, line->special);
+	}
+	if (!repeat) line->special = 0;
+	return true;
+}
+
+//==========================================================================
+//
+// D64_ActivateLineByTag
+//
+// Kex engine P_ActivateLineByTag (14017a8c0): D64_UseSpecialLine on the
+// first line whose tag is 'tag' (tag 0 included). True when no line has this
+// tag, as in Doom64EX; DOOM64-RE returns false, and its triggers then wait
+// in the macro queue.
+//
+//==========================================================================
+
+bool D64_ActivateLineByTag(FLevelLocals *Level, int tag, AActor *activator)
+{
+	line_t *line = D64_FindLineByTag(Level, tag);
+	return line == nullptr || D64_UseSpecialLine(Level, line, activator);
+}
+
+//==========================================================================
+//
+// D64_RunTrigger / D64TouchTrigger
+//
+// Triggers on touch and on death (Kex engine 14015de30 and 14015b2d0): the
+// line whose tag is the thing id, with the toucher or the dead thing as its
+// activator. When that line does nothing, the Kex engine keeps the thing id
+// and the activator in the queue of the macros (4 places), run when the
+// current macro ends: it comes with the macros (phase 4).
+//
+// D64TouchTrigger, for the pickups with D64TRIGTOUCH (Inventory.Touch) and
+// the trigger item 89: nothing for thing id 0 (Kex engine and Doom64EX;
+// DOOM64-RE has no such test).
+//
+//==========================================================================
+
+void D64_RunTrigger(FLevelLocals *Level, int tid, AActor *activator)
+{
+	if (!D64_ActivateLineByTag(Level, tid, activator))
+	{
+		DPrintf(DMSG_NOTIFY, "DOOM 64 trigger %d: the line did nothing (macro queue: phase 4)\n", tid);
+	}
+}
+
+DEFINE_ACTION_FUNCTION(AActor, D64TouchTrigger)
+{
+	PARAM_PROLOGUE;
+	PARAM_INT(tid);
+	PARAM_OBJECT(toucher, AActor);
+
+	if (tid != 0 && toucher != nullptr)
+	{
+		D64_RunTrigger(toucher->Level, tid, toucher);
+	}
+	return 0;
 }

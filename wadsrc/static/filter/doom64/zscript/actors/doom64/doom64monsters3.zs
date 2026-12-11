@@ -67,7 +67,7 @@ class Doom64HellKnight : Doom64Monster
 		BOSS J 8 A_D64Scream;
 		BOSS K 8;
 		BOSS L 8 A_D64Fall;
-		BOSS M 8;	// the death trigger comes with step 3.15
+		BOSS M 8 A_D64OnDeathTrigger;
 		BOSS N -1;
 		Stop;
 	}
@@ -108,7 +108,7 @@ class Doom64BaronOfHell : Doom64HellKnight
 		BOS1 J 8 A_D64Scream;
 		BOS1 K 8;
 		BOS1 L 8 A_D64Fall;
-		BOS1 M 8;	// the death trigger comes with step 3.15
+		BOS1 M 8 A_D64OnDeathTrigger;
 		BOS1 N -1;
 		Stop;
 	}
@@ -226,7 +226,7 @@ class Doom64Arachnotron : Doom64Monster
 		BSPI G 20 A_D64Scream;
 		BSPI H 7 A_D64Fall;
 		BSPI IJ 7;
-		BSPI K 7;	// the death trigger comes with step 3.15
+		BSPI K 7 A_D64OnDeathTrigger;
 		BSPI L -1;
 		Stop;
 	}
@@ -336,7 +336,7 @@ class Doom64Mancubus : Doom64Monster
 		FATT K 6 A_D64Scream;
 		FATT L 6 A_D64Fall;
 		FATT M 6;
-		FATT N 6;	// the death trigger comes with step 3.15
+		FATT N 6 A_D64OnDeathTrigger;
 		FATT O -1;
 		Stop;
 	}

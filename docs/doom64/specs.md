@@ -47,8 +47,8 @@ Un point introuvable dans Kex est signalé avant de coder, avec un repli propos�
 | `0x8` | ambush |
 | `0x10` | multijoueur seulement (non testé par Kex en solo) |
 | `0x20` | **retenu** : créé plus tard par le special 224 |
-| `0x40` | déclencheur au toucher |
-| `0x80` | déclencheur à la mort |
+| `0x40` | déclencheur au toucher : après un ramassage réussi, la ligne de tag = tid (sauf tid 0), § 9 |
+| `0x80` | déclencheur à la mort : sur une image de mort, quand plus aucun objet du tid n'a de santé, § 9 |
 | `0x100` | secret (compté dans le total) |
 | `0x200` | pas de combat entre monstres |
 | `0x400` / `0x800` | pas en deathmatch / pas en réseau [RE] (non testés par Kex en solo) |
@@ -210,6 +210,18 @@ et 164 actions par macro.
   jouée comme si le joueur l'utilisait, quelle que soit son activation (special, interrupteur si
   ligne « utiliser » ou « tir », special effacé s'il ne se répète pas). Monstres : rien.
   UZDoom-64 : étape 3.8 (`d64_specials.cpp`).
+- **Déclencheurs** [Ghidra] (étape 3.15) : au toucher (option `0x40`, et toujours pour l'objet 89)
+  et à la mort (option `0x80`), la première ligne dont le tag est le tid est jouée comme si
+  l'activateur l'utilisait, quelle que soit son activation (`P_ActivateLineByTag` `14017a8c0` →
+  `P_UseSpecialLine` `14017a910`) :
+  - règles du joueur (clés) ou des monstres (THINGTRIGGER, sinon les quelques specials permis) ;
+  - interrupteur si la ligne est « utiliser » ou « tir », special effacé sauf s'il est répétable ;
+  - aucune ligne de ce tag : rien ; ligne sans effet : file des macros de 4 places (phase 4) ;
+  - mort (`A_OnDeathTrigger` `14015b2d0`) : seulement quand aucun objet de ce tid n'a de santé,
+    joueurs, objets et décorations compris ; 16 images de mort, la fin de `A_PainDie` et celle du
+    tonneau ; pas pour les bots ;
+  - toucher : seulement après un ramassage réussi, pas pour le tid 0 ; l'objet 89 n'est jamais
+    retiré et rejoue sa ligne à chaque contact.
 - Clé manquante (joueur) : message de `Doom64.kpf` (« You need a red key. »…) et son « oof »
   [Ghidra].
 - Après succès : l'interrupteur bascule (retour après **15 tics** [Ghidra] ; RE compte 30 demi-tics
@@ -497,7 +509,7 @@ Specials de secteur présents dans les cartes Kex : 1, 2, 3, 8, 9, 11, 13, 17, 1
   - IA : missile sans attendre la fin du décompte des pas, pas de nouvelle direction juste après
     une attaque.
 - Marqueurs : 0 caméra, 14 destination de téléport, 2050 lanceur de fléchettes, 89 déclencheur
-  invisible, 90 marqueur laser.
+  invisible (touché, il joue la ligne de son tid sans être ramassé, § 9), 90 marqueur laser.
 - Décorations et restes [RE] [Ghidra] : 42 types (34, 1003-1051, 2051, 24).
   - Aucun ne tombe ; 16 suspendus au plafond (z = plafond − taille + z de la carte), 15 solides.
   - Feux translucides (192 / 255, grand feu 140 / 255).

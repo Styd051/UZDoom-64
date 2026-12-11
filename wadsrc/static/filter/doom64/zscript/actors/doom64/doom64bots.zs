@@ -29,7 +29,9 @@
 // What the three marines share (MT_PLAYERBOT1-3): 100 health, radius 32,
 // height 87, speed 16, pain 255 in 256, no reaction time, they may step down
 // any ledge (DROPOFF), the pistol sound for their shots, the player's pain and
-// death sounds. They are not spawned in deathmatch.
+// death sounds. They are not spawned in deathmatch. They die with the frames
+// of the player, which have no trigger on death (A_D64OnDeathTrigger), in the
+// Kex engine as in DOOM64-RE and Doom64EX.
 class Doom64PlayerBot : Doom64Monster abstract
 {
 	Default
@@ -79,7 +81,7 @@ class Doom64PlayerBot1 : Doom64PlayerBot
 		PLA1 N 5;
 		PLA1 O 5 A_XScream;
 		PLA1 P 5 A_D64Fall;
-		PLA1 QRSTU 5;	// the death trigger comes with step 3.15
+		PLA1 QRSTU 5;
 		PLA1 V -1;
 		Stop;
 	}
@@ -115,14 +117,14 @@ class Doom64PlayerBot2 : Doom64PlayerBot
 		PLA2 I 10 A_D64Scream;
 		PLA2 J 10 A_D64Fall;
 		PLA2 K 10;
-		PLA2 L 10;	// the death trigger comes with step 3.15
+		PLA2 L 10;
 		PLA2 M -1;
 		Stop;
 	XDeath:
 		PLA2 N 5;
 		PLA2 O 5 A_XScream;
 		PLA2 P 5 A_D64Fall;
-		PLA2 QRSTU 5;	// the death trigger comes with step 3.15
+		PLA2 QRSTU 5;
 		PLA2 V -1;
 		Stop;
 	}
@@ -161,7 +163,7 @@ class Doom64PlayerBot3 : Doom64PlayerBot
 		PLAY N 5;
 		PLAY O 5 A_XScream;
 		PLAY P 5 A_D64Fall;
-		PLAY QRSTU 5;	// the death trigger comes with step 3.15
+		PLAY QRSTU 5;
 		PLAY V -1;
 		Stop;
 	}

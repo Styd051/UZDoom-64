@@ -29,3 +29,17 @@ void D64_SetLineSpecial(line_t *line, int word, int tag, uint32_t d64flags);
 // Runs a DOOM 64 special (action of Doom64_Special). Returns true when it
 // did something, like P_UseSpecialLine in the DOOM 64 engines.
 bool D64_ExecuteLineSpecial(FLevelLocals *Level, line_t *line, AActor *activator, int word, int tag);
+
+// Runs a line whatever its activation, as the Kex engine's P_UseSpecialLine
+// (14017a910): its special, then its switch if it is a use or shoot line;
+// its special is cleared unless it repeats. True when the special did
+// something.
+bool D64_UseSpecialLine(FLevelLocals *Level, line_t *line, AActor *activator);
+
+// Kex engine P_ActivateLineByTag (14017a8c0): D64_UseSpecialLine on the first
+// line whose tag is 'tag'. True when no line has this tag.
+bool D64_ActivateLineByTag(FLevelLocals *Level, int tag, AActor *activator);
+
+// Triggers on touch and on death: the line whose tag is the thing id (the
+// macro queue, used when the line does nothing, comes in phase 4).
+void D64_RunTrigger(FLevelLocals *Level, int tid, AActor *activator);

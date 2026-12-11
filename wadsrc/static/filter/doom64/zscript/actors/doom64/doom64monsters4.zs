@@ -102,7 +102,7 @@ class Doom64Cyberdemon : Doom64Monster
 		CYBR K 5;
 		CYBR L 4 A_D64Fall;
 		CYBR M 4;
-		CYBR N 4;	// the death trigger comes with step 3.15
+		CYBR N 4 A_D64OnDeathTrigger;
 		CYBR O -1;
 		Stop;
 	}
@@ -194,7 +194,7 @@ class Doom64MotherDemon : Doom64Monster
 		RECT JK 8;
 		RECT L 5;
 		RECT M 4;
-		RECT N 3;	// the death trigger comes with step 3.15
+		RECT N 3 A_D64OnDeathTrigger;
 		RECT O 2;
 		Stop;
 	}

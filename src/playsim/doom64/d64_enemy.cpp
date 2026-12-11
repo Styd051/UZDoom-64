@@ -25,7 +25,8 @@
 ** Barrel (A_D64BarrelExplode): its death sound, the explosion thing 1 unit
 ** east and north of it, twice its height above its feet (a dead thing is a
 ** quarter of its height: 25 units for the barrel; DOOM64-RE: half its full
-** height, at its centre), then the radius attack of 128.
+** height, at its centre), then the radius attack of 128, then its trigger on
+** death.
 **
 **---------------------------------------------------------------------------
 **
@@ -57,6 +58,7 @@
 
 #include "d64_mobj.h"
 #include "d64_laser.h"
+#include "d64_specials.h"
 
 //==========================================================================
 //
@@ -157,6 +159,63 @@ static int D64_RadiusAttack(AActor *spot, AActor *source, int damage, PClassActo
 
 //==========================================================================
 //
+// A_D64OnDeathTrigger
+//
+// Kex engine A_OnDeathTrigger (14015b2d0), which is DOOM64-RE's: for a thing
+// with D64TRIGDEATH, once no thing with its thing id is alive any more, the
+// line whose tag is its thing id is run with it as the activator
+// (D64_RunTrigger). Any thing with health counts, players, items and
+// decorations included (thing id 0: the living player keeps it off); things
+// waiting for their removal at the end of the tic do not, like the removed
+// things of the Kex engine. An item kept in an inventory has lost its thing
+// id. Doom64EX and DOOM 64 CE count only the shootable things other than
+// players, and Doom64EX also makes the thing fall (A_Fall).
+//
+// The DOOM 64 monsters run it on one frame of their death (the same in the
+// Kex engine and DOOM64-RE); the Pain Elemental and the barrel at the end of
+// A_D64PainDie and A_D64BarrelExplode. The marine bots, which die like the
+// player, have none.
+//
+//==========================================================================
+
+static void D64_OnDeathTrigger(AActor *self)
+{
+	if (!(self->flags9 & MF9_D64TRIGDEATH))
+	{
+		return;
+	}
+
+	const int tid = self->tid;
+	AActor *other;
+	if (tid != 0)
+	{
+		auto it = self->Level->GetActorIterator(tid);
+		while ((other = it.Next()) != nullptr)
+		{
+			if (other->health > 0 && !(other->flags9 & MF9_D64LATEREMOVE)) return;
+		}
+	}
+	else
+	{
+		// Thing id 0 is not in the hash of thing ids.
+		auto it = self->Level->GetThinkerIterator<AActor>();
+		while ((other = it.Next()) != nullptr)
+		{
+			if (other->tid == 0 && other->health > 0 && !(other->flags9 & MF9_D64LATEREMOVE)) return;
+		}
+	}
+	D64_RunTrigger(self->Level, tid, self);
+}
+
+DEFINE_ACTION_FUNCTION(AActor, A_D64OnDeathTrigger)
+{
+	PARAM_SELF_PROLOGUE(AActor);
+	D64_OnDeathTrigger(self);
+	return 0;
+}
+
+//==========================================================================
+//
 // A_D64Explode
 //
 // The radius attack of DOOM 64 explosions (rockets, barrels), from this thing,
@@ -188,6 +247,7 @@ DEFINE_ACTION_FUNCTION(AActor, A_D64BarrelExplode)
 		Spawn(self->Level, spawntype, self->Pos() + DVector3(1, 1, self->Height * 2), ALLOW_REPLACE);
 	}
 	D64_RadiusAttack(self, self->target, 128);
+	D64_OnDeathTrigger(self);
 	return 0;
 }
 
@@ -1643,8 +1703,7 @@ static void D64_PainShootSkull(AActor *self, PClassActor *spawntype, unsigned an
 //
 // Kex engine A_PainAttack 14015c720: turn to the target, then two souls, one
 // 30 degrees to each side. A_PainDie 14015c770: no longer solid, three souls,
-// to the left, behind and to the right (its death trigger comes with step
-// 3.15).
+// to the left, behind and to the right, then its trigger on death.
 //
 //==========================================================================
 
@@ -1674,6 +1733,7 @@ DEFINE_ACTION_FUNCTION(AActor, A_D64PainDie)
 	D64_PainShootSkull(self, spawntype, angle + 0x40000000u);
 	D64_PainShootSkull(self, spawntype, angle + 0x80000000u);
 	D64_PainShootSkull(self, spawntype, angle + 0xC0000000u);
+	D64_OnDeathTrigger(self);
 	return 0;
 }
 

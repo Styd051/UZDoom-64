@@ -331,8 +331,26 @@ extend class Actor
 
 	// Barrel explosion (Kex engine 14015c900): death sound, the explosion thing
 	// given (none by default; the barrel of DOOM 64 gives Doom64BarrelExplosion),
-	// radius attack of 128.
+	// radius attack of 128, then its trigger on death.
 	native void A_D64BarrelExplode(class<Actor> spawntype = null);
+
+	// Triggers of the Kex engine, set by the DOOM 64 map options 0x40 and 0x80
+	// as the flags D64TRIGTOUCH and D64TRIGDEATH:
+	// - A_D64OnDeathTrigger (Kex A_OnDeathTrigger): with D64TRIGDEATH, once no
+	//   thing with this thing id has health left, runs the first line whose tag
+	//   is the thing id, with this thing as the activator. The DOOM 64 monsters
+	//   call it on one frame of their death, A_D64PainDie and A_D64BarrelExplode
+	//   at their end;
+	// - D64TouchTrigger: runs the first line whose tag is tid (nothing for 0),
+	//   with the toucher as the activator. Called when an item with
+	//   D64TRIGTOUCH is picked up (Inventory.Touch) and by the DOOM 64 trigger
+	//   item (89) each time it is touched.
+	// The line runs whatever its activation, as if the activator had used it:
+	// keys for a player, the rules of the monsters for other things; its switch
+	// turns if it is a use or shoot line, and its special is cleared unless it
+	// repeats (src/playsim/doom64/d64_specials.cpp).
+	native void A_D64OnDeathTrigger();
+	native static void D64TouchTrigger(int tid, Actor toucher);
 
 	// Light factor of the light amplification visor (300 when picked up, then
 	// lowered by 4 per tic once it runs out; 0 without it). The DOOM 64 map

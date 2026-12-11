@@ -72,7 +72,7 @@ class Doom64ShotgunGuy : Doom64Monster
 		POS1 H 5;
 		POS1 I 5 A_D64Scream;
 		POS1 J 5 A_D64Fall;
-		POS1 K 5;	// the death trigger comes with step 3.15
+		POS1 K 5 A_D64OnDeathTrigger;
 		POS1 L -1;
 		Stop;
 	XDeath:
@@ -80,7 +80,7 @@ class Doom64ShotgunGuy : Doom64Monster
 		POS1 N 5 A_XScream;
 		POS1 O 5 A_D64Fall;
 		POS1 PQRS 5;
-		POS1 T 5;	// the death trigger comes with step 3.15
+		POS1 T 5 A_D64OnDeathTrigger;
 		POS1 U -1;
 		Stop;
 	}
@@ -138,7 +138,7 @@ class Doom64NightmareImp : Doom64Monster
 		TRO1 L 8;
 		TRO1 M 8 A_D64Scream;
 		TRO1 N 6 A_D64Fall;
-		TRO1 O 6;	// the death trigger comes with step 3.15
+		TRO1 O 6 A_D64OnDeathTrigger;
 		TRO1 P -1;
 		Stop;
 	XDeath:
@@ -147,7 +147,7 @@ class Doom64NightmareImp : Doom64Monster
 		TRO1 S 5;
 		TRO1 T 5 A_D64Fall;
 		TRO1 UV 5;
-		TRO1 W 5;	// the death trigger comes with step 3.15
+		TRO1 W 5 A_D64OnDeathTrigger;
 		TRO1 X -1;
 		Stop;
 	}
@@ -223,7 +223,7 @@ class Doom64Spectre : Doom64Demon
 		SAR1 J 8 A_D64Scream;
 		SAR1 K 4;
 		SAR1 L 4 A_D64Fall;
-		SAR1 M 4;	// the death trigger comes with step 3.15
+		SAR1 M 4 A_D64OnDeathTrigger;
 		SAR1 N -1;
 		Stop;
 	}
@@ -275,7 +275,7 @@ class Doom64Cacodemon : Doom64Monster
 		HEAD I 8 A_D64Scream;
 		HEAD J 8;
 		HEAD K 8 A_D64Fall;
-		HEAD L 8;	// the death trigger comes with step 3.15
+		HEAD L 8 A_D64OnDeathTrigger;
 		HEAD M -1;
 		Stop;
 	}
@@ -367,7 +367,7 @@ class Doom64LostSoul : Doom64Monster
 		SKUL G 5 Bright;
 		SKUL H 5 Bright A_D64Scream;
 		SKUL I 5 Bright A_D64Fall;
-		SKUL J 5 Bright;	// the death trigger comes with step 3.15
+		SKUL J 5 Bright A_D64OnDeathTrigger;
 		SKUL K 4 Bright { Alpha = (int(round(Alpha * 255)) >> 2) / 255.; }
 		SKUL L 3 Bright;
 		SKUL MN 2 Bright;

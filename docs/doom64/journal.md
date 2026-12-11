@@ -2940,3 +2940,85 @@ laser », avec le tableau) :
   - sélecteur ;
   - aucune collision de noms fatale (les 3 nouveaux noms ne sont dans aucun mod connu).
 - Test de l'utilisateur : validé (« Test OK », 10/12/2026).
+
+### Étape 3.15 — Déclencheurs au toucher et à la mort (11/12/2026)
+
+**Vérifié dans les six sources** (notes Kex, « Déclencheurs au toucher et à la mort », avec le
+tableau) :
+- **Kex** :
+  - options `0x40` / `0x80` (`140163410`) ;
+  - `A_OnDeathTrigger` `14015b2d0` : plus aucun objet du tid en santé, joueurs, objets et
+    décorations compris ;
+  - ramassage `14015de30` : après un ramassage réussi, pas pour le tid 0, objet 89 jamais retiré ;
+  - `P_ActivateLineByTag` `14017a8c0` (vrai sans ligne) et `P_UseSpecialLine` `14017a910` (règles de
+    l'activateur, interrupteur, effacement ; vrai seulement si le special agit) ;
+  - file des macros `14015a450` ;
+  - images de mort de la table : 16 états, plus `A_PainDie` et le tonneau ; aucune pour les bots.
+- **RE** : même règle de mort ; pas de test du tid 0 au toucher ; sans ligne, mise en file.
+- **Doom64EX** :
+  - au déclencheur de mort, ne compte que les objets tirables hors joueurs, et appelle `A_Fall` ;
+  - tid 0 et objet 89 comme Kex ;
+  - en réseau, recrée les armes et les clés à déclencheur.
+- **DZDoom** (idées) : scripts ACS `A_OnDeathTrigger` (`ThingCount`) et `TouchTrigger`.
+- **CE** (indicatif) : les mêmes scripts, et `CountLiving` comme Doom64EX.
+- **Unseen Evil** (indicatif) : rien.
+
+**Ce qui a changé**
+- Options `0x40` / `0x80` → nouveaux drapeaux d'objet `D64TRIGTOUCH` / `D64TRIGDEATH`
+  (`MTF_D64TRIG*`, `HandleSpawnFlags`), utilisables par les mods.
+- **`d64_specials.cpp`** :
+  - `D64_UseSpecialLine` (une ligne jouée quelle que soit son activation, comme Kex) ;
+  - `D64_ActivateLineByTag` ;
+  - `D64_RunTrigger` ;
+  - natif `D64TouchTrigger` ;
+  - les interrupteurs d'artefact passent par la même fonction.
+- **`d64_enemy.cpp`** : `A_D64OnDeathTrigger`, aussi à la fin de `A_D64PainDie` et
+  `A_D64BarrelExplode`.
+- **Monstres** : l'action sur leurs images de mort (18 images).
+- **Bots** : le commentaire faux qui l'annonçait est retiré (ils meurent avec les images du joueur).
+- **`inventory.zs`** : `Inventory.Touch` lance la ligne après un ramassage réussi. Le tid est lu
+  avant le ramassage, car UZDoom le retire à un objet gardé dans l'inventaire.
+- **`Doom64TriggerItem`** (89) : devient `SPECIAL`. Touché, il rejoue sa ligne à chaque contact et
+  reste en place.
+- La file des macros, utilisée quand la ligne ne fait rien, viendra avec les macros (phase 4). En
+  attendant, un message en mode `developer`.
+
+**Données** : 649 objets avec un déclencheur à la mort, 206 au toucher, 76 objets 89. La plupart
+visent des macros ou sont retenus par l'option `0x20`, ce qui relève de la phase 4.
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement.
+- Mini-mod de test (scratchpad) :
+  - **MAP01** :
+    - 9 tonneaux sur 10 détruits : rien. Le 10ᵉ : la ligne 1163 part sur son image E, 14 tics après,
+      et perd son special ; la plateforme descend de 8 par tic, attend 90 tics, puis remonte ;
+    - un objet vivant du même tid bloque le déclencheur. Le Pain Elemental sans le drapeau ne le
+      lance jamais ; avec le drapeau, il le lance sur son image G (`A_D64PainDie`) ;
+    - le Zombieman le lance sur son image K ;
+  - **MAP04** : porte ouverte par la mort du spectre.
+  - **MAP23** : les arachnotrons sont refusés par la règle des monstres (ligne sans `THINGTRIGGER`).
+  - **MAP25** : la mort du Cyberdemon lance la sortie vers MAP26.
+  - **MAP24** : la mort des Cyberdemons lance la sortie secrète vers MAP28.
+  - **MAP37** : le Hell Knight lance la ligne 2100 (sans activation) sur son image M.
+  - **Toucher** :
+    - MAP24 : l'armure refusée à 100 ne déclenche rien, puis, une fois ramassée, ouvre la porte ;
+    - MAP25 : le lance-roquettes fait descendre le sol ;
+    - MAP08 : l'objet 89 reste ; sa ligne répétable relance la plateforme, mais rien pendant
+      qu'elle bouge ;
+    - MAP20 : objets 89 ;
+    - tid 0, tid sans ligne et special 224 : rien ;
+  - **Sauvegarde** rechargée : drapeaux gardés, déclencheur toujours actif.
+- Un de mes lancements (`-loadgame` avec un chemin complet au lieu du nom) a ouvert la fenêtre
+  d'erreur « Cannot find savegame » pendant 2 minutes. Le moteur ajoute lui-même le dossier : la
+  règle est notée pour les tests suivants.
+- 40 cartes ; 61 cartes de DOOM64RR ; 4 cartes jouées 900 tics, sans erreur.
+- Non-régression :
+  - les 5 jeux pendant 300 tics, plus Doom II avec `-fast` : Strife et SVE identiques au pixel ;
+    ailleurs, seuls des monstres et la classe tirée au hasard dans Hexen changent ;
+  - DOOM 64 CE (identique) et Unseen Evil ; MAP01 jouée identique ;
+  - la capture de MAP12 change, comme entre toutes les étapes précédentes : le hasard n'y est pas
+    fixé, et les boules de feu des Imps poussent le joueur ;
+  - sélecteur ;
+  - aucune collision de noms fatale (88 noms globaux, dont les 4 nouveaux ; aucun dans un mod
+    connu).
+- Test de l'utilisateur : validé (« Test OK », 11/12/2026).

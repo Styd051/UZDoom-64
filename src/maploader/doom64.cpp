@@ -458,10 +458,11 @@ void MapLoader::FinishLoadingDoom64Sides()
 // Converts the things as the Kex engine spawns them (P_SpawnMapThing,
 // docs/doom64/specs.md, section 2): skill bits 1, 2 and 4, angle rounded
 // down to 45 degrees, height added to the floor (or to the ceiling for
-// SPAWNCEILING things, which UZDoom counts downwards), thing id. Things
-// with option 0x20 are held back until special 224 spawns them (phase 4);
-// they are not spawned at the start, as in the Kex engine. Returns their
-// number.
+// SPAWNCEILING things, which UZDoom counts downwards), thing id, triggers
+// on touch (0x40) and on death (0x80) as the flags D64TRIGTOUCH and
+// D64TRIGDEATH. Things with option 0x20 are held back until special 224
+// spawns them (phase 4); they are not spawned at the start, as in the Kex
+// engine. Returns their number.
 //
 // Thing type 0 is the camera of DOOM 64, but UZDoom never spawns editor
 // number 0: the camera is given its class (Doom64Camera) directly, under a
@@ -475,6 +476,8 @@ uint16_t MakeSkill(int flags);	// maploader.cpp
 
 static constexpr int D64_MTF_AMBUSH = 0x8;
 static constexpr int D64_MTF_SPAWN = 0x20;			// held back until special 224
+static constexpr int D64_MTF_TRIGTOUCH = 0x40;		// picked up, runs the line whose tag is its thing id
+static constexpr int D64_MTF_TRIGDEATH = 0x80;		// dead, runs the line whose tag is its thing id (A_D64OnDeathTrigger)
 static constexpr int D64_MTF_SECRET = 0x100;		// counts as a secret when picked up
 static constexpr int D64_MTF_NOINFIGHTING = 0x200;
 static constexpr int D64_MTF_NIGHTMARE = 0x1000;	// twice the health, D64NIGHTMARE (Kex)
@@ -521,6 +524,8 @@ int MapLoader::LoadDoom64Things(MapData *map)
 		if (options & D64_MTF_AMBUSH) mti.flags |= MTF_AMBUSH;
 		if (options & D64_MTF_SECRET) mti.flags |= MTF_SECRET;
 		if (options & D64_MTF_NOINFIGHTING) mti.flags |= MTF_NOINFIGHTING;
+		if (options & D64_MTF_TRIGTOUCH) mti.flags |= MTF_D64TRIGTOUCH;
+		if (options & D64_MTF_TRIGDEATH) mti.flags |= MTF_D64TRIGDEATH;
 		if (options & D64_MTF_NIGHTMARE) mti.flags |= MTF_D64NIGHTMARE;
 		mti.Gravity = 1;
 		mti.RenderStyle = STYLE_Count;

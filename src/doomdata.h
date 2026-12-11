@@ -431,6 +431,8 @@ enum EMapThingFlags
 	MTF_CONSOLETHING	= 0x800000, // Console spawned (i.e summon)
 	MTF_NONSPAWNTHING	= (MTF_MAPTHING|MTF_CONSOLETHING), // [inkoalawetrust]: Rachael didn't want a dedicated MTF_SPAWNTHING flag taking up the field, so check if the other 2 flags aren't true instead.
 
+	MTF_D64TRIGTOUCH	= 0x20000000,	// [UZDoom-64] DOOM 64 option 0x40 (Kex engine): D64TRIGTOUCH
+	MTF_D64TRIGDEATH	= 0x40000000,	// [UZDoom-64] DOOM 64 option 0x80 (Kex engine): D64TRIGDEATH
 	MTF_D64NIGHTMARE	= 0x80000000,	// [UZDoom-64] DOOM 64 option 0x1000 (Kex engine): twice the health, D64NIGHTMARE
 
 	// BOOM and DOOM compatible versions of some of the above

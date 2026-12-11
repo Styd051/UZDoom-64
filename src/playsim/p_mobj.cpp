@@ -5855,6 +5855,9 @@ void AActor::HandleSpawnFlags ()
 		health *= 2;
 		flags9 |= MF9_D64NIGHTMARE;
 	}
+	// [UZDoom-64] DOOM 64 triggers on touch and on death (Kex engine P_SpawnMapThing 140163410).
+	if (SpawnFlags & MTF_D64TRIGTOUCH) flags9 |= MF9_D64TRIGTOUCH;
+	if (SpawnFlags & MTF_D64TRIGDEATH) flags9 |= MF9_D64TRIGDEATH;
 	if (SpawnFlags & MTF_FRIENDLY)
 	{
 		// Friendlies don't count as kills!

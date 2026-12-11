@@ -1531,6 +1531,74 @@ nouvelle action tout de suite, sans enchaîner les états à 0 tic. Le joueur fa
 | 3010 | bot immobile (vitesse 0), palette 0 | idem | idem | idem | autre objet (cible d'entraînement) | — |
 | Option 0x200 | jamais de riposte, même au joueur | idem | idem | règle de GZDoom (joueur permis) | règle d'UZDoom | — |
 
+### Déclencheurs au toucher et à la mort (vérifiés à l'étape 3.15)
+- **Options de carte** (`P_SpawnMapThing` `140163410`) : `0x40` → drapeau d'objet `0x40000`
+  (toucher), `0x80` → `0x2000` (mort). Les objets retenus par `0x20` gardent leurs options jusqu'au
+  special 224 (phase 4).
+- **Mort** (`A_OnDeathTrigger` `14015b2d0`, comme RE) : rien sans le drapeau `0x2000`. Kex parcourt
+  tous les objets (sauf ceux en cours de retrait) ; s'il en reste un **de même tid avec une santé
+  positive**, rien : joueurs, objets à ramasser et décorations comptent aussi (santé de la table,
+  1000 pour la plupart). Sinon, la première ligne dont le tag est le tid (tag 0 compris) est passée à
+  `P_UseSpecialLine` (`14017a910`) avec l'objet mort comme activateur. Aucune ligne de ce tag :
+  rien. Ligne sans effet : l'activateur et le tid vont dans la file des macros (`14015a450`, 4
+  places, lue quand une macro se termine).
+- **Images** : la table de Kex est celle de RE. États 63 (Demon et Spectre, `SARG M`), 96 (`FATT
+  N`), 116 / 125 (`POSS K` / `T`), 145 / 154 (sergent), 177 / 185 (Imp et Nightmare Imp, `TROO O` /
+  `W`), 210 (`HEAD L`), 231 / 252 (`BOSS M`), 269 (`SKUL J`), 296 (`BSPI K`), 321 (`CYBR N`), 368
+  (`RECT N`) ; le Pain Elemental à la fin de `A_PainDie` (`14015c770`), le tonneau à la fin de
+  `14015c900`. Les bots (types 1 à 3) meurent avec les images du joueur (10 à 24) : **aucun
+  déclencheur**.
+- **Toucher** (ramassage `14015de30`) : seulement après un ramassage réussi (un objet refusé ne
+  déclenche rien). Si l'objet a `0x40000` ou est le déclencheur (type 23, `MT_FAKEITEM`, n° 89), et
+  si son tid n'est pas 0 : `P_ActivateLineByTag(tid, joueur)`, et la file des macros si elle rend
+  faux. Puis compteurs, retrait, flash et son ; le déclencheur 89 s'arrête avant : jamais retiré, ni
+  message, ni son, ni flash. Il rejoue donc sa ligne à chaque contact, y compris quand un sol qui
+  bouge revérifie la position du joueur.
+- **`P_ActivateLineByTag`** (`14017a8c0`) : `P_UseSpecialLine` sur la première ligne de ce tag ;
+  **vrai** si aucune ligne n'a ce tag (RE : faux, donc mise en file).
+- **`P_UseSpecialLine`** (`14017a910`), pour une ligne trouvée par son tag :
+  - son activation (traverser, utiliser, tirer) n'est pas regardée ;
+  - règles de l'activateur : pour un joueur, les clés ; pour un autre objet, missile refusé, puis,
+    sans `THINGTRIGGER` (`0x1000`), ni ligne secrète, ni verrou, et seulement utiliser + 1,
+    traverser + 4 / 10 / 39 / 125, tirer + 2 ;
+  - si le special a agi : interrupteur basculé si la ligne est « utiliser » ou « tirer », special
+    effacé sauf s'il est répétable ;
+  - rend vrai seulement si le special a agi (RE : vrai pour tout special connu, même sans effet).
+- **Données** (40 cartes) : 649 objets avec le déclencheur à la mort (dont 280 retenus par `0x20`) ;
+  206 au toucher (dont 73 objets 89 et 33 retenus) ; 76 objets 89 (3 sans `0x40`, déclenchés
+  quand même). Les lignes visées sont surtout des macros (phase 4) et le special 224 (phase 4). Cas
+  sans macro testables dès la 3.15 :
+  - MAP01 : les 10 tonneaux (tid 8) font descendre la plateforme de la ligne 1163 ;
+  - MAP04 : les spectres ouvrent la porte de la ligne 896 ;
+  - MAP16 et MAP37 : des sols descendent ;
+  - MAP23 : la mort des arachnotrons vise la ligne 413, sans `THINGTRIGGER` et dont le special
+    n'est pas permis aux monstres, donc refusée ;
+  - MAP24 et MAP25 : la mort des Cyberdemons lance une sortie (secrète vers MAP28, normale vers
+    MAP26) ;
+  - MAP08 et MAP20 : objets 89.
+  Tid 0 : 2 objets au toucher (rien) et 4 à la mort (le joueur vivant les bloque). 8 objets visent
+  un tid sans ligne.
+- **UZDoom-64** (étape 3.15) :
+  - drapeaux `D64TRIGTOUCH` / `D64TRIGDEATH`, posés par les options `0x40` / `0x80` ;
+  - action `A_D64OnDeathTrigger` ;
+  - `D64TouchTrigger`, appelé par `Inventory.Touch` (le tid est lu avant le ramassage : UZDoom
+    retire le tid d'un objet gardé) et par `Doom64TriggerItem` (devenu `SPECIAL`) ;
+  - `D64_UseSpecialLine` / `D64_ActivateLineByTag`, aussi utilisés par les interrupteurs d'artefact.
+
+  File des macros : phase 4 (en attendant, un message en mode `developer`).
+
+| Point | Kex | DOOM64-RE | Doom64EX | DZDoom (idées) | DOOM 64 CE (indicatif) | Unseen Evil (indicatif) |
+|---|---|---|---|---|---|---|
+| Qui empêche le déclencheur de mort | tout objet du tid encore en santé, joueurs compris | idem | objets tirables seulement, hors joueurs | `ThingCount(0, tid)` (ACS) | tirables vivants, hors joueurs (`CountLiving`) | — |
+| `A_Fall` en plus | non | non | oui | non | — | — |
+| Images de mort | 16 états de la table, `A_PainDie`, tonneau | idem | idem | mêmes images (ACS) | les siennes | — |
+| Bots | aucun déclencheur | idem | idem | — | — | — |
+| Toucher avec le tid 0 | rien | ligne de tag 0 | rien | special de l'objet | special de l'objet | — |
+| Objet 89 | jamais retiré, sa ligne à chaque contact | idem | idem | special `TouchTrigger` (ACS) | idem | — |
+| Aucune ligne de ce tag | rien | file des macros | rien | — | — | — |
+| Ligne sans effet | file des macros (4 places) | idem, mais « sans effet » = special inconnu | file des tags | `P_QueueSpecial` (ACS) | idem | — |
+| Réseau | — | — | armes et clés à déclencheur recréées | — | — | — |
+
 ### Numéros des sons des acteurs (son n = lump `SFX_<n + 32>`)
 1 pistolet · 2 fusil · 3 plasma · 4 BFG · 5-8 tronçonneuse (montée, ralenti, dans le vide,
 touche) · 9 roquette · 10 apparition · 11 explosion BFG · 12 impact · 20 douleur du joueur ·

@@ -65,7 +65,7 @@ class Doom64ZombieMan : Doom64Monster
 		POSS H 5;
 		POSS I 5 A_D64Scream;
 		POSS J 5 A_D64Fall;
-		POSS K 5;	// the death trigger comes with step 3.15
+		POSS K 5 A_D64OnDeathTrigger;
 		POSS L -1;
 		Stop;
 	XDeath:
@@ -73,7 +73,7 @@ class Doom64ZombieMan : Doom64Monster
 		POSS N 5 A_XScream;
 		POSS O 5 A_D64Fall;
 		POSS PQRS 5;
-		POSS T 5;	// the death trigger comes with step 3.15
+		POSS T 5 A_D64OnDeathTrigger;
 		POSS U -1;
 		Stop;
 	}
@@ -128,7 +128,7 @@ class Doom64Imp : Doom64Monster
 		TROO L 8;
 		TROO M 8 A_D64Scream;
 		TROO N 6 A_D64Fall;
-		TROO O 6;	// the death trigger comes with step 3.15
+		TROO O 6 A_D64OnDeathTrigger;
 		TROO P -1;
 		Stop;
 	XDeath:
@@ -137,7 +137,7 @@ class Doom64Imp : Doom64Monster
 		TROO S 5;
 		TROO T 5 A_D64Fall;
 		TROO UV 5;
-		TROO W 5;	// the death trigger comes with step 3.15
+		TROO W 5 A_D64OnDeathTrigger;
 		TROO X -1;
 		Stop;
 	}
@@ -188,7 +188,7 @@ class Doom64Demon : Doom64Monster
 		SARG J 8 A_D64Scream;
 		SARG K 4;
 		SARG L 4 A_D64Fall;
-		SARG M 4;	// the death trigger comes with step 3.15
+		SARG M 4 A_D64OnDeathTrigger;
 		SARG N -1;
 		Stop;
 	}
