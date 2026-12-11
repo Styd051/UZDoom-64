@@ -3094,3 +3094,61 @@ visent des macros ou sont retenus par l'option `0x20`, ce qui relève de la phas
   - sélecteur ;
   - aucune collision de noms fatale (91 noms globaux, dont les 3 nouveaux).
 - Test de l'utilisateur : validé (« Test OK », 11/12/2026).
+
+### Étape 3.16b — Le hasard de Kex pour le joueur, les dégâts, la mort et l'apparition (11/12/2026)
+
+**Vérifié dans Kex**, comparé à RE et Doom64EX (notes Kex, « Hasard ») :
+- **Armes du joueur** (`A_Punch` `140166ba0`, `A_Saw` `140166cb0`, `P_GunShot` `140167200`,
+  `A_FireShotgun` `140167350`, `A_FireShotgun2` `1401674b0`) : dégâts d'abord, puis l'écart
+  d'angle. Notre ZScript suivait déjà cet ordre et ces signes.
+- **`P_DamageMobj`** (`14015ec10`) :
+  - chute en avant (r & 1), seulement sous 40 de dégâts, si la cible meurt et que l'agresseur est
+    64 unités plus bas ;
+  - puis un tirage de douleur à **chaque** coup survécu, même sans douleur possible ;
+  - rien pour un joueur invulnérable.
+- **`P_KillMobj`** (`14015ea20`) : un tirage à chaque mort, joueur compris.
+- **`P_SpawnMapThing`** (`140163410`) : l'objet solide coincé est retiré **avant** le tirage de
+  durée.
+- **`P_DeathThink`** (`140180510`) : phrase `r % 12`, pour tout joueur mort.
+- **`P_TryMove`** (`140160e10`) et **`PIT_CheckThing`** (`140164950`) : un missile qui touche un
+  objet tirable pendant ce déplacement le blesse aussitôt. C'est le cas du missile du joueur à son
+  départ (`P_SpawnPlayerMissile` `140163c20`), comme dans RE (`p_map.c`).
+  - **Erreur de la 3.14a** : j'avais noté qu'à bout portant seul le souffle comptait. Le monstre
+    prend en fait d'abord des dégâts directs, puis le souffle.
+
+**Ce qui a changé**
+- **`doom64shared.zs`** : les armes du joueur et la chute en avant tirent `D64Random`.
+- **`p_interaction.cpp`** :
+  - `ReactToDamage` tire la douleur de Kex pour une chose `D64PHYSICS` qui survit (pas pour un
+    joueur invulnérable) et la passe à `TriggerPainChance` ;
+  - chaque mort tire un nombre, avec 0 ou 1 tic de moins à sa première image, joueur compris.
+- **`p_mobj.cpp`** : sur une carte Doom 64, la durée du premier état est tirée après le retrait des
+  objets coincés.
+- **`doom64player.zs`** : la phrase du joueur mort est tirée pour tout joueur, pas seulement le
+  joueur local.
+- **`d64_enemy.cpp`** : le missile du joueur qui ne peut pas avancer blesse l'objet tirable sur son
+  chemin, de ((r & 7) + 1) × ses dégâts (`P_DoMissileDamage`), puis explose.
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement.
+- Mini-mod de test (scratchpad) :
+  - **Apparition** : MAP01, MAP02 et MAP05 tirent 60, 44 et 102 nombres au chargement, les nombres
+    calculés depuis les tables de Kex ; le moteur compte les mêmes objets.
+  - **Armes** : pistolet 4 puis 8 dégâts depuis les index 0 et 1, l'index avançant de 5 (dégâts,
+    impact sur 3, douleur) ; poing 3 dégâts, index + 7.
+  - **Mort** : première image de 5 tics depuis l'index 0 (8, pair), de 4 depuis l'index 1 (109).
+  - **Roquette à bout portant** : 20 dégâts directs depuis l'index 0, 120 depuis l'index 1, avant le
+    souffle.
+  - **Joueur mort** : après 1 800 tics, l'index vaut 2 (la mort, puis la phrase) et la phrase est
+    `p_mock_01` (« T'AURAIS PAS DÛ FAIRE ÇA. »).
+  - **Graines** : la scène avec un Zombieman et un Imp reste identique avec deux graines d'UZDoom.
+  - Les tonneaux de MAP01 (3.15) lancent toujours leur plateforme.
+- 40 cartes ; 61 cartes de DOOM64RR ; 4 cartes jouées 900 tics, sans erreur ; MAP01 et MAP02 jouées
+  identiques au pixel ; MAP05 change (un monstre meurt autrement : autre suite de tirages).
+- Non-régression :
+  - les 5 jeux pendant 300 tics, plus Doom II avec `-fast` : seuls des monstres, le garde de Strife
+    et la classe tirée au hasard dans Hexen changent ;
+  - DOOM 64 CE et Unseen Evil ;
+  - sélecteur ;
+  - aucune collision de noms fatale (aucun nouveau nom global).
+- Test de l'utilisateur : validé (« Test OK », 11/12/2026).

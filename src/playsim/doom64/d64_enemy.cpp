@@ -1227,9 +1227,10 @@ DEFINE_ACTION_FUNCTION(AActor, D64LineAttack)
 // - the missile starts height units above the shooter's feet, plays its
 //   SeeSound from itself, and flies at its speed along the angle and slope;
 // - if the last aim stopped at a wall within 50 units (0xC80 of the trace),
-//   or if the missile cannot move offset units ahead of the shooter, it
-//   explodes at once; what blocked it is not hurt (DOOM 64 missiles hurt at
-//   the end of the tic, P_ExplodeMissile does not).
+//   it explodes at once; else it moves offset units ahead of the shooter
+//   (P_TryMove 140160e10, which is DOOM64-RE's): a shootable thing in the
+//   way is hurt at once, (1 to 8) x the missile's damage, and the missile
+//   explodes.
 //
 // D64PlasmaAnimPic: the frame of the plasma rifle's coil that A_PlasmaAnimate
 // shows next (Kex 140167060: a counter of the whole game, 0, 1, 2, 0...).
@@ -1277,7 +1278,17 @@ static AActor *D64_SpawnPlayerMissile(AActor *source, PClassActor *type, double 
 	th->Vel = DVector3(an.ToVector(th->Speed), th->Speed * slope);
 
 	const DVector2 ahead = source->Pos().XY() + an.ToVector(offset);
-	if ((blockfrac >= 0 && blockfrac <= 0xC80 / 65536.) || !P_TryMove(th, ahead, false))
+	bool blocked = blockfrac >= 0 && blockfrac <= 0xC80 / 65536.;
+	if (!blocked && !P_TryMove(th, ahead, false))
+	{
+		blocked = true;
+		AActor *hit = th->BlockingMobj;
+		if (hit != nullptr && (hit->flags & MF_SHOOTABLE) && !(th->ObjectFlags & OF_EuthanizeMe))
+		{
+			P_DoMissileDamage(th, hit);	// the Kex engine's random numbers for D64LATECALL missiles
+		}
+	}
+	if (blocked)
 	{
 		if (th->ObjectFlags & OF_EuthanizeMe)
 		{

@@ -601,7 +601,8 @@ Specials de secteur présents dans les cartes Kex : 1, 2, 3, 8, 9, 11, 13, 17, 1
   - missiles du joueur (`P_SpawnPlayerMissile`) : visée depuis la hauteur du départ (roquette 42,
     plasma et BFG 32), au centre puis ± 5,625° ; départ à 30 (roquette, BFG) ou 40 (plasma) unités
     devant ; explosion immédiate si un mur arrête la visée à moins de 50 unités ou si le missile ne
-    peut pas avancer jusque-là (un monstre tout près ne prend alors que le souffle) ;
+    peut pas avancer jusque-là ; un monstre tout près prend alors ((r & 7) + 1) × les dégâts du
+    missile, puis le souffle (corrigé à l'étape 3.16b : la 3.14a ne donnait que le souffle) ;
   - lance-roquettes (2003) : éclair à l'opacité 100, roquette 8 tics plus tard, recul, poussée de 2
     vers l'arrière au sol, une roquette toutes les 18 tics touche tenue ;
   - fusil à plasma (2004) : une boule toutes les 4 tics (vitesse 40, dégâts 5 à 40), sans recul ; la
@@ -638,9 +639,10 @@ Specials de secteur présents dans les cartes Kex : 1, 2, 3, 8, 9, 11, 13, 17, 1
   UZDoom-64 : étape 3.7b.
 - Hasard [Ghidra] : table `rndtable` de Doom, un index pour la simulation (`P_Random`) et un pour le
   ciel (`M_Random`), avancés avant chaque lecture, remis à 0 à chaque carte (comme RE), en nouvelle
-  partie et pour une démo, gardés par les sauvegardes. UZDoom-64 : `d64_random.cpp` (étape 3.16a :
-  monstres, impacts, sons en paire ; 3.16b : joueur, dégâts, mort, apparition ; specials et ciel avec
-  les phases 4 et 5).
+  partie et pour une démo, gardés par les sauvegardes. Une carte tire d'abord un nombre par objet
+  dont le premier état dure (MAP01 : 60). UZDoom-64 : `d64_random.cpp` (étape 3.16a : monstres,
+  impacts, sons en paire ; 3.16b : armes du joueur, dégâts, mort, apparition, joueur mort ; specials
+  et ciel avec les phases 4 et 5).
 
 ## 14. Déroulement du jeu [RE] [données]
 

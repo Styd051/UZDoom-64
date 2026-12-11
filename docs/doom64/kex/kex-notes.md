@@ -882,9 +882,11 @@ nouvelle action tout de suite, sans enchaîner les états à 0 tic. Le joueur fa
   créé à z + hauteur, **son de départ joué depuis le missile** (octets relus ; RE : depuis le joueur),
   vitesse × (cos, sin, pente) ; puis, si le **dernier tracé** de visée s'est arrêté sur une ligne à
   moins de `0xC80` (50 unités sur 1024), ou si `P_TryMove` vers le point situé à l'avance devant le
-  joueur échoue : `P_ExplodeMissile` tout de suite. `PIT_CheckThing` (RE `p_move.c`) ne blesse pas
-  ce que le missile touche (les dégâts viennent en fin de tic) : à bout portant, seule l'explosion
-  compte.
+  joueur échoue : `P_ExplodeMissile` tout de suite. **Corrigé à l'étape 3.16b** : ce `P_TryMove`
+  (`140160e10`, celui de RE `p_map.c`) blesse aussitôt l'objet tirable que `PIT_CheckThing`
+  (`140164950`) a gardé, de ((r & 7) + 1) × les dégâts du missile, puis le missile explose. À bout
+  portant, le monstre prend donc ces dégâts directs **et** le souffle. La 3.14a ne donnait que le
+  souffle : les dégâts en fin de tic ne valent que pour le vol (`P_XYMovement`).
 - **`P_AimLineAttack`** : départ à z + hauteur (z + moitié + 12 si 0), fenêtre ± 0,75 ; une ligne à
   une face, une ouverture fermée ou une fenêtre refermée arrête le tracé et garde la ligne et sa
   fraction ; la première chose touchable dans la fenêtre devient la cible.
@@ -1661,9 +1663,17 @@ nouvelle action tout de suite, sans enchaîner les états à 0 tic. Le joueur fa
     (`P_DoMissileDamage`) ; explosions des boss ; choix des sons de vue et de mort en paire
     (`D64_PickSound`, `A_D64Scream` devenue native). UZDoom tire ces sons `$random` avec le
     `rand()` du C.
-  - Restent pour la 3.16b : armes du joueur (ZScript), `P_DamageMobj`, `P_KillMobj`,
-    `P_SpawnMapThing`, `P_DeathThink`, `P_TryMove`. Les tirages des specials, des lumières et du ciel
-    viendront avec leurs phases (4 et 5).
+  - étape 3.16b :
+    - armes du joueur (ZScript, `D64Random`) ;
+    - `P_DamageMobj` : chute en avant (`D64ApplyKickback`), puis un tirage de douleur à chaque coup
+      qu'une chose `D64PHYSICS` survit (`ReactToDamage`, même si elle ne peut pas avoir mal), pas
+      pour un joueur invulnérable ;
+    - `P_KillMobj` : un tirage à chaque mort, joueur compris ;
+    - `P_SpawnMapThing` : sur une carte Doom 64, la durée est tirée **après** le retrait des objets
+      coincés, pour chaque objet de la carte ;
+    - `P_DeathThink` : la phrase est tirée pour tout joueur mort ;
+    - `P_TryMove` du missile du joueur au départ (dégâts directs, voir `P_SpawnPlayerMissile`).
+  - Les tirages des specials, des lumières et du ciel viendront avec leurs phases (4 et 5).
   - Les générateurs d'UZDoom (`FRandom`) ne touchent pas ces index : le reste du moteur peut tirer
     à sa façon sans décaler la suite de Kex. La suite reste quand même liée à l'ordre de pensée des
     objets (étape optionnelle des démos).

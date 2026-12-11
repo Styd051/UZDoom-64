@@ -310,9 +310,11 @@ class Doom64Player : DoomPlayer
 
 		if (Level.maptime - D64MockTime > 1799)
 		{
+			// The Kex engine draws the phrase from its random numbers for any dead player.
+			int mock = D64Random() % 12;
 			if (player == players[consoleplayer])
 			{
-				Console.Printf("%s", StringTable.Localize(String.Format("$p_mock_%02d", Random[D64Mock](0, 11))));
+				Console.Printf("%s", StringTable.Localize(String.Format("$p_mock_%02d", mock)));
 			}
 			D64MockTime = Level.maptime;
 		}

@@ -52,6 +52,7 @@
 #include "events.h"
 #include "actorinlines.h"
 #include "d_main.h"
+#include "d64_random.h"
 
 static FRandom pr_botrespawn ("BotRespawn");
 static FRandom pr_killmobj ("ActorDie");
@@ -765,10 +766,21 @@ void AActor::Die (AActor *source, AActor *inflictor, int dmgflags, FName MeansOf
 	{
 		SetState (diestate);
 
-		if (tics > 1)
+		if (flags9 & MF9_D64PHYSICS)
 		{
-			// [UZDoom-64] DOOM 64 state timing: 0 or 1 tic less, not 0 to 3 (Kex engine 14015ea20).
-			tics -= pr_killmobj() & ((flags9 & MF9_D64LATECALL) ? 1 : 3);
+			// [UZDoom-64] Kex engine P_KillMobj (14015ea20): one draw from its random numbers at each
+			// death, the player's too, and 0 or 1 tic less (not 0 to 3), at least 1.
+			const int r = D64_Random();
+			if (tics > 0)
+			{
+				tics -= r & 1;
+				if (tics < 1)
+					tics = 1;
+			}
+		}
+		else if (tics > 1)
+		{
+			tics -= pr_killmobj() & 3;
 			if (tics < 1)
 				tics = 1;
 		}
@@ -839,7 +851,7 @@ void P_AutoUseStrifeHealth (player_t *player)
 // ReactToDamage
 //
 //==========================================================================
-static bool TriggerPainChance(AActor *target, FName mod, bool forcedPain, bool zscript);
+static bool TriggerPainChance(AActor *target, FName mod, bool forcedPain, bool zscript, int roll = -1);
 
 static inline bool MustForcePain(AActor *target, AActor *inflictor)
 {
@@ -876,6 +888,15 @@ static int ReactToDamage(AActor *target, AActor *inflictor, AActor *source, int 
 			return false;
 	}
 
+	// [UZDoom-64] Kex engine P_DamageMobj (14015ec10): a DOOM 64 thing that survives a hit draws its
+	// pain roll from the Kex engine's random numbers each time, whether it may flinch or not; an
+	// invulnerable player is not hit.
+	int d64painroll = -1;
+	if ((target->flags9 & MF9_D64PHYSICS) && (player == nullptr || damage > 0))
+	{
+		d64painroll = D64_Random();
+	}
+
 	woundstate = target->FindState(NAME_Wound, modName);
 	if (woundstate != nullptr)
 	{
@@ -902,7 +923,7 @@ static int ReactToDamage(AActor *target, AActor *inflictor, AActor *source, int 
 			modName = inflictor->PainType;
 
 		// Not called from ZScript.
-		justhit = TriggerPainChance(target, modName, forcedPain, false);
+		justhit = TriggerPainChance(target, modName, forcedPain, false, d64painroll);
 	}
 
 	if (wakeup && target->player == nullptr) target->reactiontime = 0;			// we're awake now...
@@ -980,7 +1001,7 @@ DEFINE_ACTION_FUNCTION_NATIVE(AActor, ReactToDamage, ReactToDamage)
 	ACTION_RETURN_BOOL(ReactToDamage(self, inflictor, source, damage, mod.GetIndex(), flags, originaldamage));
 }
 
-static bool TriggerPainChance(AActor *target, FName mod = NAME_None, bool forcedPain = false, bool zscript = false)
+static bool TriggerPainChance(AActor *target, FName mod, bool forcedPain, bool zscript, int roll)
 {
 	if (target == nullptr || target->flags5 & MF5_NOPAIN || target->health < 1)
 		return false;
@@ -996,7 +1017,8 @@ static bool TriggerPainChance(AActor *target, FName mod = NAME_None, bool forced
 		}
 	}
 
-	if (forcedPain || (pr_damagemobj() < painchance))
+	// [UZDoom-64] roll: the pain roll already drawn for a DOOM 64 thing (ReactToDamage).
+	if (forcedPain || ((roll >= 0 ? roll : pr_damagemobj()) < painchance))
 	{
 		if (mod == NAME_Electric)
 		{

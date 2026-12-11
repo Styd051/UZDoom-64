@@ -390,7 +390,7 @@ extend class Actor
 		double fixed = floor(damage * 1638400. * kickback / (100. * Mass));
 		if (damage < 40 && damage > health && pos.Z - origin.pos.Z > 64
 			&& !bNoForwardFall && (inflictor == null || !inflictor.bNoForwardFall)
-			&& random[Kickback](0, 1))
+			&& (D64Random() & 1))
 		{
 			ang += 180.;
 			fixed *= 4;
@@ -692,13 +692,13 @@ extend class Weapon
 		{
 			return;
 		}
-		int damage = ((random[D64Weapons](0, 255) & 7) + 1) * 3;
+		int damage = ((D64Random() & 7) + 1) * 3;
 		if (FindInventory("PowerStrength", true) != null)
 		{
 			damage *= 10;
 		}
-		int r1 = random[D64Weapons](0, 255);
-		int r2 = random[D64Weapons](0, 255);
+		int r1 = D64Random();
+		int r2 = D64Random();
 		let hit = D64LineAttack(angle + (r1 - r2) * (360. / 16384), 80, damage, pufftype);
 		if (hit != null)
 		{
@@ -713,9 +713,9 @@ extend class Weapon
 		{
 			return;
 		}
-		int damage = ((random[D64Weapons](0, 255) & 7) + 1) * 3;
-		int r1 = random[D64Weapons](0, 255);
-		int r2 = random[D64Weapons](0, 255);
+		int damage = ((D64Random() & 7) + 1) * 3;
+		int r1 = D64Random();
+		int r2 = D64Random();
 		let hit = D64LineAttack(angle + (r2 - r1) * (360. / 16384), 80 + 1. / 65536, damage, pufftype);
 		if (hit == null)
 		{
@@ -738,12 +738,12 @@ extend class Weapon
 
 	action void A_D64GunShot(bool accurate, double slope, class<Actor> pufftype = "BulletPuff")
 	{
-		int damage = ((random[D64Weapons](0, 255) & 3) + 1) * 4;
+		int damage = ((D64Random() & 3) + 1) * 4;
 		double an = angle;
 		if (!accurate)
 		{
-			int r1 = random[D64Weapons](0, 255);
-			int r2 = random[D64Weapons](0, 255);
+			int r1 = D64Random();
+			int r2 = D64Random();
 			an += (r2 - r1) * (360. / 16384);
 		}
 		D64LineAttack(an, 2048, damage, pufftype, true, slope);
@@ -800,11 +800,11 @@ extend class Weapon
 		{
 			// Kex: damage from the 1st draw, angle (2nd - 3rd) << 19, slope
 			// (4th - 5th) << 5 in 16.16 fixed point.
-			int damage = 5 * (random[D64Weapons](0, 255) % 3 + 1);
-			int r1 = random[D64Weapons](0, 255);
-			int r2 = random[D64Weapons](0, 255);
-			int r3 = random[D64Weapons](0, 255);
-			int r4 = random[D64Weapons](0, 255);
+			int damage = 5 * (D64Random() % 3 + 1);
+			int r1 = D64Random();
+			int r2 = D64Random();
+			int r3 = D64Random();
+			int r4 = D64Random();
 			D64LineAttack(angle + (r1 - r2) * (360. / 8192), 2048, damage, pufftype, true, slope + (r3 - r4) / 2048.);
 		}
 	}
@@ -828,7 +828,7 @@ extend class Weapon
 		let psp = player.GetPSprite(PSP_WEAPON);
 		if (psp != null)
 		{
-			psp.x = (random[D64Weapons](0, 255) & 1) ? 1 : -1;
+			psp.x = (D64Random() & 1) ? 1 : -1;
 			psp.y = (ammo & 1) ? 35 : 31;
 			// The flash as far from the first one as this frame is from the
 			// attack state (Kex: flashstate + state - S_CHAIN1).

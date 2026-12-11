@@ -72,6 +72,7 @@
 #include "teaminfo.h"
 #include "thingdef.h"
 #include "d64_mobj.h"
+#include "d64_random.h"
 
 // MACROS ------------------------------------------------------------------
 
@@ -5816,7 +5817,8 @@ PClassActor *ClassForSpawn(FName classname)
 
 void AActor::LevelSpawned ()
 {
-	if (tics > 0 && !(flags4 & MF4_SYNCHRONIZED))
+	// [UZDoom-64] On a DOOM 64 map, drawn after the check for stuck things (SpawnMapThing below).
+	if (tics > 0 && !(flags4 & MF4_SYNCHRONIZED) && Level->maptype != MAPTYPE_DOOM64)
 	{
 		tics = 1 + (pr_spawnmapthing() % tics);
 	}
@@ -7106,7 +7108,14 @@ AActor *FLevelLocals::SpawnMapThing(int index, FMapThing *mt, int position)
 	AActor *spawned = SpawnMapThing(mt, position);
 	if (spawned != nullptr && maptype == MAPTYPE_DOOM64)
 	{
-		spawned = D64_RemoveIfStuck(spawned, mt, true);	// [UZDoom-64] as the Kex engine
+		// [UZDoom-64] Kex engine P_SpawnMapThing (140163410): a solid thing without room is removed;
+		// the first state of one that stays lasts 1 to its tics, drawn from the Kex engine's random
+		// numbers, for every thing of the map in its order.
+		spawned = D64_RemoveIfStuck(spawned, mt, true);
+		if (spawned != nullptr && spawned->tics > 0 && !(spawned->flags4 & MF4_SYNCHRONIZED))
+		{
+			spawned->tics = 1 + (D64_Random() % spawned->tics);
+		}
 	}
 	if (dumpspawnedthings)
 	{
