@@ -1,0 +1,37 @@
+/*
+** d64_things.h
+**
+** [UZDoom-64] DOOM 64 line specials acting on things.
+**
+**---------------------------------------------------------------------------
+**
+** Copyright 2026 UZDoom-64 Contributors
+**
+** SPDX-License-Identifier: GPL-3.0-or-later
+**
+**---------------------------------------------------------------------------
+**
+*/
+
+#pragma once
+
+class AActor;
+struct FLevelLocals;
+
+// Fade of the Kex engine (P_FadeMobj 140164140): a Doom64MobjFade (ZScript)
+// changes the opacity of the thing by amount (out of 255) each tic up to
+// alpha; a fade in then gives back the flags MF_SHOOTABLE / MF_SPECIAL of
+// 'restore'; a thing faded out to 0 is removed. Macros wait for it.
+void D64_StartFade(AActor *mo, int amount, int alpha, int restore);
+
+// Specials (Kex engine 14017a910; true when they did something):
+bool D64_SpawnHeldThings(FLevelLocals *Level, int tid);		// 224
+bool D64_FadeOutThings(FLevelLocals *Level, int tid);		// 242
+bool D64_AllowInfighting(FLevelLocals *Level, int tid);		// 93
+bool D64_AlertThings(FLevelLocals *Level, int tid, AActor *activator);	// 94
+bool D64_FreezeActivator(AActor *activator, int tics);		// 233
+bool D64_SilentTeleport(FLevelLocals *Level, int tid, AActor *activator);	// 249
+
+// 202 (darts) and 231 (tracers) from the dart launchers of thing id tid
+// (in d64_enemy.cpp, with the missiles of the monsters).
+bool D64_SpawnTrapMissile(FLevelLocals *Level, int tid, bool tracer, AActor *activator);

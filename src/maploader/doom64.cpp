@@ -462,9 +462,9 @@ void MapLoader::FinishLoadingDoom64Sides()
 // down to 45 degrees, height added to the floor (or to the ceiling for
 // SPAWNCEILING things, which UZDoom counts downwards), thing id, triggers
 // on touch (0x40) and on death (0x80) as the flags D64TRIGTOUCH and
-// D64TRIGDEATH. Things with option 0x20 are held back until special 224
-// spawns them (phase 4); they are not spawned at the start, as in the Kex
-// engine. Returns their number.
+// D64TRIGDEATH. Things with option 0x20 are held back: converted the same
+// way, without the option, into FLevelLocals::Doom64HeldThings, until special
+// 224 spawns them (d64_things.cpp), as in the Kex engine. Returns their number.
 //
 // Thing type 0 is the camera of DOOM 64, but UZDoom never spawns editor
 // number 0: the camera is given its class (Doom64Camera) directly, under a
@@ -500,18 +500,23 @@ int MapLoader::LoadDoom64Things(MapData *map)
 	int retained = 0;
 
 	MapThingsConverted.Clear();
+	Level->Doom64HeldThings.Clear();
 	for (int i = 0; i < numthings; i++, mt++)
 	{
 		const int type = LittleShort(mt->type);
-		const int options = LittleShort(mt->options);
+		int options = LittleShort(mt->options);
 
-		if ((options & D64_MTF_SPAWN) && (type < 1 || type > 4))
+		// Held back until special 224 (Kex engine P_SpawnMapThing 140163410: kept in a list,
+		// without the option, once the difficulty and the game mode allow the thing).
+		const bool held = (options & D64_MTF_SPAWN) && (type < 1 || type > 4);
+		if (held)
 		{
 			retained++;
-			continue;
+			options &= ~D64_MTF_SPAWN;
 		}
 
-		FMapThing &mti = MapThingsConverted[MapThingsConverted.Reserve(1)];
+		auto &list = held ? Level->Doom64HeldThings : MapThingsConverted;
+		FMapThing &mti = list[list.Reserve(1)];
 		memset(&mti, 0, sizeof(mti));
 		mti.thingid = LittleShort(mt->tid);
 		mti.pos.X = LittleShort(mt->x);

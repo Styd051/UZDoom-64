@@ -1920,6 +1920,72 @@ thinker des plateformes `1401656c0`, séparation `14015da70` et son thinker `140
 de son de Kex (`D64_FLOORSILENT`, `D64_CEILSILENT`) à la place de l'ancien seuil commun de 4 096 ;
 commande de test `d64_special <numéro> <tag> [macrointeger] [ligne]`.
 
+### Objets (vérifiés à l'étape 4.3)
+
+Fonctions de Kex lues : aiguillage `14017a910` (cas 93, 94, 224, 233, 242, 249), `P_SpawnMapThing`
+`140163410`, fondu `P_FadeMobj` `140164140` et son thinker `MobjFade` `140164040`, fléchettes
+`1401646c0`, `P_SpawnMissile` `1401639d0`, télé-fragmentation `14017e7c0`, table des objets (types
+22, 36, 37). Drapeaux d'objet de Doom 64 : `MF_TRIGDEATH` `0x2000`, `MF_TELEPORT` `0x8000`,
+`MF_CORPSE` `0x100000`, **`MF_COUNTKILL` `0x400000`, `MF_COUNTITEM` `0x800000`** (pas les valeurs de
+Doom), `MF_SHADOW` `0x40000000`, `MF_NOINFIGHTING` `0x80000000`.
+
+- **Objets retenus** (`P_SpawnMapThing`) : la difficulté et le mode de jeu sont vérifiés d'abord ;
+  un objet avec l'option `0x20` va alors dans une liste (14 octets), **sans l'option**, au lieu
+  d'apparaître. La liste n'est jamais vidée : un 224 répété les refait apparaître.
+- **224** : chaque objet de la liste dont le tid vaut le tag passe par `P_SpawnMapThing` (objet
+  coincé retiré, durée tirée), puis :
+  - son 10 depuis l'objet ;
+  - Spectre (type 5) : opacité 48 et `MF_SHADOW` (qui ne change pas le rendu de Kex) ;
+  - autre objet : opacité 0, `MF_SHOOTABLE` et `MF_SPECIAL` retirés et mis de côté (`MF_SOLID`
+    reste), fondu de + 8 par tic jusqu'à l'opacité de la table, qui rend les drapeaux mis de côté ;
+  - réussit si au moins un objet apparaît.
+- **Fondu** (`MobjFade`) : rien à faire si l'opacité est déjà atteinte ; sinon le pas, puis la
+  valeur finale ; fondu vers 0 : l'objet est retiré, et le **total des objets à ramasser** perd un
+  si l'objet comptait (`MF_COUNTITEM` ; rien pour les monstres). C'est un thinker : une macro
+  l'attend.
+- **242** : chaque objet du tid sauf les destinations de téléport (type 21) : `MF_SPECIAL` retiré ;
+  avec `MF_TRIGDEATH`, **tous** ses drapeaux à 0 ; `MF_SHOOTABLE` retiré ; fondu de − 8 par tic
+  jusqu'à 0, puis retrait. `MF_SOLID` reste (sauf drapeaux à 0).
+- **93** : `MF_NOINFIGHTING` retiré des objets du tid.
+- **94** : rien si l'activateur est en cours de retrait ; chaque objet du tid avec un état de vue
+  et sans `MF_CORPSE` prend l'activateur pour cible, seuil 0, et passe à son état de vue (durée,
+  sprite, image), **sans son action**.
+- **202 / 231** (`1401646c0`) : depuis chaque lanceur (type 22) du tid ;
+  - 202 : fléchette (type 37) sans cible, dans l'angle du lanceur, depuis ses pieds ;
+  - 231 : traceur (type 36) visé sur l'activateur, depuis 2 × la hauteur du lanceur (16 → 32), puis
+    avancé d'un déplacement, avec l'activateur pour cible de guidage ;
+  - le lanceur est le propriétaire du missile ; réussit s'il y a un lanceur.
+- **`P_SpawnMissile`** : la place au départ n'est vérifiée (`140164fe0`, sans avancer) **que si le
+  missile a une cible** ; DOOM64-RE la vérifie toujours. Les fléchettes partent donc des niches des
+  murs. Les traceurs de MAP02 (lanceurs à 14,1 unités d'un mur en diagonale, boîte de 11) y
+  touchent le mur : ils explosent au départ, dans Kex comme dans UZDoom-64.
+- **233** : `reactiontime` de l'activateur = tag.
+- **249** : première destination (type 21) du tid ; pour un joueur, télé-fragmentation à
+  l'arrivée (10 000 de dégâts à chaque objet tirable à moins de rayon du joueur + 4 + son rayon,
+  qui perd `MF_SOLID` et `MF_SHOOTABLE`) ; puis `P_TryMove` avec `MF_TELEPORT`, z au sol, angle de
+  la destination, vitesse 0 ; ni brouillard ni gel.
+
+| Point | Kex | DOOM64-RE | Doom64EX | DZDoom (idées) | DOOM 64 CE (indicatif) | Unseen Evil (indicatif) |
+|---|---|---|---|---|---|---|
+| 224 : drapeaux pendant le fondu | tirable et ramassable retirés, solide gardé | tirable seulement, ou les trois si non tirable | rien ; objet solide sans place retiré ; temps de réaction 18 | specials de ZDoom en ACS | idem DZDoom | — (cartes de Doom II) |
+| Retrait en fin de fondu | total des objets − 1 si compté | rien | rien | — | — | — |
+| 242 : objets visés | tous sauf les destinations de téléport | tous | comme Kex | — | — | — |
+| 242 : drapeaux | ramassable et tirable retirés ; `TRIGDEATH` → tous à 0 | les trois retirés | comme Kex | — | — | — |
+| 94 | ni cadavre, ni activateur en cours de retrait | réveille aussi les cadavres | ressuscite les cadavres, monstres comptés seulement | — | — | — |
+| Fléchette sans cible : place au départ | non vérifiée | vérifiée | vérifiée | — | — | — |
+| 249 | télé-fragmentation, `P_TryMove`, z au sol | comme Kex, mais z de la destination | télé-fragmentation, `P_TeleportMove`, z de la destination | — | — | — |
+
+**Usage** [données] : 1 487 objets retenus dans 38 cartes (surtout Lost Souls, Imps, Nightmare
+Imps, Hell Knights) ; 224 dans 365 enregistrements de macros et sur 72 lignes ; 242 (120 + 4),
+202 (50 + 14), 231 (16 + 13), 233 (10), 249 (4), 94 (2), 93 (0).
+
+**UZDoom-64** (étape 4.3) : `FLevelLocals::Doom64HeldThings` (chargeur), `d64_things.cpp`
+(`D64_SpawnHeldThings`, `D64_FadeOutThings`, `D64_AllowInfighting`, `D64_AlertThings`,
+`D64_FreezeActivator`, `D64_SilentTeleport`, `D64_StartFade`), `D64_SpawnTrapMissile`
+(`d64_enemy.cpp`), `Doom64MobjFade` étendu (drapeaux rendus, total des objets), `Doom64Dart`,
+`Doom64TracerMissile` ; un objet opaque prend le style translucide pendant son fondu et retrouve
+son style normal à 255.
+
 ### Specials et drapeaux de secteur
 - **`P_AddSectorSpecial`** (`14017dfb0`), au chargement et par le 221 :
   - drapeau SYNCSPECIALS (8) : `140160240` (s'accroche au premier thinker du même type) ;

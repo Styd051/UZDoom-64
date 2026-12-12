@@ -3355,3 +3355,63 @@ petit script Ghidra (`DumpKexAsm.java`, hors dépôt).
   Evil, DOOM 64 CE sans erreur (seuls le hasard des monstres et la petite variation de CE d'un
   lancement à l'autre changent) ; sélecteur ; aucune collision de noms fatale.
 - Test de l'utilisateur : validé (« Test OK », 12/12/2026).
+
+### Étape 4.3 — Objets retenus et specials des objets (12/12/2026)
+
+Demandée par l'utilisateur (« Lancer la 4.3 »).
+
+**Vérifié dans les six sources** (notes Kex, « Objets », avec le tableau) :
+- **Kex** :
+  - liste des objets retenus (`P_SpawnMapThing` `140163410`, difficulté vérifiée d'abord, option
+    `0x20` effacée, liste jamais vidée) ;
+  - 224 (fondu + 8 par tic, drapeaux mis de côté, Spectre à 48 avec `MF_SHADOW`) ;
+  - fondu `MobjFade` (`140164140` / `140164040` : un objet compté retiré baisse le total des objets
+    à ramasser, car `MF_COUNTITEM` vaut `0x800000` dans Doom 64) ;
+  - 242, 93, 94 (sans les cadavres), 202 / 231 (`1401646c0`), 233, 249 (télé-fragmentation,
+    `14017e7c0`).
+  - **`P_SpawnMissile` ne vérifie la place au départ que si le missile a une cible** : les
+    fléchettes partent des niches des murs.
+- **DOOM64-RE** : 242 sur tous les objets du tid, en leur retirant aussi `MF_SOLID` ; 94 réveille
+  les cadavres ; place des missiles toujours vérifiée ; 249 met l'objet à la hauteur de la
+  destination.
+- **Doom64EX** : 224 retire un objet solide sans place et donne un temps de réaction de 18 ; 94
+  ressuscite les cadavres ; 249 par `P_TeleportMove`.
+- **DZDoom** (idées) et **DOOM 64 CE** (indicatif) : specials de ZDoom dans des scripts ACS.
+- **Unseen Evil** (indicatif) : aucune carte Doom 64.
+
+**Changements**
+- **`src/maploader/doom64.cpp`**, **`g_levellocals.h`** : objets retenus gardés dans
+  `Doom64HeldThings`, convertis comme les autres, sans l'option.
+- **`d64_things.cpp` / `.h`** (nouveaux) : 224, 242, 93, 94, 233, 249 et `D64_StartFade` (crée le
+  `Doom64MobjFade`, le signale aux macros, et donne le style translucide à un objet opaque le temps
+  du fondu).
+- **`d64_enemy.cpp`** : `D64_SpawnTrapMissile` (202, 231) ; `D64_SpawnMissile` ne vérifie plus la
+  place sans cible, comme Kex.
+- **`doom64shared.zs`** : `Doom64MobjFade` rend les drapeaux mis de côté et le style normal, et
+  baisse le total des objets au retrait.
+- **`doom64markers.zs`** : `Doom64Dart`, `Doom64TracerMissile` ; **`sndinfo.txt`** : sons 10, 73, 74.
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement.
+- Mesures :
+  - **224** (MAP01, tid 50) : le sergent et les deux objets apparaissent à l'opacité 8, puis 16…
+    144 au tic 20, 255 au tic 40 ; ni touchable ni ramassable avant, style normal rendu à la fin ;
+    le second sergent n'est pas prévu pour cette difficulté ; un second 224 les refait apparaître ;
+  - **242** : 255 → 247 → 239… → 111 en 18 tics, puis retrait ; le sergent reste solide ;
+  - **93 / 94** (MAP09, tid 30) : `MF5_NOINFIGHTING` retiré ; les Mancubus endormis prennent le
+    joueur pour cible et passent à leur état de vue ;
+  - **202** (MAP02, tid 19) : deux fléchettes dans l'angle des lanceurs (225°), à 16 par tic ;
+  - **231** : traceurs à 32 au-dessus des lanceurs, visés sur le joueur ; ils explosent au départ,
+    car leur boîte (11) touche le mur en diagonale à 14,1 unités, comme dans Kex ;
+  - **233** : le joueur ne bouge pas pendant 45 tics ;
+  - **249** (MAP01, tid 20) : téléporté sans brouillard à (256, −1344), angle 180 ; un Zombieman à
+    l'arrivée reçoit 10 000 de dégâts ;
+  - **vraie macro** (MAP01, ligne 232) : le 224 du lot 40 fait apparaître le tid 50, et la macro
+    attend la fin de leur fondu (32 tics).
+- Mesures des 4.1 et 4.2 inchangées.
+- 40 cartes ; 61 cartes de DOOM64RR ; MAP01, MAP02, MAP05 et MAP12 jouées 900 tics : captures
+  identiques au pixel à celles de la 4.2.
+- Non-régression : Doom, Doom II (+ `-fast`), Heretic, Hexen, Strife, Strife Veteran Edition, Unseen
+  Evil, DOOM 64 CE sans erreur (seul le hasard des monstres change) ; sélecteur ; aucune collision
+  de noms fatale.
+- Test de l'utilisateur : validé (« Test OK », 12/12/2026).

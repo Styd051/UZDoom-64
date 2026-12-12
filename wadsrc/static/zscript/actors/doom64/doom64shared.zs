@@ -311,7 +311,8 @@ extend class Actor
 	// Fade of the Kex engine (P_FadeMobj 140164140, the Spectre's A_FadeOut
 	// 14015c7d0 and A_FadeIn 14015c7e0): starts a Doom64MobjFade that changes the
 	// opacity of this thing by amount (out of 255) each tic until it reaches alpha
-	// (out of 255); a thing faded out to 0 is removed. Each call starts its own
+	// (out of 255); a thing faded out to 0 is removed (and an item counted for the
+	// intermission is taken out of the total). Each call starts its own
 	// fade, as in the Kex engine: two fades the same way add up, and a fade in
 	// started while a fade out still runs cancels it out. The thing needs a
 	// translucent render style.
@@ -414,6 +415,8 @@ class Doom64MobjFade : Thinker
 	Actor mo;
 	int amount;
 	int dest;
+	int restore;		// MF_SHOOTABLE (4) and MF_SPECIAL (1) given back at the end of a fade in (special 224)
+	bool restorenormal;	// the thing was opaque (STYLE_Normal) before the fade (D64_StartFade)
 
 	override void Tick()
 	{
@@ -435,8 +438,16 @@ class Doom64MobjFade : Thinker
 			return;
 		}
 		mo.Alpha = dest / 255.;
-		if (amount <= 0 && dest == 0)
+		if (amount > 0)
 		{
+			if (restore & 4) mo.bShootable = true;
+			if (restore & 1) mo.bSpecial = true;
+			if (restorenormal && dest >= 255) mo.A_SetRenderStyle(1, STYLE_Normal);
+		}
+		else if (dest == 0)
+		{
+			// The Kex engine takes a counted item out of the total (not a monster).
+			if (mo.bCountItem) level.total_items--;
 			mo.Destroy();
 		}
 		Destroy();

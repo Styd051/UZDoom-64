@@ -60,6 +60,7 @@
 #include "d64_laser.h"
 #include "d64_specials.h"
 #include "d64_random.h"
+#include "d64_things.h"
 
 //==========================================================================
 //
@@ -1445,7 +1446,9 @@ DEFINE_ACTION_FUNCTION(AActor, A_D64MeleeAttack)
 //   a nightmare thing too;
 // - its vertical speed brings it to the middle of dest's height after
 //   distance / speed tics (at least 1);
-// - if it has no room where it starts, it explodes at once.
+// - with a dest, if it has no room where it starts, it explodes at once; the
+//   Kex engine does not check without one (the darts of special 202, which
+//   start in the niches of the walls), DOOM64-RE always does.
 //
 //==========================================================================
 
@@ -1492,11 +1495,54 @@ static AActor *D64_SpawnMissile(AActor *source, AActor *dest, PClassActor *type,
 		th->Vel.Z = (dest->Z() + dest->Height / 2 - pos.Z) / tics;
 	}
 
-	if (!P_TestMobjLocation(th))
+	if (dest != nullptr && !P_TestMobjLocation(th))
 	{
 		D64_ExplodeMissile(th, th->BlockingLine, th->BlockingMobj);
 	}
 	return th;
+}
+
+//==========================================================================
+//
+// D64_SpawnTrapMissile: specials 202 (darts) and 231 (tracers)
+//
+// Kex engine 1401646c0, as DOOM64-RE EV_SpawnTrapMissile: from every dart
+// launcher (2050) of thing id tid, a Doom64Dart flies the way the launcher
+// faces, from its feet; a Doom64TracerMissile flies at the activator from
+// twice the launcher's height above its feet (32 units), starts one move
+// ahead and homes on the activator. The launcher is the missile's owner.
+// True when there is a launcher, even if no missile was spawned.
+//
+//==========================================================================
+
+bool D64_SpawnTrapMissile(FLevelLocals *Level, int tid, bool tracer, AActor *activator)
+{
+	PClassActor *launcher = PClass::FindActor("Doom64DartLauncher");
+	PClassActor *type = PClass::FindActor(tracer ? "Doom64TracerMissile" : "Doom64Dart");
+	if (launcher == nullptr) return false;
+
+	TArray<AActor *> list;
+	auto it = Level->GetActorIterator(tid);
+	AActor *mo;
+	while ((mo = it.Next()) != nullptr)
+	{
+		if (mo->IsKindOf(launcher)) list.Push(mo);
+	}
+	for (auto source : list)
+	{
+		if (!tracer)
+		{
+			D64_SpawnMissile(source, nullptr, type, 0, 0, 0, false);
+			continue;
+		}
+		AActor *th = D64_SpawnMissile(source, activator, type, 0, 0, double(int(source->Height * 2)), true);
+		if (th != nullptr && !(th->ObjectFlags & OF_EuthanizeMe))
+		{
+			th->SetOrigin(DVector3(th->Pos().XY() + th->Vel.XY(), th->Z()), false);
+			th->tracer = activator;
+		}
+	}
+	return list.Size() > 0;
 }
 
 //==========================================================================

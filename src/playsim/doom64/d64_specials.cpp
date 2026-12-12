@@ -43,6 +43,7 @@
 #include "d64_defs.h"
 #include "d64_doors.h"
 #include "d64_macros.h"
+#include "d64_things.h"
 #include "d64_movers.h"
 #include "d64_specials.h"
 
@@ -411,6 +412,16 @@ static bool D64_RunSpecial(FLevelLocals *Level, line_t *line, uint32_t d64flags,
 	case 121:	return D64_DoPlat(Level, line, tag, DDoom64Plat::platBlazeDWUS, 0);
 	case 122:	return D64_DoPlat(Level, line, tag, DDoom64Plat::platUpWaitDownStay, 0);
 	case 123:	return D64_DoPlat(Level, line, tag, DDoom64Plat::platBlazeUWDS, 0);
+
+	// Things (d64_things.cpp)
+	case 93:	return D64_AllowInfighting(Level, tag);
+	case 94:	return D64_AlertThings(Level, tag, activator);
+	case 202:	return D64_SpawnTrapMissile(Level, tag, false, activator);
+	case 224:	return D64_SpawnHeldThings(Level, tag);
+	case 231:	return D64_SpawnTrapMissile(Level, tag, true, activator);
+	case 233:	return D64_FreezeActivator(activator, tag);
+	case 242:	return D64_FadeOutThings(Level, tag);
+	case 249:	return D64_SilentTeleport(Level, tag, activator);
 
 	// Moved by the macro integer (special 204). Instant: 8192 units per tic for
 	// ceilings and 12288 for floors in the Kex engine (4096 in DOOM64-RE).

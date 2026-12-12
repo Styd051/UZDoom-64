@@ -200,6 +200,14 @@ $volume	doom64/mother/active	0.901
 doom64/mother/fire			SFX_105		// 73, her fire on the floor
 $volume	doom64/mother/fire	0.707
 
+// Things moved by the line specials (step 4.3): spawn of the held back things
+// (224), darts (202) and tracers (231).
+doom64/misc/spawn			SFX_042		// 10
+$volume	doom64/misc/spawn	0.557
+doom64/tracer/launch		SFX_105		// 73
+$volume	doom64/tracer/launch	0.707
+doom64/dart/launch			SFX_106		// 74
+
 // Marine bots (step 3.11c): the player's pain and death sounds; their shots
 // use the pistol sound (doom64/possessed/attack), their gibs misc/gibbed.
 doom64/player/pain			SFX_052		// 20

@@ -43,7 +43,7 @@ class Doom64Camera : Doom64Decoration
 	}
 }
 
-// 2050, MT_DEST_PROJECTILE
+// 2050, MT_DEST_PROJECTILE: specials 202 and 231 fire from it (D64_SpawnTrapMissile).
 class Doom64DartLauncher : Doom64Decoration
 {
 	Default
@@ -57,6 +57,56 @@ class Doom64DartLauncher : Doom64Decoration
 	{
 	Spawn:
 		TNT1 A -1;
+		Stop;
+	}
+}
+
+// MT_PROJ_DART (special 202): radius 13, height 8, speed 16, damage (1 to 8)
+// x 4; it vanishes where it hits (no Death state, as in the Kex engine).
+class Doom64Dart : Doom64Missile
+{
+	Default
+	{
+		Radius 13;
+		Height 8;
+		Speed 16;
+		Damage 4;
+		SeeSound "doom64/dart/launch";
+	}
+	States
+	{
+	Spawn:
+		DART A -1 Bright;
+		Stop;
+	}
+}
+
+// MT_PROJ_TRACER (special 231): radius 11, height 8, speed 10, damage (1 to 8)
+// x 10; it homes on the activator (A_D64Tracer, red smoke), then fades to
+// three quarters four times where it hits (14015ca30).
+class Doom64TracerMissile : Doom64Missile
+{
+	Default
+	{
+		Radius 11;
+		Height 8;
+		Speed 10;
+		Damage 10;
+		RenderStyle "Translucent";
+		Alpha 1;
+		SeeSound "doom64/tracer/launch";
+		DeathSound "world/barrelx";
+	}
+	States
+	{
+	Spawn:
+		TRCR AB 3 Bright A_D64Tracer("Doom64TracerSmoke");
+		Loop;
+	Death:
+		TRCR C 4 Bright { Alpha = (int(round(Alpha * 255)) * 3 >> 2) / 255.; }
+		TRCR D 3 Bright { Alpha = (int(round(Alpha * 255)) * 3 >> 2) / 255.; }
+		TRCR EF 2 Bright { Alpha = (int(round(Alpha * 255)) * 3 >> 2) / 255.; }
+		TRCR GHI 2 Bright;
 		Stop;
 	}
 }
