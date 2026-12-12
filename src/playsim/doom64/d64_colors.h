@@ -15,6 +15,8 @@
 
 #pragma once
 
+#include "palentry.h"
+
 struct FLevelLocals;
 struct player_t;
 class F2DDrawer;
@@ -23,6 +25,15 @@ class F2DDrawer;
 // light table (FLevelLocals::Doom64Lights) and a light factor in percent
 // (the Kex engine's: brightness setting + 100; by default, the setting's).
 void D64_UpdateColors(FLevelLocals *Level, float factor = -1.f);
+
+// The colour of an entry of the light table with the light factor last used
+// (without the colour morphs), and, once the thinkers of a tic are done, the
+// colours computed again if the light table changed (Doom64ColorsDirty).
+PalEntry D64_LightTableColor(FLevelLocals *Level, unsigned index);
+void D64_RefreshColors(FLevelLocals *Level);
+
+// Colours of a game just loaded (the light table is saved with the map).
+void D64_RestoreColors(FLevelLocals *Level);
 
 // Starts the fade-in of the light at the beginning of a DOOM 64 map.
 void D64_StartFadeIn(FLevelLocals *Level);

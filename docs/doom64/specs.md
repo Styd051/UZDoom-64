@@ -251,7 +251,7 @@ sol 3, plafond 2, porte 2 (rapide 8), plateforme 2 [RE].
 | 8 | escalier, marches de 8, vitesse 1,5 |
 | 10 | plateforme descend-attend (90)-remonte, vitesse 8 |
 | 16 | ferme, attend 900 tics, rouvre |
-| 17 | stroboscope lent |
+| 17 | stroboscope lent (16 pendant 3 tics, 0 pendant 30) dans les secteurs du tag qu'aucun sol ou plafond ne déplace |
 | 19 | sol jusqu'au sol voisin le plus haut |
 | 22 | plateforme jusqu'au sol suivant + copie du sol (vitesse 1) |
 | 25 | écraseur 2/tic (0,25 pendant l'écrasement, 2 de nouveau en bas) |
@@ -289,8 +289,8 @@ sol 3, plafond 2, porte 2 (rapide 8), plateforme 2 [RE].
 | 231 | traceur depuis les lanceurs de tid = tag, sur l'activateur, à 2 × la hauteur du lanceur |
 | 232 | écrase une fois : 8/tic jusqu'au sol + 8, remonte, s'arrête |
 | 233 | gèle l'activateur (`tag` tics) |
-| 234 | les lumières taggées passent progressivement à la lumière `macrointeger` (~64 tics) |
-| 235 | les couleurs ≥ 256 passent à celles du secteur taggé `macrointeger` |
+| 234 | la première lumière (LIGHTS) de tag `tag` prend en 64 tics la couleur de chaque lumière de tag `macrointeger` (Kex ; RE dans l'autre sens) |
+| 235 | les cinq couleurs des secteurs de tag `tag` prennent en 64 tics celles du premier secteur de tag `macrointeger` (Kex : gris compris ; RE : couleurs ≥ 256 seulement) |
 | 236-239 | plateformes de `macrointeger` : descendre-attendre-remonter (236 à 8/tic, 237 à 16) ou l'inverse (238, 239) ; Kex garde le point bas sous le sol et le point haut au-dessus [Ghidra] |
 | 240 | active une ligne au hasard parmi celles du tag (16 au plus) |
 | 241 | split : plafond + n, sol − n, 2/tic, muet ; si gêné, les deux plans reviennent [Ghidra] |
@@ -317,25 +317,30 @@ lance chaque fois une macro.
 Specials utilisés directement sur les lignes des cartes Kex [données] : 1, 2, 4, 6, 8, 10, 19, 25,
 31, 36-39, 52, 53, 90-92, 100, 108-110, 117, 118, 121-125, 202, 204, 224, 231, 240, 242, 248.
 
-## 11. Specials de secteur [RE] [données]
+## 11. Specials de secteur [RE] [Ghidra] [données]
 
-La luminosité d'un secteur est **additive** (voir § 12). Les thinkers s'arrêtent quand le special
-du secteur change.
+La lumière d'un secteur est **additive** (0 à 255, ajoutée au texel avant la couleur ; voir § 12).
+Les thinkers de lumière (Kex `P_AddSectorSpecial` `14017dfb0`, au chargement après les objets)
+s'arrêtent quand le special du secteur change, et remettent alors la lumière à 0 (Kex ; RE la
+laisse). Détail : notes Kex, « Lumières ».
 
 | N° | Effet |
 |---|---|
-| 1 | scintillement 0 ↔ 32 |
-| 2 / 3 | stroboscope rapide / lent |
-| 8 / 9 | variation lente 0-32 / 0-48 |
-| 11 | variation aléatoire |
-| 17 | feu (`P_Random() & 31` tous les 3 tics) |
-| 202 / 204 / 206 / 208 | stroboscopes (127, sombre 3 / 7 / 90 / 6) |
-| 205 | lumière en chaîne (réveille le secteur taggé tag + 1 à 8) |
-| 666 | écrasement mortel |
-| 13 / 18 / 207 | sans effet |
+| 1 | scintillement : 32 pendant 1 ou 33 tics, 0 pendant 1 à 8 tics (premier changement après 1 à 64 tics) |
+| 2 / 3 | stroboscope : 16 pendant 3 tics, 0 pendant 15 / 30 (départ après 1 à 8 tics) |
+| 8 / 9 | variation de 2 tous les 2 tics entre 0 et 32 / 48 |
+| 11 | variation : bornes tirées à chaque extrémité (haut 17-48, bas 0-15) |
+| 17 | feu : `P_Random() & 31` tous les 3 tics |
+| 202 / 208 | stroboscope : 127 pendant 1 tic, 0 pendant 3 / 6 |
+| 204 / 206 | stroboscope : 16 pendant 3 tics, 0 pendant 7 / 90 |
+| 205 | lumière en chaîne : + 2 par tic jusqu'à 48, puis − 2 ; à 8, allume les secteurs voisins sans special de tag + 1 |
+| 666 | écrasement mortel (étape 4.7) |
+| 13 / 18 / 207 | sans effet (message « Unknown Sector Special ») |
 
 Specials de secteur présents dans les cartes Kex : 1, 2, 3, 8, 9, 11, 13, 17, 18, 202, 204-208, 666.
-Écrasement : 10 PV tous les 4 tics. SYNCSPECIALS copie la luminosité du premier effet du même type.
+SYNCSPECIALS : pas de thinker propre ; la lumière du secteur du premier thinker du même genre est
+copiée à chaque tic (Kex : scintillement 1 ; stroboscope 2, 3, 202-206, 208 ; variation 8, 9, 11 ;
+feu 17).
 
 ## 12. Rendu [RE] [EX] [données]
 

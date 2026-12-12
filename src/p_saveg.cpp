@@ -52,6 +52,8 @@
 #include "s_music.h"
 #include "model.h"
 #include "d_net.h"
+#include "d64_colors.h"
+#include "d64_lights.h"
 
 EXTERN_CVAR(Bool, save_formatted)
 
@@ -1005,6 +1007,7 @@ void FLevelLocals::Serialize(FSerializer &arc, bool hubload)
 	SetCompatLineOnSide(true);
 	arc("sidedefs", sides, loadsides);
 	arc("sectors", sectors, loadsectors);
+	D64_SerializeLevel(arc, this);	// [UZDoom-64] DOOM 64 data changed by the specials
 	arc("zones", Zones);
 	arc("lineportals", linePortals);
 	arc("sectorportals", sectorPortals);
@@ -1053,6 +1056,7 @@ void FLevelLocals::Serialize(FSerializer &arc, bool hubload)
 
 		automap->UpdateShowAllLines();
 
+		if (maptype == MAPTYPE_DOOM64) D64_RestoreColors(this);	// [UZDoom-64] from the saved light table
 	}
 	// clean up the static data we allocated
 	StaticClearSerializeTranslationsData();

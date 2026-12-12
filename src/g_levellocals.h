@@ -557,6 +557,9 @@ public:
 	TArray<uint16_t> Doom64SectorFlags;		// DOOM 64 flags of each sector (D64_MS_...)
 	TArray<FDoom64MacroRecord> Doom64MacroRecords;	// records of the macros, each macro ended by a record of batch 0
 	TArray<unsigned> Doom64MacroStarts;	// first record of each macro (the engine is d64_macros.cpp)
+	TArray<int16_t> Doom64SectorSpecials;	// DOOM 64 special of each sector (the UZDoom special stays 0; d64_lights.cpp)
+	TArray<int16_t> Doom64LightTags;		// tag of each entry of the light table (0 for the greys)
+	bool Doom64ColorsDirty = false;		// the light table changed: colours computed again after the tic
 	TArray<FMapThing> Doom64HeldThings;	// things held back by the option 0x20, spawned by special 224 (d64_things.cpp)
 	TArray<TObjPtr<AActor *>> D64LateCalls;	// things whose action or removal waits for the end of the tic (D64LATECALL)
 	int Doom64BlockmapOrigin[2] = {};		// origin of the map's own BLOCKMAP lump (stuck things, d64_mobj.cpp)

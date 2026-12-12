@@ -28,6 +28,7 @@
 #include "s_sound.h"
 #include "d64_random.h"
 #include "d64_macros.h"
+#include "d64_lights.h"
 #include "d64_specials.h"
 
 static FString TexName(FTextureID id)
@@ -230,8 +231,8 @@ CCMD(d64_sector)
 	}
 	const sector_t &sec = Level->sectors[n];
 	const DObject *mover = sec.ceilingdata != nullptr ? (const DObject *)sec.ceilingdata.Get() : (const DObject *)sec.floordata.Get();
-	Printf("Sector %u: floor %g (%s), ceiling %g, special %d, mover %s, floor colour %06x\n", n, sec.CenterFloor(),
-		TexName(sec.GetTexture(sector_t::floor)).GetChars(), sec.CenterCeiling(), sec.special,
+	Printf("Sector %u: floor %g (%s), ceiling %g, special %d, light %d, mover %s, floor colour %06x\n", n, sec.CenterFloor(),
+		TexName(sec.GetTexture(sector_t::floor)).GetChars(), sec.CenterCeiling(), D64_GetSectorSpecial(&sec), D64_GetSectorLight(&sec),
 		mover != nullptr ? mover->GetClass()->TypeName.GetChars() : "-", (uint32_t)sec.SpecialColors[sector_t::floor] & 0xffffff);
 	Printf("  DOOM 64 flags %04x, floor offsets %g %g, ceiling offsets %g %g\n",
 		n < Level->Doom64SectorFlags.Size() ? Level->Doom64SectorFlags[n] : 0,

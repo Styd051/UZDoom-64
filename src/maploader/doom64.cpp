@@ -191,6 +191,7 @@ void MapLoader::LoadDoom64Sectors(MapData *map)
 	memset(&Level->sectors[0], 0, numsectors * sizeof(sector_t));
 	Level->Doom64SectorLights.Resize(numsectors * D64_NUMSECTORLIGHTS);
 	Level->Doom64SectorFlags.Resize(numsectors);
+	Level->Doom64SectorSpecials.Resize(numsectors);
 
 	const int defSeqType = (Level->flags & LEVEL_SNDSEQTOTALCTRL) ? 0 : -1;
 
@@ -215,7 +216,8 @@ void MapLoader::LoadDoom64Sectors(MapData *map)
 			Level->Doom64SectorLights[i * D64_NUMSECTORLIGHTS + c] = LittleShort(ms->colors[c]);
 		}
 		Level->Doom64SectorFlags[i] = (uint16_t)LittleShort(ms->flags);
-		ss->special = 0;
+		ss->special = 0;	// the DOOM 64 special is kept apart (Doom64SectorSpecials)
+		Level->Doom64SectorSpecials[i] = LittleShort(ms->special);
 		Level->tagManager.AddSectorTag(i, LittleShort(ms->tag));
 		ss->thinglist = nullptr;
 		ss->touching_thinglist = nullptr;
@@ -574,14 +576,18 @@ void MapLoader::LoadDoom64Lights(MapData *map)
 	auto ml = (const maplight64_t *)data.Data();
 
 	auto &table = Level->Doom64Lights;
+	auto &tags = Level->Doom64LightTags;
 	table.Resize(256 + numlights);
+	tags.Resize(256 + numlights);
 	for (unsigned i = 0; i < 256; i++)
 	{
 		table[i] = PalEntry(255, i, i, i);
+		tags[i] = 0;
 	}
 	for (unsigned i = 0; i < numlights; i++)
 	{
 		table[256 + i] = PalEntry(255, ml[i].r, ml[i].g, ml[i].b);
+		tags[256 + i] = LittleShort(ml[i].tag);
 	}
 }
 

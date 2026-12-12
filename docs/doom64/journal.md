@@ -3415,3 +3415,73 @@ Demandée par l'utilisateur (« Lancer la 4.3 »).
   Evil, DOOM 64 CE sans erreur (seul le hasard des monstres change) ; sélecteur ; aucune collision
   de noms fatale.
 - Test de l'utilisateur : validé (« Test OK », 12/12/2026).
+
+### Étape 4.4 — Lumières des secteurs (12/12/2026)
+
+Demandée par l'utilisateur (« Lancer la 4.4 »).
+
+**Vérifié dans les six sources** (notes Kex, « Lumières », avec le tableau) :
+- **Kex** :
+  - `P_AddSectorSpecial` (`14017dfb0`), appelé par `P_SpawnSpecials` **après** les objets ;
+  - les thinkers scintillement, feu, strobe, variation, chaîne et synchronisation (table de saut de
+    `140160240` relue dans le code machine) ;
+  - les fondus de couleur (`140160700` / `140160650`) ;
+  - la table LIGHTS (base, couleur réglée, couleur affichée, tag) ;
+  - le 235 fait varier aussi les entrées grises (code machine : 5 appels sans test).
+- **DOOM64-RE** : mêmes lumières ; un thinker qui s'arrête laisse la lumière ; le special 1 est
+  effacé ; la synchronisation laisse 203 et 205 ; le 234 dans l'autre sens ; le 235 seulement pour
+  les couleurs ≥ 256.
+- **Doom64EX** : la variation dépasse son maximum de 2 (corrigé par Kex, selon Kaiser) ;
+  générateur de Boom.
+- **DZDoom** (idées) et **DOOM 64 CE** (indicatif) : thinkers de GZDoom / ZScript et scripts ACS.
+- **Unseen Evil** (indicatif) : aucune carte Doom 64.
+
+**Changements**
+- **`d64_lights.cpp` / `.h`** (nouveaux) :
+  - lumière d'un secteur gardée en gris dans ses couleurs additives, que le rendu d'UZDoom ajoute
+    déjà au texel comme Kex ;
+  - thinkers de Kex et tirages de hasard ; SYNCSPECIALS ;
+  - specials 17, 234, 235 ; sauvegarde des données Doom 64 des cartes.
+- **Chargeur** : special Doom 64 des secteurs (`Doom64SectorSpecials`), tags de la table LIGHTS ;
+  lumières lancées après les objets (`maploader.cpp`).
+- **`d64_colors.cpp`** : fondus de couleur appliqués à la table, couleurs recalculées une fois par
+  tic si elle change, et au chargement d'une partie avec le facteur du fondu d'entrée s'il tourne.
+- **`d64_movers.cpp`** : les sols et plateformes qui changent le special du secteur (37, 59, 22)
+  utilisent le special Doom 64. **`d64_debug.cpp`** : `d64_sector` affiche le special Doom 64 et
+  la lumière.
+- **`p_saveg.cpp`**, **`p_tick.cpp`**, **`g_levellocals.h`**.
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement.
+- Mesures (test mod : lumière et couleur d'un secteur à chaque tic) :
+  - **tirages au chargement** : MAP01 67, MAP02 55, MAP05 117, soit ceux des objets plus ceux des
+    lumières calculés depuis les données ;
+  - **1** : 32 pendant 33 ou 1 tics, 0 pendant 1 à 8 tics ;
+  - **8 / 9 / 11** : + 2 tous les 2 tics jusqu'à 32 / 48 / 48, puis − 2 ;
+  - **strobes** : 208 et 202 à 127 pendant 1 tic, sombres 6 et 3 tics ; 3, 2 et 206 à 16 pendant 3
+    tics, sombres 30, 15 et 90 tics ;
+  - **17** : une valeur de 0 à 31 tous les 3 tics ;
+  - **205** (MAP01, MAP03) : + 2 par tic jusqu'à 48, puis − 2 ;
+  - **SYNCSPECIALS** (MAP05) : le secteur 66 a toujours la lumière du secteur 59 ;
+  - **special de ligne 17** : strobe 16 / 3 tics, sombre 30 ;
+  - **235** (MAP01) : en 64 tics, la couleur du sol du secteur 80 devient exactement celle du
+    secteur 59 ; **234** (MAP30) : le bas des murs du secteur 42 passe du noir à l'orange de la
+    lumière 263 ;
+  - **vraie macro** (MAP01, ligne 232) : le lot 20 attend son fondu de couleur 65 tics ;
+  - **sauvegarde** pendant un fondu de couleur puis chargement : le fondu finit au même tic sur la
+    même couleur, sans saut de couleur au chargement.
+- Mesures des 4.1 à 4.3 et des tonneaux de MAP01 (3.15) inchangées.
+- 40 cartes ; 61 cartes de DOOM64RR ; MAP01, MAP02, MAP05 et MAP12 jouées 900 tics, sans erreur.
+  MAP01 et MAP05 sont identiques au pixel. MAP02 (32 pixels) et MAP12 changent : les lumières
+  bougent, et leurs tirages au chargement décalent la suite du hasard des monstres.
+- Non-régression : Doom, Doom II (+ `-fast`), Heretic, Hexen, Strife, Strife Veteran Edition, Unseen
+  Evil, DOOM 64 CE sans erreur ; sélecteur ; aucune collision de noms fatale.
+- Test de l'utilisateur : validé (choix « 4.4 validée, puis 4.5 », 12/12/2026). Il a aussi filmé
+  MAP01 dans les deux moteurs, à l'endroit de l'armure bleue :
+  - Kex : en prenant l'armure, la salle bleue devient brune aussitôt, puis « You found a secret
+    area! » s'affiche ;
+  - UZDoom-64 : la salle reste bleue, sans message.
+  - Cause : l'armure (objet 99, tid 49, « au toucher ») lance la ligne 1139, donc la macro d'index 4.
+    Cette macro joue `204` (43) puis `222` sur le tag 47 : copie des cinq couleurs du secteur 149
+    (couloir brun) vers les secteurs 98 et 99 (salle bleue). Le 222 n'existe pas encore : il arrive
+    à l'étape 4.5. Le message vient du drapeau secret (`0x20`) du secteur 98 : étape 4.7.

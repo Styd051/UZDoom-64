@@ -1986,6 +1986,69 @@ Imps, Hell Knights) ; 224 dans 365 enregistrements de macros et sur 72 lignes ; 
 `Doom64TracerMissile` ; un objet opaque prend le style translucide pendant son fondu et retrouve
 son style normal à 255.
 
+### Lumières (vérifiées à l'étape 4.4)
+
+Fonctions de Kex lues : `P_AddSectorSpecial` `14017dfb0`, thinkers `LightFlash` `14015f230`,
+`FireFlicker` `14015f150`, `Strobe` `14015f5d0` / `14015f6b0` / `14015f570`, `Glow` `14015faf0` /
+`14015fa00`, chaîne `14015ff60` / `14015fde0`, `Combine` `140160240` / `1401600f0` (table de saut
+relue dans le code machine), fondu de couleur `140160700` / `140160650`, table LIGHTS dans
+`P_SetupLevel` et luminosité `140160a00` ; ordre de `P_SetupLevel` : objets, puis `P_SpawnSpecials`
+`14017e3c0`.
+
+- **Lumière d'un secteur** : entier court en `+0xc` du secteur, 0 au chargement. Chaque thinker
+  garde le special de son secteur ; s'il change, la lumière revient à 0 et le thinker part.
+- **1** : premier changement après `(P_Random & 63) + 1` tics ; à 32 : 0 pendant `(r & 7) + 1`
+  tics, sinon 32 pendant `(r & 32) + 1` tics (1 ou 33). Kex garde le special 1 (RE l'efface).
+- **17** : tous les 3 tics, `P_Random & 31`.
+- **Strobes** : 2 / 3 / 204 / 206 : 16 pendant 3 tics, 0 pendant 15 / 30 / 7 / 90, premier
+  changement après `(P_Random & 7) + 1` tics ; 202 / 208 : 127 pendant 1 tic, 0 pendant 3 / 6,
+  sans tirage. Le special de ligne 17 crée le même strobe que le 3 dans les secteurs du tag qu'aucun
+  mécanisme n'occupe.
+- **8 / 9 / 11** : 2 tous les 2 tics, de 0 à 32 (8) ou 48 (9, 11), bornées ; pour 11, nouveau haut
+  `(r & 31) + 17` en bas et nouveau bas `r & 15` en haut. Doom64EX ne borne pas en haut (dépasse de
+  2).
+- **205** : + 2 par tic jusqu'à 48, puis − 2 jusqu'à 0. Au chargement, la « tête » est le secteur
+  avant de la première de ses lignes qui a son tag (sinon celui de sa dernière ligne) : le secteur
+  attend qu'elle soit allumée. À 8 en montant, chaque secteur arrière de ses lignes, sans special et
+  de tag + 1, reçoit le 205 et s'allume. Sans tête, à 0, le secteur perd son special.
+- **SYNCSPECIALS** (drapeau 8) : pas de thinker propre ; le premier thinker du même genre dans la
+  liste (scintillement : 1 ; strobe : 2, 3, 202, **203**, 204, **205**, 206, 208 ; variation : 8, 9,
+  11 ; feu : 17) est suivi, et sa lumière est copiée à chaque tic. RE laisse 203 et 205 de côté.
+- **Hasard** : les tirages des lumières suivent ceux des objets au chargement (MAP01 : 60 + 7,
+  MAP02 : 44 + 11, MAP05 : 102 + 15).
+- **Table LIGHTS** (12 octets par entrée) : `[6..8]` couleur de base (gris pour 0-255), `[0..2]`
+  couleur réglée par la luminosité (`140160a00`), `[3..5]` couleur affichée, `[10]` tag.
+- **Fondu de couleur** (`140160700`) : l'entrée a prend tout de suite la base de b ; sa couleur
+  affichée va de sa couleur réglée vers celle de b, de 4 / 256 par tic (64 tics), puis le thinker
+  finit au 65ᵉ tic (une macro l'attend).
+  - **234** : la première entrée de tag `tag` prend la couleur de chaque entrée de tag
+    `macrointeger` (RE : chaque entrée de tag `tag` prend celle de la première de tag
+    `macrointeger`) ; une seule carte (MAP30), une lumière par tag : même résultat.
+  - **235** : pour chaque secteur de tag `tag`, ses cinq entrées prennent celles du premier secteur
+    de tag `macrointeger`, **gris compris** (code machine : 5 appels sans test ; RE : seulement
+    ≥ 256) ; dans les cartes, un gris ne prend jamais qu'un gris identique (84 cas sur 815).
+
+| Point | Kex | DOOM64-RE | Doom64EX | DZDoom (idées) | DOOM 64 CE (indicatif) | Unseen Evil (indicatif) |
+|---|---|---|---|---|---|---|
+| Fin d'un thinker de lumière | lumière remise à 0 | lumière laissée | lumière remise à 0 | thinkers de GZDoom | thinkers ZScript | — (cartes de Doom II) |
+| Special 1 | gardé | effacé à la création | — | — | — | — |
+| Variation (8, 9, 11) | bornée en haut | bornée | dépasse de 2 | — | — | — |
+| SYNCSPECIALS : strobes | 2, 3, 202-206, 208 | sans 203 ni 205 | — | — | — | — |
+| 234 | la première de tag `tag` | chaque entrée de tag `tag` | — | ACS | ACS | — |
+| 235 | cinq entrées, gris compris | couleurs ≥ 256 | — | ACS (`SectorCopy`) | ACS | — |
+| Hasard | table de Kex | table de RE | générateur de Boom | GZDoom | UZDoom | — |
+
+**Usage** [données] : specials de secteur 1 (136), 2 (19), 3 (6), 8 (10), 9 (80), 11 (116),
+17 (229), 202 (17), 204 (5), 205 (9), 206 (8), 208 (25) ; SYNCSPECIALS sur 166 secteurs ; 235 dans 96
+enregistrements de macros (16 cartes), 234 dans 3 (MAP30) ; le special de ligne 17 n'est pas utilisé.
+
+**UZDoom-64** (étape 4.4) : `d64_lights.cpp` (lumière gardée en gris dans les couleurs additives des
+secteurs, que le rendu d'UZDoom ajoute déjà au texel ; thinkers `DDoom64LightFlash`,
+`DDoom64FireFlicker`, `DDoom64Strobe`, `DDoom64Glow`, `DDoom64SequenceLight`, `DDoom64CombineLight`,
+`DDoom64LightMorph`) ; special Doom 64 des secteurs dans `Doom64SectorSpecials` ; tags des lumières
+dans `Doom64LightTags` ; couleurs recalculées une fois par tic si la table change ; données Doom 64
+des cartes sauvegardées (`D64_SerializeLevel`).
+
 ### Specials et drapeaux de secteur
 - **`P_AddSectorSpecial`** (`14017dfb0`), au chargement et par le 221 :
   - drapeau SYNCSPECIALS (8) : `140160240` (s'accroche au premier thinker du même type) ;

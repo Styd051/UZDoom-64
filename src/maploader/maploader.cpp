@@ -54,6 +54,7 @@
 #include "hw_vertexbuilder.h"
 #include "version.h"
 #include "fs_decompress.h"
+#include "d64_lights.h"
 
 enum
 {
@@ -3222,6 +3223,7 @@ void MapLoader::LoadLevel(MapData *map, const char *lumpname, int position)
 
 	// set up world state
 	SpawnSpecials();
+	if (map->isDoom64) D64_SpawnSectorSpecials(Level);	// [UZDoom-64] light specials, once the things are spawned (Kex engine)
 
 	// disable reflective planes on sloped sectors.
 	for (auto &sec : Level->sectors)

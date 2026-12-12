@@ -42,6 +42,7 @@
 
 #include "d64_defs.h"
 #include "d64_doors.h"
+#include "d64_lights.h"
 #include "d64_macros.h"
 #include "d64_things.h"
 #include "d64_movers.h"
@@ -412,6 +413,11 @@ static bool D64_RunSpecial(FLevelLocals *Level, line_t *line, uint32_t d64flags,
 	case 121:	return D64_DoPlat(Level, line, tag, DDoom64Plat::platBlazeDWUS, 0);
 	case 122:	return D64_DoPlat(Level, line, tag, DDoom64Plat::platUpWaitDownStay, 0);
 	case 123:	return D64_DoPlat(Level, line, tag, DDoom64Plat::platBlazeUWDS, 0);
+
+	// Lights (d64_lights.cpp)
+	case 17:	return D64_StartLightStrobing(Level, tag);
+	case 234:	return D64_ChangeLightByTag(Level, tag);
+	case 235:	return D64_DoSectorLightChange(Level, tag);
 
 	// Things (d64_things.cpp)
 	case 93:	return D64_AllowInfighting(Level, tag);

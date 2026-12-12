@@ -925,6 +925,7 @@ set (PCH_SOURCES
 	playsim/doom64/d64_doors.cpp
 	playsim/doom64/d64_enemy.cpp
 	playsim/doom64/d64_laser.cpp
+	playsim/doom64/d64_lights.cpp
 	playsim/doom64/d64_macros.cpp
 	playsim/doom64/d64_mobj.cpp
 	playsim/doom64/d64_movers.cpp

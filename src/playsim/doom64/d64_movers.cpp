@@ -37,6 +37,7 @@
 #include "g_levellocals.h"
 #include "r_data/r_interpolate.h"
 
+#include "d64_lights.h"
 #include "d64_macros.h"
 #include "d64_movers.h"
 #include "d64_random.h"
@@ -202,7 +203,7 @@ void DDoom64Floor::Tick()
 	{
 		if (m_Direction == -1 && m_Type == floorLowerAndChange)
 		{
-			m_Sector->special = m_NewSpecial;
+			D64_SetSectorSpecial(m_Sector, m_NewSpecial);
 			m_Sector->SetTexture(sector_t::floor, m_Texture);
 		}
 		Destroy();
@@ -267,7 +268,7 @@ bool D64_DoFloor(FLevelLocals *Level, line_t *line, int tag, DDoom64Floor::EFloo
 			if (line != nullptr && line->frontsector != nullptr)
 			{
 				sec->SetTexture(sector_t::floor, line->frontsector->GetTexture(sector_t::floor));
-				sec->special = line->frontsector->special;
+				D64_SetSectorSpecial(sec, D64_GetSectorSpecial(line->frontsector));
 			}
 			[[fallthrough]];
 		case DDoom64Floor::floorRaise24:
@@ -286,7 +287,7 @@ bool D64_DoFloor(FLevelLocals *Level, line_t *line, int tag, DDoom64Floor::EFloo
 				if (other->CenterFloor() == dest)
 				{
 					texture = other->GetTexture(sector_t::floor);
-					newspecial = other->special;
+					newspecial = D64_GetSectorSpecial(other);
 					break;
 				}
 			}
@@ -700,7 +701,7 @@ bool D64_DoPlat(FLevelLocals *Level, line_t *line, int tag, DDoom64Plat::EPlatTy
 			if (line != nullptr && line->frontsector != nullptr) sec->SetTexture(sector_t::floor, line->frontsector->GetTexture(sector_t::floor));
 			high = D64_NextHighestFloor(sec);
 			wait = 0;
-			sec->special = 0;	// no more damage
+			D64_SetSectorSpecial(sec, 0);	// no more light special
 			sound = D64_SND_MOVE;
 			break;
 

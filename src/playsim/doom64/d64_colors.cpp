@@ -46,6 +46,7 @@
 
 #include "d64_colors.h"
 #include "d64_defs.h"
+#include "d64_lights.h"
 #include "c_cvars.h"
 #include "g_levellocals.h"
 #include "g_mapinfo.h"
@@ -155,9 +156,14 @@ static PalEntry D64_LightColor(PalEntry base, unsigned index, float factor)
 //
 //==========================================================================
 
+// The light factor of the last D64_UpdateColors (the fade-in of a map has its own).
+static float D64LastPercent = -1;
+
 void D64_UpdateColors(FLevelLocals *Level, float percent)
 {
-	const float factor = (percent < 0 ? max<int>(d64_brightness, D64InfraredFactor) + 100 : percent) / 100.f;
+	if (percent < 0) percent = float(max<int>(d64_brightness, D64InfraredFactor) + 100);
+	D64LastPercent = percent;
+	const float factor = percent / 100.f;
 	const auto &base = Level->Doom64Lights;
 
 	TArray<PalEntry> table(base.Size(), true);
@@ -165,6 +171,7 @@ void D64_UpdateColors(FLevelLocals *Level, float percent)
 	{
 		table[i] = D64_LightColor(base[i], i, factor);
 	}
+	D64_ApplyLightMorphs(Level, table);	// colours turning into others (specials 234 and 235)
 
 	auto sectorColor = [&](const sector_t *sec, int which) -> PalEntry
 	{
@@ -227,6 +234,27 @@ void D64_UpdateColors(FLevelLocals *Level, float percent)
 
 //==========================================================================
 //
+// D64_LightTableColor / D64_RefreshColors
+//
+//==========================================================================
+
+PalEntry D64_LightTableColor(FLevelLocals *Level, unsigned index)
+{
+	const auto &base = Level->Doom64Lights;
+	if (index >= base.Size()) return PalEntry(255, 255, 255, 255);
+	const float percent = D64LastPercent < 0 ? float(max<int>(d64_brightness, D64InfraredFactor) + 100) : D64LastPercent;
+	return D64_LightColor(base[index], index, percent / 100.f);
+}
+
+void D64_RefreshColors(FLevelLocals *Level)
+{
+	if (Level->maptype != MAPTYPE_DOOM64 || !Level->Doom64ColorsDirty) return;
+	Level->Doom64ColorsDirty = false;
+	D64_UpdateColors(Level, D64LastPercent);
+}
+
+//==========================================================================
+//
 // Fade-in at the beginning of a map
 //
 // The light factor starts from 0 and grows by 2 each tic up to the
@@ -269,6 +297,14 @@ public:
 };
 
 IMPLEMENT_CLASS(DDoom64FadeIn, false, false)
+
+// Colours of a loaded game: with the light factor of the fade-in if it still runs.
+void D64_RestoreColors(FLevelLocals *Level)
+{
+	auto it = Level->GetThinkerIterator<DDoom64FadeIn>();
+	DDoom64FadeIn *fade = it.Next();
+	D64_UpdateColors(Level, fade != nullptr ? fade->m_Factor : -1.f);
+}
 
 void D64_StartFadeIn(FLevelLocals *Level)
 {
