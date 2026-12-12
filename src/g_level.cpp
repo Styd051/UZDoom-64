@@ -89,6 +89,7 @@
 #include "fragglescript/t_script.h"
 
 #include "texturemanager.h"
+#include "d64_macros.h"
 
 void STAT_StartNewGame(const char *lev);
 void STAT_ChangeLevel(const char *newl, FLevelLocals *Level);
@@ -1529,6 +1530,10 @@ void FLevelLocals::DoLoadLevel(const FString &nextmapname, int position, bool au
 	{
 		// [Nash] run REOPEN scripts upon map re-entry
 		Behaviors.StartTypedScripts(SCRIPT_Reopen, NULL, false);
+	}
+	else if (!savegamerestore)
+	{
+		D64_StartMap(this);	// [UZDoom-64] DOOM 64: the line tagged 999
 	}
 
 	StatusBar->AttachToPlayer (&players[consoleplayer]);

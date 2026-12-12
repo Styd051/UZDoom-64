@@ -98,6 +98,14 @@ typedef TMap<FName, int> FDialogueMap;				// maps actor class names to dialogue 
 typedef TMap<int, FUDMFKeys> FUDMFKeyMap;
 class DIntermissionController;
 
+// [UZDoom-64] A record of a DOOM 64 macro (MACROS lump): a line special run with this tag in this batch.
+struct FDoom64MacroRecord
+{
+	int batch;		// 0 ends the macro; the first batch below 1 disables the macro (specials 250 / 251)
+	int tag;
+	int special;
+};
+
 struct FLevelLocals
 {
 	void *level;
@@ -547,6 +555,8 @@ public:
 	TArray<uint32_t> Doom64LineFlags;		// DOOM 64 flags of each line
 	TArray<uint8_t> Doom64BlankSides;		// BLANK textures of each side: 1 top, 2 bottom, 4 middle (no bullet puff; a missile vanishes on a one-sided middle)
 	TArray<uint16_t> Doom64SectorFlags;		// DOOM 64 flags of each sector (D64_MS_...)
+	TArray<FDoom64MacroRecord> Doom64MacroRecords;	// records of the macros, each macro ended by a record of batch 0
+	TArray<unsigned> Doom64MacroStarts;	// first record of each macro (the engine is d64_macros.cpp)
 	TArray<TObjPtr<AActor *>> D64LateCalls;	// things whose action or removal waits for the end of the tic (D64LATECALL)
 	int Doom64BlockmapOrigin[2] = {};		// origin of the map's own BLOCKMAP lump (stuck things, d64_mobj.cpp)
 	int Doom64BlockmapSize[2] = {};			// columns and rows of the map's own BLOCKMAP lump

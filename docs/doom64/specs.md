@@ -172,24 +172,30 @@ Les cartes Kex utilisent les flags jusqu'à `0xC7FFFFFF` [données].
   DZDoom s'arrêtent au dernier pas, + 98, RE applique + 100) [RE] [Ghidra] [EX]
   et activation automatique de la **ligne taggée 999**.
 
-## 8. MACROS [données] [RE]
+## 8. MACROS [données] [RE] [Ghidra]
 
 **Format** : `int16 nombre de macros, int16 total d'actions`, puis pour chaque macro `int16 count`
-suivi de **`count + 1`** enregistrements `{int16 batch, int16 tag, int16 special}` ; le dernier est
-un terminateur au contenu non fiable. Format vérifié sur les 40 cartes. Jusqu'à 56 macros par carte
-et 164 actions par macro.
+suivi de **`count + 1`** enregistrements `{int16 lot, int16 tag, int16 special}`. Le dernier est
+un terminateur : Kex force son lot à 0 et garde le reste. Format vérifié sur les 40 cartes. Jusqu'à
+56 macros par carte et 164 actions par macro. Un lump de moins de 8 octets n'a aucune macro.
 
-**Exécution** [RE] :
-- une seule macro active à la fois ; au démarrage, la ligne déclenchante est copiée dans une ligne
-  temporaire ;
-- les enregistrements s'exécutent dans l'ordre, avec l'activateur mémorisé ;
-- au changement de numéro de batch, la macro **attend la fin du thinker créé par le dernier special
-  du batch** ; un batch suivant de numéro 0 termine la macro ;
-- fin (ou special 248) : si la ligne n'est pas répétable, la macro et la ligne sont désactivées ;
-- file circulaire de 4 déclenchements en attente (morts et ramassages seulement) ;
-- 203 = attente de `tag` tics ; 204 = `macrointeger = tag` (valeur globale, conservée d'une macro à
-  l'autre) ; 246 = reprise au batch `macrointeger`, `tag` = nombre de répétitions (négatif = infini) ;
-  250 / 251 = activer / désactiver la macro `tag − 256`.
+**Exécution** (Kex, identique à RE ; détail dans les notes Kex, « Specials, macros et lumières ») :
+- une seule macro active à la fois ; elle est utilisable si son premier lot est > 0 ;
+- au lancement : activateur et ligne gardés, interrupteur basculé, special de la ligne effacé s'il
+  n'est pas répétable ;
+- après les thinkers de chaque tic, les enregistrements s'exécutent dans l'ordre, avec
+  l'activateur gardé (le joueur 0 s'il manque) et une copie de la ligne de départ ;
+- au changement de lot, la macro **attend la fin du thinker créé par le dernier special du lot**
+  (porte, sol, attente…) ; si ce special n'en a pas créé, le lot suivant part dans le même tic ;
+  un lot suivant de numéro 0 termine la macro ;
+- fin (ou special 248) : si la ligne de départ n'est pas répétable, la macro est épuisée (premier
+  lot à 0) et la ligne perd son special ; puis un déclenchement de la file part ;
+- file circulaire de 4 déclenchements en attente (morts et ramassages dont la ligne n'a rien
+  fait) ; 4 déclenchements d'affilée la font paraître vide ;
+- 203 = attente de `tag` tics ; 204 = `macrointeger = tag` (valeur globale, jamais remise à 0,
+  sauvegardée) ; 246 = reprise au premier lot `macrointeger`, `tag` = nombre de reprises (négatif =
+  sans fin) ; 250 / 251 = activer / désactiver la macro `tag − 256` ;
+- ligne de tag 999 lancée au début de la carte par le joueur 0, pas au chargement d'une sauvegarde.
 
 ## 9. Activation des specials [RE] [Ghidra]
 
@@ -216,7 +222,7 @@ et 164 actions par macro.
   `P_UseSpecialLine` `14017a910`) :
   - règles du joueur (clés) ou des monstres (THINGTRIGGER, sinon les quelques specials permis) ;
   - interrupteur si la ligne est « utiliser » ou « tir », special effacé sauf s'il est répétable ;
-  - aucune ligne de ce tag : rien ; ligne sans effet : file des macros de 4 places (phase 4) ;
+  - aucune ligne de ce tag : rien ; ligne sans effet : file des macros de 4 places (étape 4.1) ;
   - mort (`A_OnDeathTrigger` `14015b2d0`) : seulement quand aucun objet de ce tid n'a de santé,
     joueurs, objets et décorations compris ; 16 images de mort, la fin de `A_PainDie` et celle du
     tonneau ; pas pour les bots ;

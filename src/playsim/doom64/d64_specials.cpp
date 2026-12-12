@@ -7,7 +7,9 @@
 ** UZDoom special Doom64_Special; UZDoom activates it with its own code
 ** (crossing, use, hitscan, repeat), and this file runs it with the rules of
 ** the Kex engine, which are those of DOOM64-RE (docs/doom64/kex/kex-notes.md,
-** "Specials de base"). Written for UZDoom: no code is copied.
+** "Specials de base" and "Specials, macros et lumières"). A special of 256
+** and up starts a macro (d64_macros.cpp). Written for UZDoom: no code is
+** copied.
 **
 **---------------------------------------------------------------------------
 **
@@ -40,6 +42,7 @@
 
 #include "d64_defs.h"
 #include "d64_doors.h"
+#include "d64_macros.h"
 #include "d64_movers.h"
 #include "d64_specials.h"
 
@@ -265,6 +268,7 @@ public:
 		m_Tics = tics;
 		m_Map = map;
 		m_Secret = secret;
+		D64_NoteThinker(Level, this);
 	}
 
 	void Serialize(FSerializer &arc)
@@ -314,11 +318,15 @@ static uint32_t D64_LineFlags(FLevelLocals *Level, const line_t *line)
 
 //==========================================================================
 //
-// D64_ExecuteLineSpecial
+// D64_RunSpecial
+//
+// 'd64flags' are the DOOM 64 flags of the line: those of the line now, or,
+// for a macro, those of the line that started it when it started (the Kex
+// engine runs the macros with a copy of that line).
 //
 //==========================================================================
 
-bool D64_ExecuteLineSpecial(FLevelLocals *Level, line_t *line, AActor *activator, int word, int tag)
+static bool D64_RunSpecial(FLevelLocals *Level, line_t *line, uint32_t d64flags, AActor *activator, int word, int tag)
 {
 	const int number = word & D64_SPECIAL_NUMBER;
 	if (number == 0) return false;
@@ -326,12 +334,15 @@ bool D64_ExecuteLineSpecial(FLevelLocals *Level, line_t *line, AActor *activator
 	if (activator != nullptr && activator->player == nullptr)
 	{
 		if (activator->flags & MF_MISSILE) return false;
-		if (!D64_MonsterMayActivate(word, D64_LineFlags(Level, line))) return false;
+		if (!D64_MonsterMayActivate(word, d64flags)) return false;
 	}
 	else if (activator != nullptr)
 	{
 		if (!D64_CheckKeys(activator, word)) return false;
 	}
+
+	// 256 and up: macro number - 256
+	if (number & D64_SPECIAL_MACRO) return D64_StartMacro(Level, line, activator, number - D64_SPECIAL_MACRO);
 
 	switch (number)
 	{
@@ -401,19 +412,58 @@ bool D64_ExecuteLineSpecial(FLevelLocals *Level, line_t *line, AActor *activator
 	case 122:	return D64_DoPlat(Level, line, tag, DDoom64Plat::platUpWaitDownStay, 0);
 	case 123:	return D64_DoPlat(Level, line, tag, DDoom64Plat::platBlazeUWDS, 0);
 
+	// Macros (d64_macros.cpp)
+	case 203:	return D64_Delay(Level, tag);
+	case 204:	return D64_SetMacroInteger(tag);
+	case 246:	return D64_RestartMacro(Level, tag);
+	case 248:	return D64_SuspendMacro(Level);
+	case 250:	return D64_ToggleMacro(Level, tag, true);
+	case 251:	return D64_ToggleMacro(Level, tag, false);
+
 	default:
-		DPrintf(DMSG_NOTIFY, "DOOM 64 %s %d (line %d) is not supported yet\n",
-			number & D64_SPECIAL_MACRO ? "macro" : "special",
-			number & D64_SPECIAL_MACRO ? number - D64_SPECIAL_MACRO : number, line != nullptr ? line->Index() : -1);
+		DPrintf(DMSG_NOTIFY, "DOOM 64 special %d (line %d) is not supported yet\n", number, line != nullptr ? line->Index() : -1);
 		return false;
 	}
 }
 
 //==========================================================================
 //
+// D64_ExecuteLineSpecial
+//
+//==========================================================================
+
+bool D64_ExecuteLineSpecial(FLevelLocals *Level, line_t *line, AActor *activator, int word, int tag)
+{
+	return D64_RunSpecial(Level, line, D64_LineFlags(Level, line), activator, word, tag);
+}
+
+//==========================================================================
+//
+// D64_RunMacroRecord
+//
+// A record of a macro, run as the Kex engine runs it: P_UseSpecialLine on
+// its copy of the line that started the macro, with the record's special
+// and tag. When the record's special word has use or shoot (none in the
+// maps), the switch of that line turns.
+//
+//==========================================================================
+
+bool D64_RunMacroRecord(FLevelLocals *Level, line_t *line, uint32_t d64flags, AActor *activator, int word, int tag)
+{
+	word &= 0xFFFF;
+	if (!D64_RunSpecial(Level, line, d64flags, activator, word, tag)) return false;
+	if (line != nullptr && (word & (D64_SPECIAL_USE | D64_SPECIAL_SHOOT)))
+	{
+		P_ChangeSwitchTexture(line->sidedef[0], (word & D64_SPECIAL_REPEAT) != 0, line->special);
+	}
+	return true;
+}
+
+//==========================================================================
+//
 // D64_UseSpecialLine
 //
-// A line run by a trigger, an artifact switch or (phase 4) a macro, whatever
+// A line run by a trigger, an artifact switch or a queued trigger, whatever
 // its own activation, as the Kex engine's P_UseSpecialLine (14017a910): its
 // special with the rules of the activator (keys for a player; the rules of
 // the monsters for any other thing: THINGTRIGGER, or the few specials they
@@ -427,6 +477,9 @@ bool D64_ExecuteLineSpecial(FLevelLocals *Level, line_t *line, AActor *activator
 bool D64_UseSpecialLine(FLevelLocals *Level, line_t *line, AActor *activator)
 {
 	if (line == nullptr || line->special != Doom64_Special) return false;
+
+	// Without an activator (a queued trigger whose thing is gone), the first player, as the Kex engine.
+	if (activator == nullptr && Level->PlayerInGame(0)) activator = Level->Players[0]->mo;
 
 	const int word = line->args[0];
 	if (!D64_ExecuteLineSpecial(Level, line, activator, word, line->args[1])) return false;
@@ -465,7 +518,7 @@ bool D64_ActivateLineByTag(FLevelLocals *Level, int tag, AActor *activator)
 // line whose tag is the thing id, with the toucher or the dead thing as its
 // activator. When that line does nothing, the Kex engine keeps the thing id
 // and the activator in the queue of the macros (4 places), run when the
-// current macro ends: it comes with the macros (phase 4).
+// current macro ends (d64_macros.cpp).
 //
 // D64TouchTrigger, for the pickups with D64TRIGTOUCH (Inventory.Touch) and
 // the trigger item 89: nothing for thing id 0 (Kex engine and Doom64EX;
@@ -477,7 +530,7 @@ void D64_RunTrigger(FLevelLocals *Level, int tid, AActor *activator)
 {
 	if (!D64_ActivateLineByTag(Level, tid, activator))
 	{
-		DPrintf(DMSG_NOTIFY, "DOOM 64 trigger %d: the line did nothing (macro queue: phase 4)\n", tid);
+		D64_QueueTrigger(Level, activator, tid);
 	}
 }
 

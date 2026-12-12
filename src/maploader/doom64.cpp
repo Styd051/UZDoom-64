@@ -21,8 +21,9 @@
 ** lines with the flags shared with Doom and sides with their textures.
 ** Step 2.2 adds the wall drawing rules of the Kex engine (docs/doom64/
 ** specs.md, section 12), step 2.3 the things, step 2.4 the sector colours
-** (applied by src/playsim/doom64/d64_colors.cpp). Specials and the other
-** line flags follow in the next steps.
+** (applied by src/playsim/doom64/d64_colors.cpp); step 4.1 the macros
+** (run by src/playsim/doom64/d64_macros.cpp). Specials and the other line
+** flags follow in the next steps.
 **
 */
 
@@ -31,6 +32,7 @@
 #include "colorspace.h"
 #include "d64_colors.h"
 #include "d64_defs.h"
+#include "d64_macros.h"
 #include "d64_scroll.h"
 #include "d64_specials.h"
 #include "d64_textures.h"
@@ -580,6 +582,48 @@ void MapLoader::LoadDoom64Lights(MapData *map)
 
 //===========================================================================
 //
+// MapLoader :: LoadDoom64Macros
+//
+// MACROS lump: the number of macros and of records, then for each macro its
+// number of records 'count' and count + 1 records (batch, tag, special). As
+// the Kex engine (in P_SetupLevel 140178df0), the batch of the last record
+// is set to 0 to end the macro, and a lump of fewer than 8 bytes has no
+// macro. Then the macro engine of the map is created (d64_macros.cpp).
+//
+//===========================================================================
+
+void MapLoader::LoadDoom64Macros(MapData *map)
+{
+	auto &records = Level->Doom64MacroRecords;
+	auto &starts = Level->Doom64MacroStarts;
+	records.Clear();
+	starts.Clear();
+
+	auto data = map->Read(ML_MACROS);
+	if (data.Size() >= 8)
+	{
+		const uint8_t *raw = data.Data();
+		const size_t size = data.Size();
+		auto word = [&](size_t pos) -> int { return pos + 2 <= size ? (int16_t)(raw[pos] | (raw[pos + 1] << 8)) : 0; };
+
+		const int nummacros = word(0);
+		size_t pos = 4;
+		for (int m = 0; m < nummacros; m++)
+		{
+			const int count = max(word(pos), 0);
+			pos += 2;
+			starts.Push(records.Size());
+			for (int r = 0; r <= count; r++, pos += 6)
+			{
+				records.Push({ r == count ? 0 : word(pos), word(pos + 2), word(pos + 4) });
+			}
+		}
+	}
+	D64_InitMacros(Level);
+}
+
+//===========================================================================
+//
 // MapLoader :: LoadDoom64Map
 //
 // Called by LoadLevel instead of the Doom format loaders. The DOOM 64 nodes
@@ -597,6 +641,7 @@ void MapLoader::LoadDoom64Map(MapData *map)
 	FinishLoadingLineDefs();
 	FinishLoadingDoom64Sides();
 	LoadDoom64Lights(map);
+	LoadDoom64Macros(map);		// the macros and their engine (idem)
 	D64_StartFadeIn(Level);		// the light comes up from black (replaced by the saved state when loading a game)
 	D64_SpawnScrollers(Level);	// scrolling walls, floors and ceilings (idem)
 	const int retained = LoadDoom64Things(map);

@@ -40,6 +40,6 @@ bool D64_UseSpecialLine(FLevelLocals *Level, line_t *line, AActor *activator);
 // line whose tag is 'tag'. True when no line has this tag.
 bool D64_ActivateLineByTag(FLevelLocals *Level, int tag, AActor *activator);
 
-// Triggers on touch and on death: the line whose tag is the thing id (the
-// macro queue, used when the line does nothing, comes in phase 4).
+// Triggers on touch and on death: the line whose tag is the thing id; when
+// it does nothing, the trigger waits in the queue of the macros.
 void D64_RunTrigger(FLevelLocals *Level, int tid, AActor *activator);

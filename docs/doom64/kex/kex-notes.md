@@ -1587,7 +1587,7 @@ nouvelle action tout de suite, sans enchaîner les états à 0 tic. Le joueur fa
     retire le tid d'un objet gardé) et par `Doom64TriggerItem` (devenu `SPECIAL`) ;
   - `D64_UseSpecialLine` / `D64_ActivateLineByTag`, aussi utilisés par les interrupteurs d'artefact.
 
-  File des macros : phase 4 (en attendant, un message en mode `developer`).
+  File des macros : faite à l'étape 4.1 (avant, un message en mode `developer`).
 
 | Point | Kex | DOOM64-RE | Doom64EX | DZDoom (idées) | DOOM 64 CE (indicatif) | Unseen Evil (indicatif) |
 |---|---|---|---|---|---|---|
@@ -1707,6 +1707,193 @@ Mother Demon, douleur de la Mother Demon.
   pourtant le clic droit à « jump », alors qu'aucun code de saut n'a été trouvé (clés MAPINFO
   `allowjump` / `allowfreelook` lues mais sans usage).
 - Avance et fondu exacts du laser (supposés égaux à EX : 64 unités par tic, −24).
+
+## Specials, macros et lumières (analyse de la phase 4, 11/12/2026)
+
+Fonctions de Kex lues : aiguillage `14017a910` (`P_UseSpecialLine`), file des macros `14015a450`,
+fin de macro `140160cb0` (aussi le special 248), remise à zéro `140160be0`, exécution dans le tic
+`14017f4c0`, sauvegarde `14016f460`, ligne 999 `14017eb30`, `P_AddSectorSpecial` `14017dfb0`,
+`P_PlayerInSpecialSector` `14017dd30`, copies `1401625a0` / `140162740`, fondu de couleur
+`140160700`. Comparé à RE (`p_spec.c`, `p_macros.c`, `p_misc.c`, `p_lights.c`), Doom64EX
+(`p_macros.cc`), DZDoom (macros converties en scripts ACS, fonctions ACS 500-506), DOOM 64 CE
+(`acs/ungec.acs`, lu en mémoire) et Unseen Evil (cartes de Doom II : aucun special Doom 64). Le détail
+de chaque fonction sera revérifié à l'étape qui l'utilise.
+
+### Macros
+- **Données en mémoire** (chargement dans `P_SetupLevel` `140178df0`, lump de moins de 8 octets :
+  aucune macro) : chaque macro devient une suite d'enregistrements de 16 octets
+  `{lot, tag, special, numéro}`. Ses `count + 1` enregistrements sont lus ; le lot du dernier est
+  forcé à 0 (terminateur), son tag et son special sont gardés. Une macro est utilisable si son
+  **premier lot est > 0** : 250 / 251 en changent le signe, 0 = macro épuisée.
+- **Lancement** (special 256 + n d'une ligne) :
+  - une macro tourne déjà : rien, la ligne n'a pas agi (un déclencheur passe alors dans la file) ;
+  - premier lot ≤ 0 : rien ; s'il vaut 0, le special de la ligne est effacé ;
+  - sinon : la macro n devient la macro active, l'activateur est gardé, la ligne est copiée dans une
+    ligne temporaire, et le numéro n est mis à part (comme le correctif `[GEC]` de RE) ;
+  - le lancement compte comme réussi : l'interrupteur bascule (ligne « utiliser » ou « tirer »), et
+    le special est **effacé tout de suite** s'il n'est pas répétable. RE ne l'efface qu'à la fin ;
+    l'effet est le même, puisqu'une seule macro tourne à la fois.
+- **Exécution** (`14017f4c0`, après les thinkers et `P_UpdateSpecials` `14017d950`), si une macro
+  tourne et n'attend rien :
+  - activateur absent : l'objet du joueur 0 ;
+  - les enregistrements sont joués dans l'ordre : tag et special copiés dans la ligne temporaire,
+    puis `P_UseSpecialLine(activateur, ligne temporaire)` ;
+  - au changement de lot : lot suivant 0, fin de la macro ; sinon, si le **dernier special du lot a
+    créé un thinker** (la fin de la liste des thinkers a changé ; les objets sont dans une autre
+    liste et ne comptent pas), la macro attend que ce thinker soit retiré (chaque thinker efface ce
+    pointeur en partant) ; sinon le lot suivant est joué **dans le même tic**. Identique à RE.
+  - Ligne temporaire : son mot special est celui de l'enregistrement. Aucun enregistrement des
+    40 cartes ni de DOOM64RR n'a de bits d'activation [données] : pas d'interrupteur. Son special
+    est effacé après un succès, sans effet.
+- **Fin** (`140160cb0`, aussi le special 248) :
+  - la macro s'arrête ;
+  - si la ligne de départ n'est pas répétable : macro épuisée (premier lot à 0), special de la
+    ligne à 0 ;
+  - puis **une** entrée de la file : `P_ActivateLineByTag(tag, activateur)`.
+
+  Le 248 ne réussit que si une macro tournait. Identique à RE.
+
+  Un 248 **joué par la macro elle-même** l'arrête aussi. Le code machine de `14017f4c0` relit
+  ensuite le pointeur de la macro (`mov rcx, [140668308]`) puis l'enregistrement suivant
+  (`mov eax, [rcx]`) : avec un pointeur nul, Kex lit l'adresse 0 et devrait planter. Un seul cas
+  dans les données : MAP07, macro 24 (ligne 1121), dont le premier enregistrement est un 248.
+  UZDoom-64 arrête simplement la macro.
+- **File** (`14015a450`) : 4 places en anneau (index & 3), `{activateur, tag}`, remplie par les
+  déclencheurs au toucher et à la mort dont la ligne n'a rien fait (3.15) ; une entrée est vidée à
+  chaque fin de macro. Pas de test de place : une file pleine écrase la plus ancienne entrée.
+  Identique à RE.
+- **203** : thinker d'attente de `tag` tics (`140162170`).
+- **204** : `macrointeger = tag` (valeur globale, gardée d'une macro à l'autre et sauvegardée).
+- **246** (reprise), si une macro tourne :
+  - compteur à 0 : recherche, depuis le début de la macro, du premier enregistrement dont le lot vaut
+    `macrointeger` ; s'il existe et que `tag` ≠ 0 : compteur = `tag` (négatif = sans fin), reprise à
+    cet enregistrement ;
+  - compteur ≠ 0 : compteur positif décrémenté ; s'il arrive à 0, la macro continue après le 246 ;
+    sinon elle repart de l'enregistrement de reprise ;
+  - ne réussit jamais. Identique à RE.
+- **250 / 251** : macro `(tag & 0x1ff) − (tag & 0x100)` activée / désactivée par le signe de son
+  premier lot ; réussissent toujours. Identique à RE.
+- **Ligne 999** (`14017eb30`, au début de la carte avec le fondu d'entrée, pas au chargement d'une
+  sauvegarde) : la première ligne de tag 999 passe à `P_UseSpecialLine` avec l'objet du joueur 0.
+  Dans les données : seulement des macros (MAP20, MAP33).
+- **Sauvegarde** (`14016f460`) : `macrointeger`, compteur du 246, enregistrement courant, numéro de
+  la macro, enregistrement de reprise, activateur, ligne de départ, ligne temporaire, thinker
+  attendu. **Remise à zéro** (`140160be0`) : macro, file et compteur à chaque carte.
+
+| Point | Kex | DOOM64-RE | Doom64EX | DZDoom (idées) | DOOM 64 CE (indicatif) | Unseen Evil (indicatif) |
+|---|---|---|---|---|---|---|
+| Moteur | natif | natif | natif | scripts ACS par carte (conversion GEC) | scripts ACS repris de DZDoom | aucun (cartes de Doom II) |
+| Lots sans thinker | lot suivant dans le même tic | idem | un lot par tic (décalage d'un tic, relevé par Kaiser) | `Delay` ACS | idem DZDoom | — |
+| Activateur | celui du lancement, joueur 0 s'il manque | celui du lancement | joueur 0 si le déclencheur est un objet à ramasser | activateur ACS | idem | — |
+| File | 4 places, vidée en fin de macro, `{activateur, tag}` | idem | 16 tids, joués quand aucune macro ne tourne, par le joueur 0 | 16 tags en ACS, sans activateur | idem DZDoom | — |
+| Special de la ligne de départ | effacé au lancement | effacé à la fin | effacé à la fin | — | — | — |
+| 246 | compteur `tag`, reprise au lot `macrointeger` | idem | autre compteur | ACS | ACS | — |
+| 248 | fin + une entrée de la file | idem | retire le thinker attendu | ACS | ACS | — |
+| 250 / 251 | change le signe du premier lot | idem | `!id` (perd le numéro) | ACS | ACS | — |
+| Ligne 999 | début de carte, pas au chargement | début de carte | aussi au chargement d'une sauvegarde | script `ENTER` | script `ENTER` | — |
+
+**UZDoom-64** (étape 4.1) :
+- `LoadDoom64Macros` (chargeur) lit le lump comme Kex, dans `FLevelLocals::Doom64MacroRecords` et
+  `Doom64MacroStarts` ;
+- `DDoom64Macros` (`d64_macros.cpp`) est le moteur de la carte. C'est un thinker, sauvegardé avec
+  elle comme le thinker ACS d'UZDoom, mais il ne fait rien dans la boucle des thinkers :
+  `D64_RunMacros` le lance après les thinkers et les actions de fin de tic (`p_tick.cpp`) ;
+- « le dernier special a créé un thinker » : chaque thinker Doom 64 qui existe aussi dans la liste
+  de Kex (portes, sols, plafonds, plateformes, délai de sortie, attente du 203, et plus tard les
+  lumières…) appelle `D64_NoteThinker` à sa création. Les objets ne comptent pas, comme dans Kex ;
+- l'activateur est un pointeur d'UZDoom : un objet retiré du jeu devient nul, et c'est alors le
+  joueur 0, comme dans Kex quand l'activateur manque. Kex garde l'objet en mémoire grâce à un
+  compteur de références ;
+- ligne 999 : `G_DoLoadLevel`, une fois les joueurs placés, ni au chargement d'une sauvegarde ni au
+  retour dans un niveau (`D64_StartMap`) ;
+- `macrointeger` : variable globale, sauvegardée avec les macros de la carte ;
+- commandes : `d64_macro [n]` (état, file, enregistrements de la macro n), `d64_debugmacros 1`
+  (chaque enregistrement joué, avec son tic).
+
+### Specials de ligne de la phase 4
+- **17** (strobe, `14015f5d0` avec 30) : secteurs du tag sans thinker de lumière. Inutilisé dans les
+  données (IWAD et DOOM64RR).
+- **93** : retire le drapeau « pas d'entre-tuerie » (bit 31) des objets dont le tid vaut le tag.
+  **94** : réveille les objets du tid qui ont un état de vue (cible = activateur, état de vue posé
+  directement, sans action) ; Kex ignore en plus les **cadavres** (drapeau `0x100000`) et un
+  activateur en cours de retrait (RE ne teste ni l'un ni l'autre).
+- **200 / 201** (caméra qui suit ou fixe, `1401540f0`), **243** (caméra mobile, thinker
+  `MoveCamera`, segments de 164 tics vers les objets tid, tid + 1…), **225** (séisme, thinker
+  `Quake`, son 83 sans origine, `tag` tics, tirages dans `140162330`).
+- **202** (fléchettes, type 37) et **231** (traceur, type 36) depuis les lanceurs (n° 2050) du tid
+  (`1401646c0`).
+- **205-209** : une couleur du secteur = entrée `macrointeger` (`1401628f0`). Inutilisés dans les
+  données.
+- **Sols et plafonds par valeur** (`14015d040` sols, `140154e50` plafonds, `macrointeger`) :
+  - 210 / 212 : relatifs, vitesses 2 / 3 ; 226 / 228 : 8 / 12 ; 227 / 229 : instantanés ;
+  - 244 / 245 : hauteur absolue, instantanés ; 247 / 252 : hauteur absolue, vitesses 3 / 2 ;
+  - « instantané » : 8 192 (plafonds) et 12 288 (sols) unités par tic dans Kex, 4 096 dans RE ;
+    même effet aux dimensions des cartes.
+- **214 / 241** : ascenseur / ouverture en deux (`14015da70`). **232** : écrase une fois (vitesse
+  8). **236-239** : plateformes par valeur (`140165890`, types 7 à 10).
+- **Copies** depuis la **première** ligne ou le premier secteur de tag `macrointeger`, vers ceux de
+  tag `tag` :
+  - lignes (`1401625a0`) : 218 drapeaux (TWOSIDED de la destination gardé), 219 textures, 230
+    special. **Kex copie aussi les textures du côté arrière** quand la destination a deux faces ou
+    un côté arrière ; RE ne copie que le côté avant ;
+  - secteurs (`140162740`) : 220 drapeaux, 221 special (puis `P_AddSectorSpecial` : un nouveau
+    thinker de lumière), 222 les cinq couleurs, 223 sols et plafonds.
+- **224** (objets retenus par l'option `0x20`, de tid = tag) :
+  - `P_SpawnMapThing`, puis son 10 ;
+  - Spectre (type 5) : alpha 48 et drapeau `0x40000000` ;
+  - autres objets : alpha 0, puis fondu de + 8 par tic jusqu'à l'alpha de la table (`140164140`) ;
+  - drapeaux « tirable » et « à ramasser » retirés pendant le fondu ; RE retire « tirable »
+    seulement, ou les trois (avec « solide ») pour un objet non tirable : à revérifier à l'étape.
+- **233** : `reactiontime` de l'activateur = tag.
+- **242** : fondu de sortie (− 8 par tic jusqu'à 0, `140164140`) des objets du tid, sauf les
+  destinations de téléport (type 21) ; un objet avec le déclencheur à la mort (`0x2000`) perd tous
+  ses drapeaux.
+- **249** : téléport silencieux vers la destination (type 21) du tid : angle, z au sol, vitesse 0,
+  sans brouillard.
+- **234 / 235** (fondus de couleur, thinker `LightMorph` `140160700`) :
+  - 235 : les cinq couleurs des secteurs de tag `tag` vont vers celles du premier secteur de tag
+    `macrointeger` ;
+  - 234 : couleurs de la table LIGHTS par tags. Kex change la **première** entrée de tag `tag` vers
+    chaque entrée de tag `macrointeger` ; RE change **chaque** entrée de tag `tag` vers la première
+    de tag `macrointeger`. À revérifier à l'étape des lumières : 3 usages, dans une seule carte.
+- **240** : une ligne au hasard (un tirage `P_Random % n`) parmi celles de tag `tag` dont le
+  special diffère de celui de la ligne, lancée avec l'activateur ; réussit.
+- **253** : menu « Features » débloqué (sauf pendant une démo). **254** : fondu du logo de MAP33
+  (phases 5 et 6) ; ne réussit pas.
+- **211, 213, 215-217** : absents de l'aiguillage (message « Unknown Special »).
+
+### Specials et drapeaux de secteur
+- **`P_AddSectorSpecial`** (`14017dfb0`), au chargement et par le 221 :
+  - drapeau SYNCSPECIALS (8) : `140160240` (s'accroche au premier thinker du même type) ;
+  - 1 : scintillement (thinker `LightFlash`, durée `(P_Random & 63) + 1`) ;
+  - 2 / 3 : strobe 15 / 30 (`14015f5d0`) ; 204 : strobe 7 ; 206 : strobe 90 ;
+  - 8 / 9 / 11 : glow (`14015faf0`, 0 / 1 / 2) ;
+  - 17 : feu (thinker `FireFlicker`, 3) ;
+  - 202 / 208 : `14015f6b0` (3 / 6) ; 205 : lumière en chaîne (`14015ff60`) ;
+  - 666 : rien ici ; autres (13, 18 et 207 dans les cartes) : message « Unknown Sector Special ».
+- **`P_PlayerInSpecialSector`** (`14017dd30`) :
+  - secret (`0x20`) : compteur + 1, message, drapeau retiré ;
+  - dégâts 5 / 10 tous les 32 tics (`0x40` / `0x80`), 20 (`0x100`) avec un tirage `P_Random` ;
+  - poussée au sol : faite à la 2.6a.
+- **Lumière d'un secteur** : valeur additive 0-255 que le shader de Kex ajoute au texel
+  (`texel + lumière / 255`) et que ces thinkers font varier. UZDoom-64 la mettra dans
+  `AdditiveColors` (0 aujourd'hui).
+- Thinkers de lumière à lire à leur étape : `14015f150`, `14015f230`, `14015f5d0`, `14015f6b0`,
+  `14015fa00`, `14015faf0`, `14015ff60`, `140160240`. Selon Kaiser, Kex a corrigé les strobes et les
+  glows de Doom64EX pour retrouver ceux de la N64.
+
+### Usage dans les données [données]
+- **IWAD (40 cartes)** : 673 macros, 5 804 enregistrements en 1 665 lots, 816 lignes qui lancent
+  une macro. Les plus utilisés dans les macros : 204 (1 943), 224 (365), 230 (305), 244 (270),
+  212 (242), 223 (238), 245 (220), 203 (218), 218 (212), 222 (186), 247 (170). Directement sur des
+  lignes : 224 (72), 202 (14), 231 (13), 248 (8), 240 (4), 242 (4).
+- **Jamais utilisés** : 17, 93, 205-209 (aussi absents de DOOM64RR).
+- **Enregistrements à special 0** : 69 (IWAD), 148 (DOOM64RR) ; Kex ne fait rien et n'agit pas.
+- **Specials de secteur** : 1 (136), 2 (19), 3 (6), 8 (10), 9 (80), 11 (116), 13 (2), 17 (229),
+  18 (12), 202 (17), 204 (5), 205 (9), 206 (8), 207 (4), 208 (25), 666 (19). Drapeaux : secrets 73,
+  dégâts 58 / 25 / 35, SYNCSPECIALS 166.
+- **DOOM64RR (61 cartes)** : 1 515 macros, 15 901 enregistrements ; les mêmes specials, plus 5, 16,
+  33, 34, 43, 58, 112 et beaucoup de 242 directs (534) ; 666 sur 512 secteurs.
 
 ## Démos d'origine (`DEMO1LMP` à `DEMO4LMP`, vérifiées avant l'étape 3.11)
 

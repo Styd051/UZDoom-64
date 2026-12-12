@@ -35,6 +35,7 @@
 #include "g_levellocals.h"
 #include "r_data/r_interpolate.h"
 
+#include "d64_macros.h"
 #include "d64_movers.h"
 #include "d64_random.h"
 
@@ -109,6 +110,7 @@ void DDoom64Mover::Construct(sector_t *sector)
 	sector->floordata = sector->ceilingdata = this;
 	m_Interp_Ceiling = sector->SetInterpolation(sector_t::CeilingMove, true);
 	m_Interp_Floor = sector->SetInterpolation(sector_t::FloorMove, true);
+	D64_NoteThinker(Level, this);	// a macro may wait for it
 }
 
 void DDoom64Mover::OnDestroy()

@@ -3178,3 +3178,118 @@ visent des macros ou sont retenus par l'option `0x20`, ce qui relève de la phas
     monstres bougent autrement (hasard) ;
   - sélecteur sans fenêtre d'assertion ; aucune collision de noms fatale.
 - Test de l'utilisateur : validé (« Test OK », 11/12/2026).
+
+## Phase 4 — Specials, macros et lumières
+
+### Analyse et découpage (11/12/2026)
+
+Demandée par l'utilisateur (« vas-y lance la phase 4 »). Analyse en lecture seule ; aucun code du
+moteur modifié. Détail et tableau à six colonnes : notes Kex, « Specials, macros et lumières ».
+
+**Vérifié dans les six sources**
+- **Kex** :
+  - aiguillage `14017a910`, macros (`14015a450`, `140160cb0`, `14017f4c0`, `14016f460`), ligne 999
+    (`14017eb30`) ;
+  - specials de secteur (`14017dfb0`) et effets au sol (`14017dd30`) ;
+  - copies de lignes et de secteurs, fondus de couleur.
+- **DOOM64-RE** : même moteur de macros que Kex. Écarts :
+  - le special de la ligne de départ est effacé à la fin et non au lancement ;
+  - le 219 ne copie que le côté avant ;
+  - le 94 réveille aussi les cadavres ;
+  - le 234 change chaque couleur du tag (Kex : la première), à revérifier ;
+  - les sols et plafonds instantanés vont à 4 096 unités par tic (Kex : 8 192 et 12 288).
+- **Doom64EX** : un lot de macro par tic ; une file de 16 tids jouée par le joueur 0 ; 250 / 251
+  fautifs ; ligne 999 relancée au chargement d'une sauvegarde.
+- **DZDoom** (idées) : macros converties en scripts ACS pour chaque carte.
+- **DOOM 64 CE** (indicatif) : les scripts ACS de DZDoom (`acs/ungec.acs`), file de 16 sans
+  activateur.
+- **Unseen Evil** (indicatif) : cartes de Doom II, aucun special Doom 64.
+
+**Données**
+- IWAD : 673 macros, 5 804 enregistrements, 816 lignes qui lancent une macro.
+- DOOM64RR : 1 515 macros, 15 901 enregistrements.
+- Jamais utilisés : 17, 93, 205-209.
+- Les objets retenus par l'option `0x20` ne sont pas encore gardés au chargement (2.3) ; la table
+  MACROS n'est pas encore lue.
+
+**Découpage proposé** (chaque étape revérifiée dans les six sources, compilée, testée, validée et
+commitée à part)
+- **4.1 Macros** :
+  - lecture de MACROS ;
+  - moteur de Kex : lots, attente du thinker créé par le dernier special d'un lot, joueur 0 ;
+  - file de 4 places (déclencheurs de la 3.15) ;
+  - specials 203, 204, 246, 248, 250 et 251 ;
+  - ligne 999 au début de la carte ;
+  - sauvegarde ; commande `d64_macro`.
+- **4.2 Sols, plafonds et plateformes par valeur** : 210, 212, 214, 226-229, 232, 236-239, 241,
+  244, 245, 247, 252.
+- **4.3 Objets** :
+  - objets retenus gardés au chargement, 224 avec le fondu d'apparition ;
+  - 242, 93, 94, 202, 231, 233, 249.
+- **4.4 Lumières** :
+  - lumière additive des secteurs ;
+  - specials de secteur, 17, SYNCSPECIALS ;
+  - fondus de couleur 234 et 235 ;
+  - les tirages de hasard de Kex qui vont avec.
+- **4.5 Copies** : 218, 219, 230, 220-223, 205-209. Elles mettent à jour les défilements, les
+  plaques d'interrupteur, les couleurs et les drapeaux Doom 64 des lignes et des secteurs.
+- **4.6 Caméras, séisme et divers** : 200, 201, 243, 225, 240, 253, 254.
+- **4.7 Effets des secteurs** : secrets, dégâts, 666.
+- **4.8 Contrôle** : commande `d64_checkmaps` (specials, objets, textures non gérés) ; 40 cartes
+  finissables ; DOOM64RR.
+
+### Étape 4.1 — Macros (11/12/2026)
+
+Vérifiée dans les six sources pendant l'analyse de la phase 4 (notes Kex, « Specials, macros et
+lumières », avec le tableau). Kex fait comme DOOM64-RE, à deux détails près : le special de la
+ligne de départ est effacé dès le lancement, et le numéro de la macro est gardé à part (comme le
+correctif `[GEC]` de RE). En plus, le chargement des macros dans `P_SetupLevel` (`140178df0`) :
+terminateur forcé au lot 0, aucune macro sous 8 octets.
+
+**Changements**
+- **`d64_macros.cpp` / `.h`** (nouveaux) : moteur des macros de Kex (`DDoom64Macros`, thinker de la
+  carte sauvegardé avec elle, lancé après les thinkers), attente du thinker créé par le dernier
+  special d'un lot, joueur 0 sans activateur, file de 4 places, specials 203 (`DDoom64Delay`), 204,
+  246, 248, 250, 251, ligne 999 au début de la carte, commandes `d64_macro` et `d64_debugmacros`.
+- **`src/maploader/doom64.cpp`** : `LoadDoom64Macros` ; **`g_levellocals.h`** : enregistrements et
+  début de chaque macro.
+- **`d64_specials.cpp`** : un special de 256 et plus lance sa macro ; les enregistrements sont joués
+  avec la ligne de départ et ses drapeaux du lancement ; un déclencheur dont la ligne n'a rien fait
+  va dans la file ; sans activateur, le joueur 0.
+- **`d64_movers.cpp`**, délai de sortie : signalés aux macros à leur création.
+- **`p_tick.cpp`** (macros après les actions de fin de tic), **`g_level.cpp`** (ligne 999).
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement du compilateur (seuls les 3 avertissements CMake connus des
+  bibliothèques tierces, à cause de la reconfiguration).
+- Mesures (`d64_debugmacros 1`) :
+  - **MAP01, ligne 1169** (un seul lot) : les 7 enregistrements au tic du lancement, puis la fin ; la
+    ligne perd son special et la macro est épuisée (premier lot 0) ; une nouvelle utilisation ne
+    fait rien ;
+  - **MAP01, ligne 995** (répétable) : le lot 10 finit par un 203 de 45 tics, le lot 20 part 45 tics
+    plus tard (tic 2 → 47), le lot 30 (special 0) termine la macro ; la ligne la relance ;
+  - **MAP02, ligne 994** : écraseurs aux tics 2, 17, 32 et 47 ;
+  - **MAP37, ligne 465** : attente de la porte rapide (16 tics), puis le 246 relance le lot 20 tous
+    les 25 tics, compteur 200, 199… ;
+  - **sauvegarde** pendant cette boucle puis chargement : même état (compteur 198), et la suite
+    arrive aux mêmes tics que sans sauvegarde ;
+  - **file** : à MAP01, la clé bleue touchée pendant l'attente (tic 8) met son déclencheur en file ;
+    à la fin de la macro (tic 47), il lance la macro 3, jouée au tic suivant, comme Kex ; à MAP02,
+    la mort du dernier Demon de tid 75 pendant les écraseurs met son déclencheur en file, puis il
+    lance la macro 20 (ligne THINGTRIGGER) avec le Demon mort pour activateur ;
+  - **file pleine** : 4 déclenchements d'affilée (Demons tués au même tic) la font paraître vide,
+    et aucun ne part : c'est l'anneau de Kex et de RE (indices `& 3`) ;
+  - **248** : la ligne 219 de MAP15 arrête la macro 0 qui attendait ; à MAP07, le 248 qui ouvre la
+    macro 24 l'arrête sans jouer la suite (Kex lirait l'adresse 0) ;
+  - **ligne 999** : au début de MAP20, la macro 16 désactive les macros 19 à 22 (premier lot −10)
+    et s'épuise elle-même.
+- Les tonneaux de MAP01 (3.15) lancent toujours leur plateforme.
+- 40 cartes ; 61 cartes de DOOM64RR ; MAP01, MAP02, MAP05 et MAP12 jouées 900 tics : captures
+  identiques au pixel à celles de la fusion.
+- Non-régression : Doom, Doom II (+ `-fast`), Heretic, Hexen, Strife, Strife Veteran Edition, Unseen
+  Evil, DOOM 64 CE sans erreur ; Strife et Veteran Edition identiques au pixel ; ailleurs, seuls des
+  monstres ou la classe de Hexen changent (hasard) ; CE varie d'un lancement à l'autre (un second
+  lancement est identique à celui d'avant la 4.1) ; sélecteur ; aucune collision de noms fatale.
+- Beaucoup de macros utilisent des specials des étapes suivantes (224, 218-223, 230, 235…) :
+  ceux-là ne font encore rien (message en mode `developer`).
+- Test de l'utilisateur : validé (« Test OK », 12/12/2026).

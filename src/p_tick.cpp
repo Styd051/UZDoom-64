@@ -34,6 +34,7 @@
 #include "am_map.h"
 #include "i_interface.h"
 #include "d64_mobj.h"
+#include "d64_macros.h"
 
 extern gamestate_t wipegamestate;
 extern uint8_t globalfreeze, globalchangefreeze;
@@ -264,6 +265,7 @@ void P_Ticker (void)
 		D64_UpdateSight(Level);	// [UZDoom-64] vision of the DOOM 64 monsters, before anything moves
 		Level->Thinkers.RunThinkers(Level);
 		D64_RunLateCalls(Level);	// [UZDoom-64] actions of the DOOM 64 things, once all have moved
+		D64_RunMacros(Level);		// [UZDoom-64] then the DOOM 64 macros
 
 		//if added by MC: Freeze mode.
 		if (!Level->isFrozen())
