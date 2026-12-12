@@ -27,6 +27,8 @@
 #include "filesystem.h"
 #include "s_sound.h"
 #include "d64_random.h"
+#include "d64_macros.h"
+#include "d64_specials.h"
 
 static FString TexName(FTextureID id)
 {
@@ -100,6 +102,34 @@ CCMD(d64_line)
 // Used by the automatic tests.
 //
 //==========================================================================
+
+//==========================================================================
+//
+// d64_special <number> <tag> [macro integer] [line]: runs a DOOM 64 special
+// as a macro would, with the console player as activator (tests).
+//
+//==========================================================================
+
+CCMD(d64_special)
+{
+	auto Level = primaryLevel;
+	if (argv.argc() < 3 || Level == nullptr)
+	{
+		Printf("Usage: d64_special <number> <tag> [macro integer] [line]\n");
+		return;
+	}
+	if (CheckCheatmode()) return;
+
+	if (argv.argc() > 3) D64_SetMacroInteger(atoi(argv[3]));
+	line_t *line = nullptr;
+	if (argv.argc() > 4)
+	{
+		const unsigned n = (unsigned)atoi(argv[4]);
+		if (n < Level->lines.Size()) line = &Level->lines[n];
+	}
+	const bool done = D64_ExecuteLineSpecial(Level, line, players[consoleplayer].mo, atoi(argv[1]), atoi(argv[2]));
+	Printf("DOOM 64 special %s, tag %s, macro integer %d: %s\n", argv[1], argv[2], D64_MacroInteger(), done ? "done" : "nothing");
+}
 
 CCMD(d64_activate)
 {

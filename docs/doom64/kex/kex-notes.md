@@ -1862,6 +1862,64 @@ de chaque fonction sera revérifié à l'étape qui l'utilise.
   (phases 5 et 6) ; ne réussit pas.
 - **211, 213, 215-217** : absents de l'aiguillage (message « Unknown Special »).
 
+### Sols, plafonds et plateformes par valeur (vérifiés à l'étape 4.2)
+
+Code machine relu (script Ghidra `DumpKexAsm.java`, hors dépôt) là où la décompilation mélange les
+cas : `EV_DoFloor` `14015d040` (table de saut `14015d418`), `EV_DoCeiling` `140154e50`, thinker des
+plafonds `140154c40`, des sols `14015cf90` (`T_MovePlane` `14015cad0`), `EV_DoPlat` `140165890`,
+thinker des plateformes `1401656c0`, séparation `14015da70` et son thinker `14015d960`.
+`macrointeger` = valeur du 204.
+
+- **Sols** (type 11 : 212 à 3, 228 à 12, 229 à 12 288 unités par tic ; type 12 : 247 à 3, 244 à
+  12 288) :
+  - type 11 : destination = sol + `macrointeger` ; monte si `macrointeger` > 0, sinon descend ;
+  - type 12 : destination = `macrointeger` ; monte si `macrointeger` dépasse la partie entière du
+    sol (arrondie vers 0), sinon descend ;
+  - jamais d'écrasement ; à vitesse ≥ 12 288 (`0x30000000`), aucun son de mouvement.
+- **Plafonds** (type 6 : 210 à 2, 226 à 8, 227 à 8 192 ; type 8 : 252 à 2, 245 à 8 192 ;
+  type 7 : 232 à 8) :
+  - type 6 : `macrointeger` ≥ 0 : monte au plafond + `macrointeger` ; sinon descend au plafond +
+    `macrointeger` ;
+  - type 8 : monte à `macrointeger` si le plafond est en dessous ou à cette hauteur, sinon descend ;
+  - types 6 et 8 : retirés à destination, sans écrasement ;
+  - type 7 (« écrase une fois ») : descend en écrasant jusqu'au sol + 8, remonte au plafond de
+    départ, puis s'arrête ; pas de ralentissement sur un obstacle (réservé aux types 2 et 3) ;
+  - à vitesse > `0x1fffffff` (8 192), aucun son, comme le 141 ;
+  - seuls les types 3, 4 et 5 (25, 6, 141) relancent les écraseurs arrêtés par le 57.
+- **Plateformes** (types 7 à 10 : 236 et 238 à 8, 237 et 239 à 16 unités par tic, attente
+  90 tics, son de départ) :
+  - 236 / 237 : point bas = sol − `macrointeger`, **jamais au-dessus du sol** ; descend, attend,
+    remonte au sol, puis s'arrête ;
+  - 238 / 239 : point haut = sol + `macrointeger`, **jamais sous le sol** ; monte, attend, redescend,
+    puis s'arrête.
+- **Séparation** (214 « ascenseur », 241 « ouverture ») :
+  - plafond → plafond + `macrointeger` ; sol → sol + `macrointeger` (214) ou sol − `macrointeger`
+    (241) ;
+  - le plafond monte si `macrointeger` ≥ 0 ; pour le 214 le sol suit le plafond, pour le 241 il va
+    dans l'autre sens ;
+  - 2 unités par tic pour chaque plan, sans aucun son ; si un objet gêne, les deux plans reviennent
+    là où ils étaient (rien n'est écrasé) ; le thinker finit quand les deux sont arrivés.
+
+| Point | Kex | DOOM64-RE | Doom64EX | DZDoom (idées) | DOOM 64 CE (indicatif) | Unseen Evil (indicatif) |
+|---|---|---|---|---|---|---|
+| « Instantané » (227, 229, 244, 245) | plafonds 8 192, sols 12 288 unités par tic | 4 096 | vitesse × 2 048 (227, 245 : 4 096 ; 229, 244 : 6 144) | specials de ZDoom (ACS) | specials de ZDoom (`Floor_MoveByValue`…) dans ses scripts ACS | — (cartes de Doom II) |
+| Mouvement muet | plafonds ≥ 8 192, sols ≥ 12 288 | drapeau `instant` (≥ 4 096) | ≥ vitesse × 1 024 | — | — | — |
+| Sens du 244 / 247 | partie entière du sol | hauteur exacte | hauteur exacte | — | — | — |
+| Bornes des 236-239 | point bas ≤ sol, point haut ≥ sol | aucune | comme Kex | — | — | — |
+| Vitesse du 239 | 16 | 16 | 8 (même vitesse que le 238) | — | — | — |
+| 214 / 241 | 2 par tic, muets, retour des deux plans si gêné | idem | idem | — | — | — |
+| 232 | 8 par tic, jusqu'au sol + 8, puis remonte et s'arrête | idem | idem | — | — | — |
+
+**Usage** [données] : uniquement dans des macros. IWAD : 244 (270), 212 (242), 245 (220),
+247 (170), 228 (120), 210 (66), 226 (49), 241 (41), 214 (32, MAP04), 252 (24), 239 (19), 238 (18),
+229 (17), 237 (12), 236 (10), 227 (5), 232 (2).
+
+**UZDoom-64** (étape 4.2) : nouveaux types de `DDoom64Floor` (`floorCustom`,
+`floorCustomToHeight`), `DDoom64Ceiling` (`ceilCustom`, `ceilCrushAndRaiseOnce`,
+`ceilCustomToHeight`), `DDoom64Plat` (`platCustomDownUp`…), nouveau thinker `DDoom64Split` ; seuils
+de son de Kex (`D64_FLOORSILENT`, `D64_CEILSILENT`) à la place de l'ancien seuil commun de 4 096 ;
+commande de test `d64_special <numéro> <tag> [macrointeger] [ligne]`.
+
 ### Specials et drapeaux de secteur
 - **`P_AddSectorSpecial`** (`14017dfb0`), au chargement et par le 221 :
   - drapeau SYNCSPECIALS (8) : `140160240` (s'accroche au premier thinker du même type) ;

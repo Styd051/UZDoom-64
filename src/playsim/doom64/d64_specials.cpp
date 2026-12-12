@@ -412,6 +412,26 @@ static bool D64_RunSpecial(FLevelLocals *Level, line_t *line, uint32_t d64flags,
 	case 122:	return D64_DoPlat(Level, line, tag, DDoom64Plat::platUpWaitDownStay, 0);
 	case 123:	return D64_DoPlat(Level, line, tag, DDoom64Plat::platBlazeUWDS, 0);
 
+	// Moved by the macro integer (special 204). Instant: 8192 units per tic for
+	// ceilings and 12288 for floors in the Kex engine (4096 in DOOM64-RE).
+	case 210:	return D64_DoCeiling(Level, tag, DDoom64Ceiling::ceilCustom, 2);
+	case 212:	return D64_DoFloor(Level, line, tag, DDoom64Floor::floorCustom, 3);
+	case 214:	return D64_SplitSector(Level, tag, true);
+	case 226:	return D64_DoCeiling(Level, tag, DDoom64Ceiling::ceilCustom, 8);
+	case 227:	return D64_DoCeiling(Level, tag, DDoom64Ceiling::ceilCustom, 8192);
+	case 228:	return D64_DoFloor(Level, line, tag, DDoom64Floor::floorCustom, 12);
+	case 229:	return D64_DoFloor(Level, line, tag, DDoom64Floor::floorCustom, 12288);
+	case 232:	return D64_DoCeiling(Level, tag, DDoom64Ceiling::ceilCrushAndRaiseOnce, 8);
+	case 236:	return D64_DoPlat(Level, line, tag, DDoom64Plat::platCustomDownUp, 0);
+	case 237:	return D64_DoPlat(Level, line, tag, DDoom64Plat::platCustomDownUpFast, 0);
+	case 238:	return D64_DoPlat(Level, line, tag, DDoom64Plat::platCustomUpDown, 0);
+	case 239:	return D64_DoPlat(Level, line, tag, DDoom64Plat::platCustomUpDownFast, 0);
+	case 241:	return D64_SplitSector(Level, tag, false);
+	case 244:	return D64_DoFloor(Level, line, tag, DDoom64Floor::floorCustomToHeight, 12288);
+	case 245:	return D64_DoCeiling(Level, tag, DDoom64Ceiling::ceilCustomToHeight, 8192);
+	case 247:	return D64_DoFloor(Level, line, tag, DDoom64Floor::floorCustomToHeight, 3);
+	case 252:	return D64_DoCeiling(Level, tag, DDoom64Ceiling::ceilCustomToHeight, 2);
+
 	// Macros (d64_macros.cpp)
 	case 203:	return D64_Delay(Level, tag);
 	case 204:	return D64_SetMacroInteger(tag);

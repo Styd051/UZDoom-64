@@ -280,25 +280,25 @@ sol 3, plafond 2, porte 2 (rapide 8), plateforme 2 [RE].
 | 202 | fléchettes depuis les lanceurs (2050) de tid = tag |
 | 203 / 204 | attente de `tag` tics / `macrointeger = tag` |
 | 205-209 | couleur sol / plafond / objets / mur haut / mur bas = `macrointeger` |
-| 210 / 212 / 214 | plafond / sol / ascenseur ± `macrointeger` |
+| 210 / 212 / 214 | plafond (2/tic) / sol (3/tic) / ascenseur (sol et plafond, 2/tic, muet) ± `macrointeger` [Ghidra] |
 | 218 / 219 / 230 | copie flags / textures / special de la ligne taggée `macrointeger` |
 | 220-223 | copie flags / special / couleurs / sols du secteur taggé `macrointeger` |
 | 224 | fait apparaître les objets retenus de tid = tag (fondu + 8 par tic) |
 | 225 | séisme pendant `tag` tics |
-| 226-229 | plafond / sol de `macrointeger` (lent / instantané) |
+| 226-229 | plafond (8/tic, instantané) / sol (12/tic, instantané) ± `macrointeger` ; instantané = 8 192 / 12 288 unités par tic dans Kex, muet [Ghidra] |
 | 231 | projectile traceur sur l'activateur |
-| 232 | écrase une fois |
+| 232 | écrase une fois : 8/tic jusqu'au sol + 8, remonte, s'arrête |
 | 233 | gèle l'activateur (`tag` tics) |
 | 234 | les lumières taggées passent progressivement à la lumière `macrointeger` (~64 tics) |
 | 235 | les couleurs ≥ 256 passent à celles du secteur taggé `macrointeger` |
-| 236-239 | plateformes de `macrointeger` |
+| 236-239 | plateformes de `macrointeger` : descendre-attendre-remonter (236 à 8/tic, 237 à 16) ou l'inverse (238, 239) ; Kex garde le point bas sous le sol et le point haut au-dessus [Ghidra] |
 | 240 | active une ligne au hasard parmi celles du tag (16 au plus) |
-| 241 | split : plafond + n, sol − n |
+| 241 | split : plafond + n, sol − n, 2/tic, muet ; si gêné, les deux plans reviennent [Ghidra] |
 | 242 | fondu de sortie des objets de tid = tag |
 | 243 | trajet de caméra tid, tid + 1… (164 tics par segment) |
-| 244 / 245 | sol / plafond à la hauteur `macrointeger`, instantané |
+| 244 / 245 | sol / plafond à la hauteur `macrointeger`, instantané (12 288 / 8 192 unités par tic) |
 | 246 | reprise de batch (voir § 8) |
-| 247 / 252 | sol / plafond jusqu'à la hauteur `macrointeger` |
+| 247 / 252 | sol (3/tic) / plafond (2/tic) jusqu'à la hauteur `macrointeger` |
 | 248 | fin de la macro |
 | 249 | téléport silencieux (garde la hauteur et l'angle) |
 | 250 / 251 | active / désactive une macro |

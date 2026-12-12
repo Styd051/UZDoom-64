@@ -72,6 +72,8 @@ public:
 		floorRaise24AndChange,		// 59
 		floorRaiseAndCrush,			// 56
 		floorStairs,				// 8, 100
+		floorCustom,				// 212, 228, 229: up or down by the macro integer
+		floorCustomToHeight,		// 244, 247: to the height of the macro integer
 	};
 
 	void Construct(sector_t *sector, EFloorType type, double speed, double destheight, int direction, bool crush);
@@ -110,6 +112,9 @@ public:
 		ceilCrushAndRaise,			// 25
 		ceilFastCrushAndRaise,		// 6
 		ceilSilentCrushAndRaise,	// 141
+		ceilCustom,					// 210, 226, 227: up or down by the macro integer
+		ceilCrushAndRaiseOnce,		// 232: down to the floor + 8, crushing, then back up
+		ceilCustomToHeight,			// 245, 252: to the height of the macro integer
 	};
 
 	void Construct(sector_t *sector, ECeilingType type, int tag, double speed, double bottom, double top, int direction, bool crush, bool silent);
@@ -155,6 +160,10 @@ public:
 		platBlazeDWUS,				// 121
 		platUpWaitDownStay,			// 122
 		platBlazeUWDS,				// 123
+		platCustomDownUp,			// 236: down by the macro integer, wait, up, stay
+		platCustomDownUpFast,		// 237
+		platCustomUpDown,			// 238: up by the macro integer, wait, down, stay
+		platCustomUpDownFast,		// 239
 	};
 
 	enum EPlatState
@@ -188,6 +197,31 @@ protected:
 
 bool D64_DoPlat(FLevelLocals *Level, line_t *line, int tag, DDoom64Plat::EPlatType type, int amount);
 bool D64_StopPlat(FLevelLocals *Level, int tag);
+
+//==========================================================================
+//
+// Split sectors (specials 214 and 241): floor and ceiling move together
+//
+//==========================================================================
+
+class DDoom64Split : public DDoom64Mover
+{
+	DECLARE_CLASS(DDoom64Split, DDoom64Mover)
+public:
+	void Construct(sector_t *sector, double ceilingdest, int ceilingdir, double floordest, int floordir);
+	void Serialize(FSerializer &arc);
+	void Tick();
+
+protected:
+	double		m_CeilingDest;
+	double		m_FloorDest;
+	int			m_CeilingDir;
+	int			m_FloorDir;
+};
+
+// 'together': 214, floor and ceiling move the same way (an elevator);
+// otherwise 241, they move apart (or closer with a negative macro integer).
+bool D64_SplitSector(FLevelLocals *Level, int tag, bool together);
 
 //==========================================================================
 //

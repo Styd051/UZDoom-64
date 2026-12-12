@@ -5,11 +5,13 @@
 **
 ** Behaviour of the Kex engine (14017a910 and the functions it calls,
 ** 140154c40 for ceilings, 14015d040 for floors, 14015d450 for stairs,
-** 140165890 for platforms; see docs/doom64/kex/kex-notes.md), which is the
-** same as DOOM64-RE (p_floor.c, p_ceilng.c, p_plats.c, GPLv3), except for
-** special 37, which takes the texture of the neighbour whose floor is at
-** the destination, like Doom and the Kex engine. Written for UZDoom: no
-** code is copied.
+** 140165890 for platforms, 14015da70 and 14015d960 for split sectors; see
+** docs/doom64/kex/kex-notes.md), which is the same as DOOM64-RE (p_floor.c,
+** p_ceilng.c, p_plats.c, GPLv3), except for special 37, which takes the
+** texture of the neighbour whose floor is at the destination, like Doom and
+** the Kex engine, for the speed under which a mover is heard, and for the
+** platforms moved by the macro integer, which do not go past the floor.
+** Written for UZDoom: no code is copied.
 **
 **---------------------------------------------------------------------------
 **
@@ -42,7 +44,9 @@
 static constexpr int D64_CRUSHDAMAGE = 10;			// every 4 tics
 static constexpr double D64_CEILSPEED = 2.;
 static constexpr int D64_PLATWAIT = 90;				// 3 seconds at 30 tics per second
-static constexpr double D64_INSTANTSPEED = 4096.;	// movers this fast make no sound
+static constexpr double D64_FLOORSILENT = 12288.;	// floors this fast make no sound (Kex engine: 0x30000000)
+static constexpr double D64_CEILSILENT = 8192.;		// ceilings this fast make no sound (Kex engine: above 0x1fffffff)
+static constexpr double D64_SPLITSPEED = 2.;			// split sectors (214, 241)
 
 // Mover sounds. The DOOM 64 sound definitions come in a later step; until
 // then these names play nothing in DOOM 64.
@@ -189,7 +193,7 @@ void DDoom64Floor::Tick()
 {
 	const EMoveResult res = MoveFloorTo(m_Speed, m_DestHeight, m_Crush, m_Direction);
 
-	if (m_Speed < D64_INSTANTSPEED && !(Level->maptime & 3))
+	if (m_Speed < D64_FLOORSILENT && !(Level->maptime & 3))
 	{
 		PlayMoverSound(D64_SND_MOVE);
 	}
@@ -295,6 +299,17 @@ bool D64_DoFloor(FLevelLocals *Level, line_t *line, int tag, DDoom64Floor::EFloo
 			speed = 0;
 			break;
 
+		case DDoom64Floor::floorCustom:
+			direction = D64_MacroInteger() > 0 ? 1 : -1;
+			dest = floor + D64_MacroInteger();
+			break;
+
+		case DDoom64Floor::floorCustomToHeight:
+			// The Kex engine compares the macro integer with the whole units of the floor.
+			direction = D64_MacroInteger() > (int)floor ? 1 : -1;
+			dest = D64_MacroInteger();
+			break;
+
 		default:
 			break;
 		}
@@ -395,7 +410,7 @@ void DDoom64Ceiling::Tick()
 		MoveCeilingTo(m_Speed, m_TopHeight, false, 1) :
 		MoveCeilingTo(m_Speed, m_BottomHeight, m_Crush, -1);
 
-	if (!m_Silent && m_Speed < D64_INSTANTSPEED && !(Level->maptime & 7))
+	if (!m_Silent && !(Level->maptime & 7))
 	{
 		S_Sound(m_Sector, CHAN_CEILING, 0, S_FindSound(D64_SND_MOVE), 1, ATTN_NORM);
 	}
@@ -424,6 +439,7 @@ void DDoom64Ceiling::Tick()
 			m_Speed = D64_CEILSPEED;	// the silent crusher is faster only the first time down
 			[[fallthrough]];
 		case ceilFastCrushAndRaise:
+		case ceilCrushAndRaiseOnce:		// then stops at the top
 			m_Direction = 1;
 			break;
 		default:
@@ -467,14 +483,41 @@ bool D64_DoCeiling(FLevelLocals *Level, int tag, DDoom64Ceiling::ECeilingType ty
 		done = true;
 
 		const double floor = sec->CenterFloor();
-		const double top = sec->CenterCeiling();
+		const double ceiling = sec->CenterCeiling();
+		double top = ceiling;
 		double bottom = floor + 8;
+		int direction = -1;
 		bool crush = true;
-		bool silent = false;
+		bool silent = speed >= D64_CEILSILENT;
+		const int value = D64_MacroInteger();
 		switch (type)
 		{
 		case DDoom64Ceiling::ceilSilentCrushAndRaise:
 			silent = true;
+			break;
+		case DDoom64Ceiling::ceilCustom:
+			crush = false;
+			if (value < 0)
+			{
+				bottom = ceiling + value;
+			}
+			else
+			{
+				top = ceiling + value;
+				direction = 1;
+			}
+			break;
+		case DDoom64Ceiling::ceilCustomToHeight:
+			crush = false;
+			if (ceiling <= value)
+			{
+				top = value;
+				direction = 1;
+			}
+			else
+			{
+				bottom = value;
+			}
 			break;
 		case DDoom64Ceiling::ceilLowerAndCrush:
 			crush = false;		// only slows down, like DOOM 64
@@ -486,7 +529,7 @@ bool D64_DoCeiling(FLevelLocals *Level, int tag, DDoom64Ceiling::ECeilingType ty
 		default:
 			break;
 		}
-		Level->CreateThinker<DDoom64Ceiling>(sec, type, tag, speed, bottom, top, -1, crush, silent);
+		Level->CreateThinker<DDoom64Ceiling>(sec, type, tag, speed, bottom, top, direction, crush, silent);
 	}
 	return done;
 }
@@ -578,6 +621,8 @@ void DDoom64Plat::Tick()
 			case platRaiseToNearestAndChange:
 			case platDownWaitUpStay:
 			case platBlazeDWUS:
+			case platCustomDownUp:
+			case platCustomDownUpFast:
 				Destroy();
 				break;
 			default:
@@ -593,7 +638,8 @@ void DDoom64Plat::Tick()
 			m_Count = m_Wait;
 			m_Status = waiting;
 			PlayMoverSound(D64_SND_PLATSTOP);
-			if (m_Type == platUpWaitDownStay || m_Type == platBlazeUWDS)
+			if (m_Type == platUpWaitDownStay || m_Type == platBlazeUWDS ||
+				m_Type == platCustomUpDown || m_Type == platCustomUpDownFast)
 			{
 				Destroy();
 			}
@@ -679,6 +725,21 @@ bool D64_DoPlat(FLevelLocals *Level, line_t *line, int tag, DDoom64Plat::EPlatTy
 			high = D64_HighestFloorSurrounding(sec);
 			break;
 
+		case DDoom64Plat::platCustomDownUp:
+		case DDoom64Plat::platCustomDownUpFast:
+			// The Kex engine (not DOOM64-RE) keeps the bottom under the floor.
+			speed = type == DDoom64Plat::platCustomDownUpFast ? 16 : 8;
+			low = std::min(floor - D64_MacroInteger(), floor);
+			status = DDoom64Plat::down;
+			break;
+
+		case DDoom64Plat::platCustomUpDown:
+		case DDoom64Plat::platCustomUpDownFast:
+			// ... and the top over the floor.
+			speed = type == DDoom64Plat::platCustomUpDownFast ? 16 : 8;
+			high = std::max(floor + D64_MacroInteger(), floor);
+			break;
+
 		case DDoom64Plat::platPerpetualRaise:
 			speed = 2;
 			low = std::min(D64_LowestFloorSurrounding(sec), floor);
@@ -711,6 +772,89 @@ bool D64_StopPlat(FLevelLocals *Level, int tag)
 			plat->Stop();
 			done = true;
 		}
+	}
+	return done;
+}
+
+//==========================================================================
+//
+// DDoom64Split (Kex engine 14015d960, as DOOM64-RE T_MoveSplitPlane)
+//
+// Floor and ceiling move by 2 units per tic towards their goals, without a
+// sound. When something is in the way, both go back to where they were
+// (nothing is crushed); the thinker ends once both are there.
+//
+//==========================================================================
+
+IMPLEMENT_CLASS(DDoom64Split, false, false)
+
+void DDoom64Split::Construct(sector_t *sector, double ceilingdest, int ceilingdir, double floordest, int floordir)
+{
+	Super::Construct(sector);
+	m_CeilingDest = ceilingdest;
+	m_CeilingDir = ceilingdir;
+	m_FloorDest = floordest;
+	m_FloorDir = floordir;
+}
+
+void DDoom64Split::Serialize(FSerializer &arc)
+{
+	Super::Serialize(arc);
+	arc("ceilingdest", m_CeilingDest)
+		("ceilingdir", m_CeilingDir)
+		("floordest", m_FloorDest)
+		("floordir", m_FloorDir);
+}
+
+void DDoom64Split::Tick()
+{
+	const double oldceiling = m_Sector->CenterCeiling();
+
+	const EMoveResult cres = MoveCeilingTo(D64_SPLITSPEED, m_CeilingDest, false, m_CeilingDir);
+	EMoveResult fres = EMoveResult::crushed;
+	if (cres != EMoveResult::crushed)
+	{
+		fres = MoveFloorTo(D64_SPLITSPEED, m_FloorDest, false, m_FloorDir);
+		if (fres == EMoveResult::crushed)
+		{
+			// The floor is blocked: the ceiling goes back too.
+			const double moved = fabs(m_Sector->CenterCeiling() - oldceiling);
+			if (moved > 0) MoveCeilingTo(moved, oldceiling, false, -m_CeilingDir);
+		}
+	}
+
+	if (cres == EMoveResult::pastdest && fres == EMoveResult::pastdest)
+	{
+		Destroy();
+	}
+}
+
+//==========================================================================
+//
+// D64_SplitSector (specials 214 and 241; Kex engine 14015da70)
+//
+// The ceiling goes to its height + the macro integer; the floor to its
+// height + the macro integer for 214, - the macro integer for 241. A
+// macro integer of 0 or more moves the ceiling up.
+//
+//==========================================================================
+
+bool D64_SplitSector(FLevelLocals *Level, int tag, bool together)
+{
+	bool done = false;
+	const int value = D64_MacroInteger();
+	int secnum;
+	auto it = Level->GetSectorTagIterator(tag);
+	while ((secnum = it.Next()) >= 0)
+	{
+		sector_t *sec = &Level->sectors[secnum];
+		if (D64_SectorBusy(sec)) continue;
+		done = true;
+
+		const int ceilingdir = value >= 0 ? 1 : -1;
+		const int floordir = together ? ceilingdir : -ceilingdir;
+		const double floordest = sec->CenterFloor() + (together ? value : -value);
+		Level->CreateThinker<DDoom64Split>(sec, sec->CenterCeiling() + value, ceilingdir, floordest, floordir);
 	}
 	return done;
 }

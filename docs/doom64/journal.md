@@ -3293,3 +3293,65 @@ terminateur forcé au lot 0, aucune macro sous 8 octets.
 - Beaucoup de macros utilisent des specials des étapes suivantes (224, 218-223, 230, 235…) :
   ceux-là ne font encore rien (message en mode `developer`).
 - Test de l'utilisateur : validé (« Test OK », 12/12/2026).
+
+### Étape 4.2 — Sols, plafonds et plateformes par valeur (12/12/2026)
+
+Demandée par l'utilisateur (« Lancer la 4.2 »).
+
+**Vérifié dans les six sources** (notes Kex, « Sols, plafonds et plateformes par valeur », avec le
+tableau). La décompilation de `EV_DoFloor` mélange ses cas : leur code machine a été relu avec un
+petit script Ghidra (`DumpKexAsm.java`, hors dépôt).
+- **Kex** :
+  - sols relatifs (212, 228, 229) ou à une hauteur (247, 244) ;
+  - plafonds relatifs (210, 226, 227) ou à une hauteur (252, 245) ;
+  - 232 écrase une fois ;
+  - plateformes 236-239, bornées par le sol ;
+  - séparation 214 / 241 : 2 unités par tic, muette, les deux plans reviennent si un objet gêne ;
+  - mouvements muets à partir de 12 288 (sols) et 8 192 (plafonds) unités par tic.
+- **DOOM64-RE** : mêmes mécanismes, mais « instantané » = 4 096, plateformes non bornées, sens du
+  244 / 247 sur la hauteur exacte.
+- **Doom64EX** : instantané = vitesse × 2 048 ; le 239 va à la vitesse du 238 ; bornes comme Kex.
+- **DZDoom** (idées) et **DOOM 64 CE** (indicatif) : specials de ZDoom dans des scripts ACS
+  (`Floor_MoveByValue`, `Ceiling_RaiseByValue`…).
+- **Unseen Evil** (indicatif) : aucune carte Doom 64.
+
+**Changements**
+- **`d64_movers.cpp` / `.h`** :
+  - types `floorCustom`, `floorCustomToHeight`, `ceilCustom`, `ceilCrushAndRaiseOnce`,
+    `ceilCustomToHeight`, `platCustomDownUp`, `platCustomDownUpFast`, `platCustomUpDown`,
+    `platCustomUpDownFast` ;
+  - thinker `DDoom64Split` et `D64_SplitSector` ;
+  - seuils de son de Kex à la place de l'ancien seuil commun de 4 096 (sans effet sur les specials
+    de base, tous plus lents).
+- **`d64_specials.cpp`** : 210, 212, 214, 226-229, 232, 236-239, 241, 244, 245, 247 et 252, aux
+  vitesses de Kex.
+- **`d64_debug.cpp`** : commande de test `d64_special <numéro> <tag> [macrointeger] [ligne]`
+  (triche).
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement.
+- Mesures, tic par tic (MAP01, secteur 80 : sol 0, plafond 176) :
+  - 210 : plafond 176 → 240 en 32 tics ; 210 avec −32 : 240 → 208 ; 226 : 8 par tic ; 227 avec
+    −100 : 240 → 140 d'un coup ;
+  - 212 : sol 0 → 40 en 14 tics (dernier pas d'une unité) ; 228 : 12 par tic ; 229 avec 100 : d'un
+    coup ;
+  - 247 : sol → 64 à 3 par tic ; 244 : → 0 d'un coup ; 252 : plafond → 200 à 2 par tic ; 245 :
+    → 150 d'un coup ;
+  - 236 : descente de 32 à 8 par tic, attente de 90 tics, remontée, arrêt ; 238 : l'inverse ;
+    237 / 239 : 16 par tic ; 236 avec −32 : rien ne bouge (point bas borné au sol, comme Kex) ;
+  - 232 (MAP02, secteur 215) : 128 → 8 à 8 par tic, puis remonte à 128 et s'arrête ;
+  - 241 (MAP02, secteur 40, fermé) : s'ouvre de 64 (sol 0, plafond 128) à 2 par tic ; refermé sur
+    le joueur, il ne bouge plus, sans dégâts ;
+  - 214 (MAP04, secteur 27) : sol et plafond descendent ensemble de 128 à 2 par tic.
+- Vraies macros :
+  - MAP04, ligne 197 : les quatre ascenseurs partent ensemble ; la macro attend le dernier, de
+    valeur 0, qui finit au tic suivant comme dans Kex ;
+  - MAP02, ligne 1943 : le plafond monte de 128 (la macro attend la fin du dernier secteur), puis le
+    227 le fait tomber d'un coup, le 244 met les sols à −96 et le 210 le remonte.
+- Mesures de la 4.1 inchangées.
+- 40 cartes ; 61 cartes de DOOM64RR ; MAP01, MAP02, MAP05 et MAP12 jouées 900 tics : captures
+  identiques au pixel à celles de la 4.1.
+- Non-régression : Doom, Doom II (+ `-fast`), Heretic, Hexen, Strife, Strife Veteran Edition, Unseen
+  Evil, DOOM 64 CE sans erreur (seuls le hasard des monstres et la petite variation de CE d'un
+  lancement à l'autre changent) ; sélecteur ; aucune collision de noms fatale.
+- Test de l'utilisateur : validé (« Test OK », 12/12/2026).
