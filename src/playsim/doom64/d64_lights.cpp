@@ -285,26 +285,31 @@ public:
 	{
 		if (--m_Count != 0 || !SameSpecial()) return;
 		m_Count = 2;
+		// The step is compared before it is stored: the stored light cannot go
+		// below 0, but the Kex engine's goes to -2 for a moment when the glow
+		// reaches a minimum of 0, and turns back up there.
+		int light = Light();
 		if (m_Direction == -1)
 		{
-			SetLight(Light() - 2);
-			if (Light() < m_MinLight)
+			light -= 2;
+			if (light < m_MinLight)
 			{
-				SetLight(m_MinLight);
+				light = m_MinLight;
 				if (m_Type == 2) m_MaxLight = (D64_Random() & 31) + 17;
 				m_Direction = 1;
 			}
 		}
 		else if (m_Direction == 1)
 		{
-			SetLight(Light() + 2);
-			if (m_MaxLight < Light())
+			light += 2;
+			if (m_MaxLight < light)
 			{
-				SetLight(m_MaxLight);
+				light = m_MaxLight;
 				if (m_Type == 2) m_MinLight = D64_Random() & 15;
 				m_Direction = -1;
 			}
 		}
+		SetLight(light);
 	}
 
 private:

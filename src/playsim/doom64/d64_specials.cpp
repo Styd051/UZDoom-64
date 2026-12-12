@@ -41,6 +41,7 @@
 #include "vm.h"
 
 #include "d64_defs.h"
+#include "d64_copies.h"
 #include "d64_doors.h"
 #include "d64_lights.h"
 #include "d64_macros.h"
@@ -418,6 +419,17 @@ static bool D64_RunSpecial(FLevelLocals *Level, line_t *line, uint32_t d64flags,
 	case 17:	return D64_StartLightStrobing(Level, tag);
 	case 234:	return D64_ChangeLightByTag(Level, tag);
 	case 235:	return D64_DoSectorLightChange(Level, tag);
+
+	// Sector colours set by the macro integer, and copies between sectors (d64_copies.cpp)
+	case 205:	return D64_ModifySectorColor(Level, tag, D64_LIGHT_FLOOR);
+	case 206:	return D64_ModifySectorColor(Level, tag, D64_LIGHT_CEILING);
+	case 207:	return D64_ModifySectorColor(Level, tag, D64_LIGHT_THING);
+	case 208:	return D64_ModifySectorColor(Level, tag, D64_LIGHT_UPPERWALL);
+	case 209:	return D64_ModifySectorColor(Level, tag, D64_LIGHT_LOWERWALL);
+	case 220:	return D64_ModifySector(Level, tag, D64_MODS_FLAGS);
+	case 221:	return D64_ModifySector(Level, tag, D64_MODS_SPECIAL);
+	case 222:	return D64_ModifySector(Level, tag, D64_MODS_LIGHTS);
+	case 223:	return D64_ModifySector(Level, tag, D64_MODS_FLATS);
 
 	// Things (d64_things.cpp)
 	case 93:	return D64_AllowInfighting(Level, tag);

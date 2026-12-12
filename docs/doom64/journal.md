@@ -3485,3 +3485,67 @@ Demandée par l'utilisateur (« Lancer la 4.4 »).
     Cette macro joue `204` (43) puis `222` sur le tag 47 : copie des cinq couleurs du secteur 149
     (couloir brun) vers les secteurs 98 et 99 (salle bleue). Le 222 n'existe pas encore : il arrive
     à l'étape 4.5. Le message vient du drapeau secret (`0x20`) du secteur 98 : étape 4.7.
+
+### Étape 4.5a — Copies de secteur et couleurs par valeur (12/12/2026)
+
+Demandée par l'utilisateur après son essai de la 4.4 (choix « 4.4 validée, puis 4.5 ») : la salle
+de l'armure bleue de MAP01 restait bleue, parce que sa macro utilise le 222. La 4.5 est coupée en
+deux : 4.5a (copies de secteur 220-223, couleurs 205-209), puis 4.5b (copies de ligne 218, 219, 230
+et défilements).
+
+**Vérifié dans les six sources** (notes Kex, « Copies de secteur et couleurs par valeur », avec le
+tableau) :
+- **Kex** : `140162740` (copies), `1401628f0` (couleurs), `P_AddSectorSpecial` `14017dfb0` ;
+  source = premier secteur de tag `macrointeger`, destinations = secteurs du tag de la ligne,
+  réussite seulement avec une destination ; le 221 démarre toujours le thinker du special copié.
+- **DOOM64-RE** : mêmes copies ; le 221 seulement si le special change ; 205-209 appelés avec les
+  arguments inversés.
+- **Doom64EX** : comme Kex.
+- **DZDoom** (idées) et **DOOM 64 CE** (indicatif, lu en mémoire) : `SectorCopy`, qui copie les
+  couleurs déjà calculées ; CE saute le 221 si le secteur a déjà une lumière et compte un secret de
+  plus quand le 220 copie ce drapeau.
+- **Unseen Evil** (indicatif) : aucune carte Doom 64.
+
+**Changements**
+- **`d64_copies.cpp` / `.h`** (nouveaux) : `D64_ModifySector` (220 drapeaux, 221 special et
+  thinker, 222 couleurs, 223 sol et plafond) et `D64_ModifySectorColor` (205-209). Les couleurs
+  sont recalculées à la fin du tic, sans fondu.
+- **`d64_specials.cpp`** : cases 205-209 et 220-223. **`d64_debug.cpp`** : `d64_sector` affiche
+  aussi les entrées de la table de chaque couleur et le plafond.
+- **Correction de la 4.4** (`d64_lights.cpp`) : les variations 8, 9 et 11 s'arrêtaient à 0 après
+  leur premier cycle. La lumière gardée ne descend pas sous 0, donc « lumière − 2 < 0 » n'était
+  jamais vrai. Dans Kex (`14015fa00`, relu), la lumière passe un instant à − 2 puis revient au bas
+  et remonte. Le pas est maintenant comparé avant d'être gardé. Les mesures de la 4.4 ne
+  regardaient qu'un cycle et ne l'avaient pas vu.
+
+**Résultats**
+- Compilation : 0 erreur, 0 avertissement.
+- Mesures (`tests_45a.ps1`) :
+  - **armure bleue de MAP01** (le cas de l'utilisateur) : au tic où le joueur prend l'armure, la
+    macro d'index 4 joue `204` (43) et `222` (47) ; dès le tic suivant, les secteurs 98 et 99 ont
+    les entrées 386-389 du secteur 149, et la couleur du sol passe de `4c4cff` à `5b4530`. Les
+    captures depuis le couloir, porte secrète ouverte, montrent la salle bleue puis brune, comme la
+    vidéo de Kex de l'utilisateur ;
+  - **221** : MAP01 ligne 232, lot 40 : le secteur 80 reçoit le 208 du secteur 151 (127 pendant
+    1 tic, sombre 6) ; MAP03 ligne 458 : le secteur 69 reçoit la variation 9 du secteur 70 ;
+  - **223** : MAP02 ligne 286 : le secteur 33 prend le sol et le plafond `SFLATB` du secteur 37 ;
+  - **220** : MAP07 ligne 684 : le secteur 202 prend les drapeaux `0x45` du secteur 204 ;
+  - **205-209** : les cinq entrées des secteurs du tag 47 prennent les valeurs données ;
+  - sans source ou sans destination : rien ne change, le special échoue ;
+  - **sauvegarde** après l'armure, puis chargement : mêmes entrées. La couleur affichée passe de
+    `5b4530` à `5d4631`, comme avant : le fondu d'entrée s'arrête un pas avant la valeur pleine, et
+    un chargement applique la valeur pleine (2.5e) ;
+  - **variations** sur 230 tics : 8 de 0 à 32, 9 de 0 à 48, 11 entre ses bornes tirées, sans fin
+    (MAP01 secteurs 59, 68, 31 ; MAP03 secteur 70).
+- Mesures de la 4.4 relancées (`tests_44.ps1`) : mêmes valeurs (tirages au chargement 67 / 55 / 117,
+  strobes, feu, chaîne, SYNCSPECIALS, 234, 235, macro, sauvegarde).
+- 40 cartes ; 61 cartes de DOOM64RR ; MAP01, MAP02, MAP05 et MAP12 jouées 900 tics, sans erreur.
+  MAP01, MAP02 et MAP05 sont identiques au pixel à la 4.4. MAP12 change : ses 17 variations 11 tirent
+  maintenant au hasard à chaque bout de cycle, ce qui décale le hasard des monstres.
+- Non-régression : Doom, Doom II (+ `-fast`), Heretic, Hexen, Strife, Strife Veteran Edition, Unseen
+  Evil, DOOM 64 CE sans erreur (mêmes petits écarts qu'à la 4.4 : monstres, messages) ; sélecteur ;
+  `modcheck` ; aucune collision de noms fatale.
+- Deux lancements de test sur une centaine (`c45_armor`, puis `c44_seq03`) se sont bloqués juste
+  après le chargement de la carte, avant le tic 0, sans rien dans le journal. Les mêmes tests,
+  relancés (trois fois pour `c44_seq03`), passent avec les mêmes valeurs. À surveiller.
+- Test de l'utilisateur : validé (« Test OK », 12/12/2026).

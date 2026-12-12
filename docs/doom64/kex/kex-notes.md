@@ -2006,7 +2006,8 @@ relue dans le code machine), fondu de couleur `140160700` / `140160650`, table L
   mécanisme n'occupe.
 - **8 / 9 / 11** : 2 tous les 2 tics, de 0 à 32 (8) ou 48 (9, 11), bornées ; pour 11, nouveau haut
   `(r & 31) + 17` en bas et nouveau bas `r & 15` en haut. Doom64EX ne borne pas en haut (dépasse de
-  2).
+  2). La lumière est un entier court : en descendant vers un bas de 0, elle passe un instant à − 2,
+  puis revient à 0 et la variation remonte (`14015fa00`, relu à l'étape 4.5a).
 - **205** : + 2 par tic jusqu'à 48, puis − 2 jusqu'à 0. Au chargement, la « tête » est le secteur
   avant de la première de ses lignes qui a son tag (sinon celui de sa dernière ligne) : le secteur
   attend qu'elle soit allumée. À 8 en montant, chaque secteur arrière de ses lignes, sans special et
@@ -2048,6 +2049,60 @@ secteurs, que le rendu d'UZDoom ajoute déjà au texel ; thinkers `DDoom64LightF
 `DDoom64LightMorph`) ; special Doom 64 des secteurs dans `Doom64SectorSpecials` ; tags des lumières
 dans `Doom64LightTags` ; couleurs recalculées une fois par tic si la table change ; données Doom 64
 des cartes sauvegardées (`D64_SerializeLevel`).
+
+### Copies de secteur et couleurs par valeur (vérifiées à l'étape 4.5a)
+
+Fonctions de Kex lues : aiguillage `14017a910` (cas `0xcd`-`0xd1` et `0xdc`-`0xdf`), copies de
+secteur `140162740`, couleurs `1401628f0`, `P_AddSectorSpecial` `14017dfb0`.
+
+- **Source et destinations** (`140162740`) :
+  - la source est le **premier** secteur (plus petit numéro) dont le tag vaut `macrointeger` ;
+    sans source, rien n'est fait et le special échoue ;
+  - les destinations sont tous les secteurs dont le tag vaut celui de la ligne, dans l'ordre des
+    numéros ;
+  - le special réussit seulement s'il y a au moins une destination.
+- **220** : drapeaux du secteur (`+0x1c`) ; **222** : les cinq couleurs (`+0x12` à `+0x1a`), d'un
+  coup, sans fondu ; **223** : sol (`+8`) et plafond (`+0xa`).
+- **221** : special (`+0xe`), puis `P_AddSectorSpecial` **à chaque fois**, même si la destination
+  avait déjà ce special : un second thinker démarre alors. Un ancien thinker d'un autre special
+  remet la lumière à 0 et part à son tic suivant (règle de la 4.4).
+- **205-209** (`1401628f0`) : la couleur k (sol, plafond, objets, haut des murs, bas des murs) des
+  secteurs du tag prend l'entrée `macrointeger` de la table ; réussit si le tag a un secteur.
+  Inutilisés dans les cartes.
+- **Usage** [données] :
+
+  | Special | IWAD | DOOM64RR |
+  |---|---|---|
+  | 220 | 119 | 200 |
+  | 221 | 88 | 207 |
+  | 222 | 186 | 504 |
+  | 223 | 238 | 362 |
+
+  Le 220 change surtout le sol liquide, SYNCSPECIALS, les dégâts, la réverbération et le secteur
+  caché (et, dans DOOM64RR, le défilement des sols). Le 221 ajoute ou retire surtout les lumières
+  208, 17 et 11.
+- **Exemple** (MAP01, armure bleue) : l'objet 99 (tid 49, au toucher) lance la ligne 1139, donc la
+  macro d'index 4 : `204` (43) puis `222` sur le tag 47. Les secteurs 98 et 99 (la salle bleue et
+  sa porte secrète) prennent aussitôt les couleurs du secteur 149 (le couloir brun).
+
+| Point | Kex | DOOM64-RE | Doom64EX | DZDoom (idées) | DOOM 64 CE (indicatif) | Unseen Evil (indicatif) |
+|---|---|---|---|---|---|---|
+| Source, destinations | 1er secteur de tag `macrointeger` ; secteurs du tag de la ligne | idem | idem | ACS `SectorCopy` (même règle) | `SectorCopy` en ZScript (même règle) | — (cartes de Doom II) |
+| Réussite | au moins une destination | idem | idem | — | — | — |
+| 222 | numéros des 5 entrées de la table | idem | idem | couleurs déjà calculées | couleurs déjà calculées | — |
+| 221 | special puis thinker, toujours | seulement si le special change | toujours | thinkers de GZDoom | sautée si le secteur a déjà une lumière | — |
+| 220 | drapeaux | idem | idem | drapeaux de GZDoom | drapeaux d'UZDoom, et un secret de plus au total | — |
+| 223 | sol et plafond | idem | idem | textures d'UZDoom | textures d'UZDoom | — |
+| 205-209 | couleur k = `macrointeger` | arguments inversés (`macrointeger` choisit la couleur) | comme Kex | — | — | — |
+
+**UZDoom-64** (étape 4.5a) : `d64_copies.cpp` (`D64_ModifySector`, `D64_ModifySectorColor`) :
+- 222 et 205-209 changent les numéros de `Doom64SectorLights`, puis demandent le recalcul des
+  couleurs à la fin du tic (`Doom64ColorsDirty`), comme les fondus de la 4.4 ;
+- 221 passe par `D64_SetSectorSpecial` et `D64_AddSectorSpecial` (4.4) ;
+- 220 copie `Doom64SectorFlags`, que la poussée des sols et SYNCSPECIALS relisent déjà ;
+- 223 copie les textures d'UZDoom du sol et du plafond (ciel compris). Le ciel de chaque lettre
+  (F_SKYA à F_SKYK) reviendra en phase 5 ;
+- le défilement des sols changé par le 220 vient avec la 4.5b.
 
 ### Specials et drapeaux de secteur
 - **`P_AddSectorSpecial`** (`14017dfb0`), au chargement et par le 221 :

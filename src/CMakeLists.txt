@@ -921,6 +921,7 @@ set (PCH_SOURCES
 	maploader/postprocessor.cpp
 	maploader/doom64.cpp
 	playsim/doom64/d64_colors.cpp
+	playsim/doom64/d64_copies.cpp
 	playsim/doom64/d64_debug.cpp
 	playsim/doom64/d64_doors.cpp
 	playsim/doom64/d64_enemy.cpp

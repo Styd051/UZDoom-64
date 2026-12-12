@@ -26,6 +26,7 @@
 #include "actor.h"
 #include "filesystem.h"
 #include "s_sound.h"
+#include "d64_defs.h"
 #include "d64_random.h"
 #include "d64_macros.h"
 #include "d64_lights.h"
@@ -238,6 +239,11 @@ CCMD(d64_sector)
 		n < Level->Doom64SectorFlags.Size() ? Level->Doom64SectorFlags[n] : 0,
 		sec.GetXOffset(sector_t::floor), sec.GetYOffset(sector_t::floor), sec.GetXOffset(sector_t::ceiling),
 		sec.GetYOffset(sector_t::ceiling));
+	const auto &lights = Level->Doom64SectorLights;
+	auto light = [&](int k) { const unsigned slot = n * D64_NUMSECTORLIGHTS + k; return slot < lights.Size() ? (int)lights[slot] : -1; };
+	Printf("  light table entries: floor %d, ceiling %d, things %d, upper walls %d, lower walls %d; ceiling %s\n",
+		light(D64_LIGHT_FLOOR), light(D64_LIGHT_CEILING), light(D64_LIGHT_THING), light(D64_LIGHT_UPPERWALL),
+		light(D64_LIGHT_LOWERWALL), TexName(sec.GetTexture(sector_t::ceiling)).GetChars());
 }
 
 //==========================================================================

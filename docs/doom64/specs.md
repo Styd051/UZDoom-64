@@ -279,10 +279,10 @@ sol 3, plafond 2, porte 2 (rapide 8), plateforme 2 [RE].
 | 200 / 201 | caméra suiveuse / fixe (tid) |
 | 202 | fléchettes depuis les lanceurs (2050) de tid = tag, dans leur angle ; Kex ne vérifie pas leur place au départ [Ghidra] |
 | 203 / 204 | attente de `tag` tics / `macrointeger = tag` |
-| 205-209 | couleur sol / plafond / objets / mur haut / mur bas = `macrointeger` |
+| 205-209 | couleur sol / plafond / objets / mur haut / mur bas des secteurs du tag = entrée `macrointeger` de la table [Ghidra] (RE : arguments inversés) ; inutilisés dans les cartes |
 | 210 / 212 / 214 | plafond (2/tic) / sol (3/tic) / ascenseur (sol et plafond, 2/tic, muet) ± `macrointeger` [Ghidra] |
 | 218 / 219 / 230 | copie flags / textures / special de la ligne taggée `macrointeger` |
-| 220-223 | copie flags / special / couleurs / sols du secteur taggé `macrointeger` |
+| 220-223 | copie flags / special / couleurs / sols du premier secteur de tag `macrointeger` vers les secteurs du tag ; réussit s'il y a une destination ; 221 démarre toujours le thinker du special copié ; 222 sans fondu [Ghidra] |
 | 224 | fait apparaître les objets retenus de tid = tag (fondu + 8 par tic, ni touchables ni ramassables avant la fin ; Spectre à 48) [Ghidra] |
 | 225 | séisme pendant `tag` tics |
 | 226-229 | plafond (8/tic, instantané) / sol (12/tic, instantané) ± `macrointeger` ; instantané = 8 192 / 12 288 unités par tic dans Kex, muet [Ghidra] |
@@ -328,7 +328,7 @@ laisse). Détail : notes Kex, « Lumières ».
 |---|---|
 | 1 | scintillement : 32 pendant 1 ou 33 tics, 0 pendant 1 à 8 tics (premier changement après 1 à 64 tics) |
 | 2 / 3 | stroboscope : 16 pendant 3 tics, 0 pendant 15 / 30 (départ après 1 à 8 tics) |
-| 8 / 9 | variation de 2 tous les 2 tics entre 0 et 32 / 48 |
+| 8 / 9 | variation de 2 tous les 2 tics entre 0 et 32 / 48, sans fin (à chaque bout, la valeur reste 2 tics de plus) |
 | 11 | variation : bornes tirées à chaque extrémité (haut 17-48, bas 0-15) |
 | 17 | feu : `P_Random() & 31` tous les 3 tics |
 | 202 / 208 | stroboscope : 127 pendant 1 tic, 0 pendant 3 / 6 |
